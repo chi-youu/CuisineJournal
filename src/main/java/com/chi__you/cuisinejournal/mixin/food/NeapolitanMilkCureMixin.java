@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="com.teamabnormals.neapolitan.common.item.MilkBottleItem",remap=false)
 public abstract class NeapolitanMilkCureMixin {
+    // The target keeps its native random-effect selection; only reserve-cleansing scope is added.
     @Inject(method="clearRandomEffect",at=@At("HEAD"),remap=false)
     private static void cuisinejournal$begin(Level level,LivingEntity entity,CallbackInfo ci){com.chi__you.cuisinejournal.food.CuisineFoodEffects.beginCure(entity);}
     @Inject(method="clearRandomEffect",at=@At("RETURN"),remap=false)

@@ -9,6 +9,12 @@ public final class YoukaiWorkstations {
     private YoukaiWorkstations() {}
 
     public static String method(BlockEntity owner, String path) {
+        Object recipeType=com.chi__you.cuisinejournal.compat.HostReflection.invoke(owner,"getRecipeType");
+        if(recipeType instanceof net.minecraft.world.item.crafting.RecipeType<?> type){
+            var id=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(type);
+            if(id!=null&&java.util.Set.of("youkaishomecoming","youkaisfeasts").contains(id.getNamespace()))
+                return com.chi__you.cuisinejournal.recipe.CookingMethod.fromRecipeType(id).id().toString();
+        }
         return method(BuiltInRegistries.BLOCK.getKey(owner.getBlockState().getBlock()), path).toString();
     }
 

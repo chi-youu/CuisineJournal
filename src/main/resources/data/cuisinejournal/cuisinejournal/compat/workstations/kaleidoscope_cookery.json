@@ -1,0 +1,13 @@
+{
+  "required_mods": ["kaleidoscope_cookery"],
+  "priority": -100,
+  "workstations": [
+    {"block":"kaleidoscope_cookery:teapot","adapter":"auto","method":"kaleidoscope_cookery:teapot","recipe_types":["kaleidoscope_cookery:teapot"],"capabilities":["item_input","fluid_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_cookery:pot","adapter":"auto","method":"kaleidoscope_cookery:pot","recipe_types":["kaleidoscope_cookery:pot"],"capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_cookery:stockpot","adapter":"auto","method":"kaleidoscope_cookery:stockpot","recipe_types":["kaleidoscope_cookery:stockpot"],"capabilities":["item_input","fluid_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_cookery:steamer","adapter":"auto","method":"kaleidoscope_cookery:steamer","recipe_types":["kaleidoscope_cookery:steamer"],"capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_cookery:bamboo_tray","adapter":"auto","method":"kaleidoscope_cookery:bamboo_tray","recipe_types":["kaleidoscope_cookery:bamboo_tray"],"capabilities":["item_input","item_output","timed_processing","right_click_take","automation_extract","direct_interaction"]},
+    {"block":"kaleidoscope_cookery:millstone","adapter":"auto","method":"kaleidoscope_cookery:millstone","recipe_types":["kaleidoscope_cookery:millstone"],"capabilities":["item_input","item_output","timed_processing","right_click_take","direct_drop","direct_interaction"]},
+    {"block":"kaleidoscope_cookery:shawarma_spit","adapter":"auto","method":"minecraft:campfire_cooking","recipe_types":["minecraft:campfire_cooking"],"capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]}
+  ]
+}

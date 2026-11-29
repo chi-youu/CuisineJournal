@@ -75,9 +75,7 @@ public final class JournalFeaturesTest {
     }
     private static void undiscoveredTracking()throws Exception{
         net.minecraft.SharedConstants.tryDetectVersion();
-        var bootstrap=net.minecraft.server.Bootstrap.class.getDeclaredField("isBootstrapped");
-        bootstrap.setAccessible(true);bootstrap.setBoolean(null,true);
-        net.minecraft.core.registries.BuiltInRegistries.bootStrap();
+        net.minecraft.server.Bootstrap.bootStrap();
         var config=ConfigManager.server();boolean hidden=config.discovery.hideUndiscoveredDetails;
         int limit=config.advanced.maxPinnedRecipes;
         var current=CulinaryRegistries.class.getDeclaredField("current");current.setAccessible(true);Object previous=current.get(null);

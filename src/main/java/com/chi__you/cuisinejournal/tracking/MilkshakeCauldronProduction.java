@@ -21,12 +21,12 @@ public final class MilkshakeCauldronProduction extends SavedData {
     private record Frame(ServerPlayer player,BlockPos pos,BlockState state,Entry entry){}
     private final Map<Long,Entry> entries=new HashMap<>();
     public static void queueRemoval(ServerLevel level,BlockPos pos){
-        var data=level.getDataStorage().get(MilkshakeCauldronProduction::load,"cuisinejournal_milkshake_cauldrons");
+        var data=level.getDataStorage().get(new net.minecraft.world.level.saveddata.SavedData.Factory<>(MilkshakeCauldronProduction::new, MilkshakeCauldronProduction::load),"cuisinejournal_milkshake_cauldrons");
         if(data!=null)PlacedDataCleanup.defer(data.entries,pos.asLong(),data);
     }
     private static final ProductionFrames<Frame> ACTIVE=ProductionFrames.value();
-    private static MilkshakeCauldronProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(MilkshakeCauldronProduction::load,MilkshakeCauldronProduction::new,"cuisinejournal_milkshake_cauldrons");}
-    private static MilkshakeCauldronProduction load(CompoundTag tag){
+    private static MilkshakeCauldronProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(MilkshakeCauldronProduction::new, MilkshakeCauldronProduction::load),"cuisinejournal_milkshake_cauldrons");}
+    private static MilkshakeCauldronProduction load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
         var result=new MilkshakeCauldronProduction();
         for(Tag raw:tag.getList("cauldrons",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)raw;var portions=new ArrayList<Portion>();
@@ -34,11 +34,11 @@ public final class MilkshakeCauldronProduction extends SavedData {
                 for(Tag saved:row.getList("contents",Tag.TAG_COMPOUND)){
                     if(portions.size()==3)break;var value=(CompoundTag)saved;
                     portions.add(new Portion(value.contains("batch")?ProductionLedger.readBatch(value.getCompound("batch")):null,
-                            ItemStack.of(value.getCompound("original"))));
+                            ItemStack.parseOptional(registries,value.getCompound("original"))));
                 }
             }else{
                 var batch=row.contains("batch")?ProductionLedger.readBatch(row.getCompound("batch")):null;
-                var original=ItemStack.of(row.getCompound("original"));
+                var original=ItemStack.parseOptional(registries,row.getCompound("original"));
                 for(int i=0;i<Math.min(3,row.getInt("portions"));i++)
                     portions.add(new Portion(batch==null?null:batch.count(1),original.copy()));
             }
@@ -46,12 +46,12 @@ public final class MilkshakeCauldronProduction extends SavedData {
         }
         return result;
     }
-    @Override public CompoundTag save(CompoundTag tag){
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
         ListTag list=new ListTag();entries.forEach((pos,entry)->{
             var row=new CompoundTag();row.putLong("pos",pos);row.putString("block",entry.block);
             var contents=new ListTag();for(var portion:entry.portions){var value=new CompoundTag();
                 if(portion.batch!=null)value.put("batch",ProductionLedger.writeBatch(portion.batch));
-                value.put("original",portion.original.save(new CompoundTag()));contents.add(value);}
+                value.put("original",portion.original.saveOptional(registries));contents.add(value);}
             row.put("contents",contents);list.add(row);
         });tag.put("cauldrons",list);return tag;
     }
@@ -93,7 +93,7 @@ public final class MilkshakeCauldronProduction extends SavedData {
         var relation=NeapolitanCauldrons.get(frame.state.getBlock());if(relation==null||!result.is(relation.bottle()))return result;
         var portion=frame.entry.portions.get(0);
         if(portion.batch!=null)ProductionTracker.claimBatch(frame.player,result,portion.batch,CulinaryCredit.Source.INTERACTION);
-        else if(!portion.original.isEmpty())result.setTag(portion.original.getTag()==null?null:portion.original.getTag().copy());
+        else if(!portion.original.isEmpty())com.chi__you.cuisinejournal.data.StackData.inherit(portion.original,result);
         return result;
     }
     // Native liquid is homogeneous; provenance keeps insertion order without merging already-made bottles into new production.

@@ -24,7 +24,7 @@ public final class InteractionRules {
                         files.add(new File(id,com.google.gson.JsonParser.parseReader(reader).getAsJsonObject()));
                     } catch(Exception failure) { problems.add(id+": "+failure.getMessage()); }
                 });
-        Resolved resolved=resolve(files,mod -> net.minecraftforge.fml.ModList.get().isLoaded(mod));
+        Resolved resolved=resolve(files,mod -> net.neoforged.fml.ModList.get().isLoaded(mod));
         problems.addAll(resolved.problems()); return new Resolved(resolved.blocks(),List.copyOf(problems));
     }
 

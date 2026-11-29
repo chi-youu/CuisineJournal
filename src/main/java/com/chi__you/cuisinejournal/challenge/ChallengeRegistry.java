@@ -1,6 +1,5 @@
 package com.chi__you.cuisinejournal.challenge;
 
-import com.chi__you.cuisinejournal.CuisineJournalLog;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -35,6 +34,10 @@ public final class ChallengeRegistry {
     }
 
     public static void replace(Collection<ChallengeDefinition> definitions) {
+        prepare(definitions).run();
+    }
+
+    public static Runnable prepare(Collection<ChallengeDefinition> definitions) {
         Map<ResourceLocation, ChallengeDefinition> byId = new LinkedHashMap<>();
         for (ChallengeDefinition definition : definitions) {
             byId.put(definition.id(), definition);
@@ -53,8 +56,8 @@ public final class ChallengeRegistry {
             }return false;
         });}while(removed);
 
-        current = new ChallengeRegistry(byId);
-        CuisineJournalLog.LOGGER.info("Loaded {} challenge definition(s)", byId.size());
+        var prepared = new ChallengeRegistry(byId);
+        return () -> current = prepared;
     }
 
     public static void clear() {

@@ -26,7 +26,7 @@ public final class Packets {
     }
 
     private static ResourceLocation packetId(String path) {
-        return new ResourceLocation(Constants.MOD_ID, path);
+        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
     }
 
     // ------------------------------------------------------- server to client
@@ -46,7 +46,7 @@ public final class Packets {
         public DishView(ResourceLocation target, String sourceModId, ResourceLocation category,
                         List<ResourceLocation> methods, int nutrition, float saturation) {
             this(target, sourceModId, category, methods, nutrition, saturation, category,
-                    new ResourceLocation("minecraft", "overworld"));
+                    ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"));
         }
 
         public DishView {

@@ -7,6 +7,11 @@
     {"block":"youkaishomecoming:moka_pot","adapter":"cooking_pot","method":"youkaishomecoming:moka_pot",
      "capabilities":["item_input","item_output","timed_processing","menu_take","container_fill","right_click_take","automation_extract"],"recipe_types":["youkaishomecoming:moka_pot"]},
     {"block":"youkaishomecoming:drying_rack","adapter":"campfire","method":"youkaishomecoming:drying_rack",
-     "capabilities":["item_input","item_output","timed_processing","direct_interaction","direct_drop"],"recipe_types":["youkaishomecoming:drying_rack"]}
+     "capabilities":["item_input","item_output","timed_processing","direct_interaction","direct_drop"],"recipe_types":["youkaishomecoming:drying_rack"]},
+    {"block":"youkaishomecoming:cooking_small_iron_pot","adapter":"auto","method":"youkaishomecoming:pot_cooking","capabilities":["item_input","item_output","timed_processing","direct_interaction","right_click_take","direct_drop"],"recipe_types":["youkaishomecoming:pot_cooking","youkaishomecoming:soup_base"]},
+    {"block":"youkaishomecoming:cooking_short_iron_pot","adapter":"auto","method":"youkaishomecoming:pot_cooking","capabilities":["item_input","item_output","timed_processing","direct_interaction","right_click_take","direct_drop"],"recipe_types":["youkaishomecoming:pot_cooking","youkaishomecoming:soup_base"]},
+    {"block":"youkaishomecoming:cooking_stockpot","adapter":"auto","method":"youkaishomecoming:pot_cooking","capabilities":["item_input","item_output","timed_processing","direct_interaction","right_click_take","direct_drop"],"recipe_types":["youkaishomecoming:pot_cooking","youkaishomecoming:soup_base"]},
+    {"block":"youkaishomecoming:steamer_pot","adapter":"auto","method":"youkaishomecoming:steaming","capabilities":["item_input","item_output","timed_processing","direct_interaction","right_click_take","direct_drop","automation_extract"],"recipe_types":["youkaishomecoming:steaming"]},
+    {"block":"youkaishomecoming:steamer_rack","adapter":"auto","method":"youkaishomecoming:steaming","capabilities":["item_input","item_output","timed_processing","direct_interaction","right_click_take","direct_drop","automation_extract"],"recipe_types":["youkaishomecoming:steaming"]}
   ]
 }

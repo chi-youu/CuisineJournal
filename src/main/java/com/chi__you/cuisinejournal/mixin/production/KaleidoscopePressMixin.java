@@ -15,7 +15,7 @@ public abstract class KaleidoscopePressMixin {
     @Inject(method="press",at=@At("HEAD"),remap=false)
     private void cuisinejournal$before(LivingEntity user,float distance,CallbackInfoReturnable<Boolean> cir){
         Object raw=HostReflection.field(this,"items");
-        if(raw instanceof net.minecraftforge.items.IItemHandler inventory)cuisinejournal$fruit=inventory.getStackInSlot(0).copyWithCount(1);
+        if(raw instanceof net.neoforged.neoforge.items.IItemHandler inventory)cuisinejournal$fruit=inventory.getStackInSlot(0).copyWithCount(1);
     }
     @Inject(method="press",at=@At("RETURN"),remap=false)
     private void cuisinejournal$after(LivingEntity user,float distance,CallbackInfoReturnable<Boolean> cir){

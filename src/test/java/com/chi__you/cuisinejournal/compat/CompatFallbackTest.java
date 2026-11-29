@@ -9,7 +9,7 @@ import static com.chi__you.cuisinejournal.compat.UnificationContent.id;
 public final class CompatFallbackTest {
     private static int checks;
     public static void main(String[] args)throws Exception{
-        var json=JsonParser.parseString(Files.readString(Path.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
+        var json=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
         var all=new HashSet<ResourceLocation>();json.entrySet().forEach(e->e.getValue().getAsJsonObject().getAsJsonArray("items").forEach(v->all.add(id(v.getAsString()))));
         var with=UnificationContent.compile(json,true,all::contains,mod->true);
         var without=UnificationContent.compile(json,true,all::contains,mod->!mod.equals("kaleidoscope_compat"));

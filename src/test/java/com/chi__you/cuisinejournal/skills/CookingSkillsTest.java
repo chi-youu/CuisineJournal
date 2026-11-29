@@ -9,7 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 
 public final class CookingSkillsTest {
     private static int checks;
-    private static final Path ROOT=Path.of("src/main/resources/data/cuisinejournal/puffish_skills/categories/valheim");
+    private static final Path ROOT=com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/puffish_skills/categories/valheim");
     private static JsonObject read(String file)throws Exception{return JsonParser.parseString(Files.readString(ROOT.resolve(file))).getAsJsonObject();}
     private static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);checks++;}
     private static void close(double a,double b){check(Math.abs(a-b)<1e-6,"expected "+a+" got "+b);}
@@ -103,30 +103,19 @@ public final class CookingSkillsTest {
     private static void hostParser() throws Exception {
         String expectedVersion=System.getProperty("cuisinejournal.skillsVersion");
         if(expectedVersion!=null){
-            var location=Path.of(net.puffish.skillsmod.SkillsMod.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            try(var jar=new java.util.jar.JarFile(location.toFile())){
-                String metadata;try(var input=jar.getInputStream(jar.getJarEntry("META-INF/mods.toml"))){metadata=new String(input.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);}
-                var version=java.util.regex.Pattern.compile("(?m)^\s*version\s*=\s*\"([^\"]+)\"").matcher(metadata);
-                check(version.find()&&version.group(1).equals(expectedVersion),"test runs actual Skills "+expectedVersion+", not the other classpath version");
-            }
+            var mod=net.neoforged.fml.ModList.get().getModContainerById("puffish_skills").orElseThrow();
+            check(mod.getModInfo().getVersion().toString().equals(expectedVersion),
+                    "test runs actual Skills "+expectedVersion+", not the other classpath version");
         }
         net.minecraft.SharedConstants.tryDetectVersion();
-        // Standalone JavaExec has no Forge launcher event transformation.
-        var bootstrap=net.minecraft.server.Bootstrap.class.getDeclaredField("isBootstrapped");
-        bootstrap.setAccessible(true);bootstrap.setBoolean(null,true);
-        net.minecraft.core.registries.BuiltInRegistries.bootStrap();
-        var type=net.puffish.skillsmod.SkillsMod.class;
-        var field=type.getDeclaredField("instance");field.setAccessible(true);Object old=field.get(null);
-        var constructor=type.getDeclaredConstructors()[0];constructor.setAccessible(true);
-        var platform=new net.puffish.skillsmod.server.setup.ServerPlatform(){
-            public boolean isFakePlayer(net.minecraft.server.level.ServerPlayer player){return false;}
-            public boolean isModLoaded(String id){return true;}
-        };
-        field.set(null,constructor.newInstance(Path.of("build/skills-parser-test"),null,platform,null));
-        try {
-            SkillsIntegration.installRewards();
+        net.minecraft.server.Bootstrap.bootStrap();
+        {
+            // NeoForge has already initialized Skills and registered the real journal rewards.
+            var server=org.mockito.Mockito.mock(net.minecraft.server.MinecraftServer.class,
+                    org.mockito.Mockito.withSettings().mockMaker(org.mockito.MockMakers.SUBCLASS));
+            org.mockito.Mockito.when(server.registryAccess()).thenReturn(com.chi__you.cuisinejournal.PortTestRegistries.current().freeze());
             var context=new net.puffish.skillsmod.api.config.ConfigContext(){
-                public net.minecraft.server.MinecraftServer getServer(){return null;}
+                public net.minecraft.server.MinecraftServer getServer(){return server;}
                 public void emitWarning(String warning){throw new AssertionError(warning);}
             };
             var base=ROOT.getParent().getParent();
@@ -181,7 +170,7 @@ public final class CookingSkillsTest {
             data.unlockSkill("s1_merge_1");
             check(!data.canUnlockSkill(config,config.skills().getById("s1_b_side_1").orElseThrow(),false),"merge cannot backtrack into unchosen side");
             data.resetSkills();check(data.getSpentPoints(config)==0&&data.getPointsTotal()==100,"host reset refunds spent points without adding sources");
-        } finally {field.set(null,old);}
+        }
     }
     private static void vanillaTree(JsonObject original,JsonObject nodes,JsonObject connections)throws Exception {
         Path vanilla=ROOT.resolveSibling("vanilla");
@@ -236,11 +225,11 @@ public final class CookingSkillsTest {
         }
         check(heals.size()==2&&heals.get(0).desc.equals("(F)V"),"saturation heal hook targets first of exactly two natural healing calls");
         check(fullConstants==1,"full-hunger regeneration cap has exactly one injection target");
-        var eat=node.methods.stream().filter(m->m.name.equals("eat")&&m.desc.equals("(IF)V")).findFirst().orElseThrow();
+        var eat=node.methods.stream().filter(m->m.name.equals("add")&&m.desc.equals("(IF)V")).findFirst().orElseThrow();
         int caps=0,floatMin=0;
         for(var instruction:eat.instructions){
             if(instruction instanceof org.objectweb.asm.tree.IntInsnNode value&&value.operand==20)caps++;
-            if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.owner.equals("java/lang/Math")&&call.desc.equals("(FF)F"))floatMin++;
+            if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.owner.equals("net/minecraft/util/Mth")&&call.name.equals("clamp")&&call.desc.equals("(FFF)F"))floatMin++;
         }
         check(caps==1&&floatMin==1,"nutrition clamp hooks have unique host targets");
         // Reproduce the host's constant rewrite: our argument hook must survive it.
@@ -251,7 +240,7 @@ public final class CookingSkillsTest {
             }
         long intClamps=0;
         for(var instruction:eat.instructions)if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call
-                &&call.owner.equals("java/lang/Math")&&call.name.equals("min")&&call.desc.equals("(II)I"))intClamps++;
+                &&call.owner.equals("net/minecraft/util/Mth")&&call.name.equals("clamp")&&call.desc.equals("(III)I"))intClamps++;
         check(intClamps==1,"food clamp argument remains injectable after Twilight rewrites constant");
         var hook=new org.objectweb.asm.tree.ClassNode();
         try(var input=CookingSkillsTest.class.getClassLoader().getResourceAsStream("com/chi__you/cuisinejournal/mixin/food/FoodDataMixin.class")){

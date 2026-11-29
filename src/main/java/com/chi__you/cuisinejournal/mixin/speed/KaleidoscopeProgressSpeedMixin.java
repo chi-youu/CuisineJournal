@@ -15,7 +15,12 @@ public abstract class KaleidoscopeProgressSpeedMixin {
     @Inject(method="tick",at=@At("RETURN"),remap=false)
     private void cuisinejournal$after(CallbackInfo ci){
         var be=(BlockEntity)(Object)this;Object value=HostReflection.field(this,"progress");
-        if(value instanceof Number n&&n.intValue()>0&&n.intValue()<cuisinejournal$before)
-            KaleidoscopeSpeed.set(be,"progress",KaleidoscopeSpeed.remaining(be,n.intValue(),cuisinejournal$before-n.intValue()));
+        if(value instanceof Number n&&n.intValue()>0&&n.intValue()<cuisinejournal$before){
+            int accelerated=KaleidoscopeSpeed.remaining(be,n.intValue(),cuisinejournal$before-n.intValue());
+            KaleidoscopeSpeed.set(be,"progress",accelerated);
+            // Bonus ticks may skip the host's modulo-ten refresh entirely.
+            if(accelerated<n.intValue()&&cuisinejournal$before/10!=accelerated/10&&be.getLevel()!=null)
+                be.getLevel().sendBlockUpdated(be.getBlockPos(),be.getBlockState(),be.getBlockState(),3);
+        }
     }
 }

@@ -1,0 +1,554 @@
+[
+  {
+    "task": "verifyFoodMath",
+    "mainClass": "com.chi__you.cuisinejournal.food.CuisineFoodMathTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifySolMigration",
+    "mainClass": "com.chi__you.cuisinejournal.food.CuisineSolMigrationTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyJournalBrowser",
+    "mainClass": "com.chi__you.cuisinejournal.network.JournalBrowserTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyDishExclusionRules",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.DishExclusionRuleTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyDisabledItems",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.DisabledItemsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyConfiguredCatalogue",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.ConfiguredCatalogueTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyDrinkClassification",
+    "mainClass": "com.chi__you.cuisinejournal.food.CuisineDrinkClassificationTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyEdibilityContract",
+    "mainClass": "com.chi__you.cuisinejournal.food.CuisineEdibilityContractTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyCreativeFoodOrder",
+    "mainClass": "com.chi__you.cuisinejournal.client.journal.CreativeFoodOrderTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyClientPresentation",
+    "mainClass": "com.chi__you.cuisinejournal.client.ClientPresentationTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyIngredientCompat",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.IngredientCompatTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyProductionLedger",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.ProductionLedgerTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyProfileStorage",
+    "mainClass": "com.chi__you.cuisinejournal.data.ProfileStorageTest",
+    "status": "required-core",
+    "reason": "Protect profile data when unreadable files cannot be quarantined."
+  },
+  {
+    "task": "verifyWorkstationDefinitions",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.WorkstationDefinitionsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyRecipeWorkstationAudit",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.RecipeWorkstationAuditTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyProductionHooks",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.ProductionHookContractTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyB005Compatibility",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.B005CompatibilityTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyB006Compatibility",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.B006CompatibilityTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyKegPouringLimit",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.KegPouringLimitTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyFirstOutputStars",
+    "mainClass": "com.chi__you.cuisinejournal.progression.FirstOutputStarsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyConfigCleanup",
+    "mainClass": "com.chi__you.cuisinejournal.config.ConfigCleanupTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyReleaseDataContracts",
+    "mainClass": "com.chi__you.cuisinejournal.data.ReleaseDataContractTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyInteractionRecipes",
+    "mainClass": "com.chi__you.foodinteractions.InteractionRecipeTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyInteractionHostContracts",
+    "mainClass": "com.chi__you.foodinteractions.InteractionHostContractTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyPortionOrigins",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.PortionOriginsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "auditPlacedFoodPaths",
+    "mainClass": "com.chi__you.cuisinejournal.food.PlacedFoodPathAudit",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyConsumptionScope",
+    "mainClass": "com.chi__you.cuisinejournal.food.ConsumptionScopeTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyPlacedFoodContracts",
+    "mainClass": "com.chi__you.cuisinejournal.food.PlacedFoodContractTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyGrowthRules",
+    "mainClass": "com.chi__you.cuisinejournal.progression.GrowthRulesTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyFlavorSystem",
+    "mainClass": "com.chi__you.cuisinejournal.food.FlavorSystemTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyNativeFoodEffectTooltip",
+    "mainClass": "com.chi__you.cuisinejournal.client.tooltip.NativeFoodEffectTooltipTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyFlavorEditorInteraction",
+    "mainClass": "com.chi__you.cuisinejournal.client.journal.edit.FlavorEditorInteractionTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyFlavorRepairs",
+    "mainClass": "com.chi__you.cuisinejournal.food.FlavorRepairTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifySchemeStore",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.SchemeStoreTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyBundledSchemes",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.BundledSchemesTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyTemporaryFood",
+    "mainClass": "com.chi__you.cuisinejournal.food.TemporaryFoodTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyCuisineEffects",
+    "mainClass": "com.chi__you.cuisinejournal.food.CuisineEffectsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyRegenCombatSync",
+    "mainClass": "com.chi__you.cuisinejournal.food.RegenCombatSyncTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyDiscovery",
+    "mainClass": "com.chi__you.cuisinejournal.progression.DiscoveryTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyFoodModeDefaults",
+    "mainClass": "com.chi__you.cuisinejournal.config.FoodModeDefaultsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyHonors",
+    "mainClass": "com.chi__you.cuisinejournal.challenge.HonorsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyTodayDish",
+    "mainClass": "com.chi__you.cuisinejournal.progression.TodayDishTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyDailyChallenges",
+    "mainClass": "com.chi__you.cuisinejournal.challenge.DailyChallengeTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyDailyCalendar",
+    "mainClass": "com.chi__you.cuisinejournal.culinary.DailyCalendarTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyCookingSkills",
+    "mainClass": "com.chi__you.cuisinejournal.skills.CookingSkillsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifySkillsApiContracts",
+    "mainClass": "com.chi__you.cuisinejournal.skills.SkillsApiContractTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyJournalFeatures",
+    "mainClass": "com.chi__you.cuisinejournal.progression.JournalFeaturesTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyEditVersions",
+    "mainClass": "com.chi__you.cuisinejournal.network.EditVersionsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyEditProtection",
+    "mainClass": "com.chi__you.cuisinejournal.network.EditProtectionTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyCategoryEditVersions",
+    "mainClass": "com.chi__you.cuisinejournal.network.CategoryEditVersionsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyB001Compatibility",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.B001CompatibilityTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyB002Compatibility",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.B002CompatibilityTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyJournalSync",
+    "mainClass": "com.chi__you.cuisinejournal.network.JournalSyncTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyB003Compatibility",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.B003CompatibilityTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyB004Compatibility",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.B004CompatibilityTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyUnificationReload",
+    "mainClass": "com.chi__you.cuisinejournal.compat.UnificationReloadTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyNutritionOverflow",
+    "mainClass": "com.chi__you.cuisinejournal.client.hud.NutritionOverflowTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyUnificationRules",
+    "mainClass": "com.chi__you.cuisinejournal.compat.UnificationRulesTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyCompatRecipePaths",
+    "mainClass": "com.chi__you.cuisinejournal.compat.CompatRecipePathPatchTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifySquidRecipes",
+    "mainClass": "com.chi__you.cuisinejournal.compat.SquidRecipeCompatTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyBrazilianDinner",
+    "mainClass": "com.chi__you.cuisinejournal.compat.BrazilianDinnerCompatPackTest",
+    "status": "required-host",
+    "reason": "User approved absent-host cleanup. Verify Brazilian Delight remains absent and the retired 1.20 dinner patch/resources cannot leak into runtime; fail explicitly if the host is installed later. Not a claim of Brazilian compatibility."
+  },
+  {
+    "task": "verifyTagIngredientProgress",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.TagIngredientProgressTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyUnificationContent",
+    "mainClass": "com.chi__you.cuisinejournal.compat.UnificationContentTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyScreenReturnSession",
+    "mainClass": "com.chi__you.cuisinejournal.client.journal.ScreenReturnSessionTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyAuditRegressions",
+    "mainClass": "com.chi__you.cuisinejournal.network.AuditRegressionTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyCategoryOverlays",
+    "mainClass": "com.chi__you.cuisinejournal.recipe.CategoryOverlayTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyCompatibilityArchitecture",
+    "mainClass": "com.chi__you.cuisinejournal.compat.CompatibilityArchitectureTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyLayerDependencies",
+    "mainClass": "com.chi__you.cuisinejournal.compat.LayerDependenciesTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyOptionalMixinContracts",
+    "mainClass": "com.chi__you.cuisinejournal.compat.OptionalMixinContractsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyOptionalMixinConflicts",
+    "mainClass": "com.chi__you.cuisinejournal.compat.OptionalMixinConflictsTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyProductionFrames",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.ProductionFramesTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyFoodVariantIdentity",
+    "mainClass": "com.chi__you.cuisinejournal.food.FoodVariantIdentityTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyCatalogueReload",
+    "mainClass": "com.chi__you.cuisinejournal.runtime.CatalogueReloadRuntimeTest",
+    "runner": "neoforge-junit",
+    "status": "required-core",
+    "reason": "Verify catalogue publication, nested world notifications and per-player failure isolation."
+  },
+  {
+    "task": "verifyCatalogueEditCoordinator",
+    "mainClass": "com.chi__you.cuisinejournal.data.CatalogueEditCoordinatorTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyUnificationExpansion",
+    "mainClass": "com.chi__you.cuisinejournal.compat.UnificationExpansionTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyTeaSkewerUnification",
+    "mainClass": "com.chi__you.cuisinejournal.compat.TeaSkewerUnificationTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyCakeTeaCompatibility",
+    "mainClass": "com.chi__you.cuisinejournal.compat.CakeTeaCompatibilityTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyMilkshakePortions",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.MilkshakePortionsTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyCompatFallback",
+    "mainClass": "com.chi__you.cuisinejournal.compat.CompatFallbackTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyWorkstationDisplay",
+    "mainClass": "com.chi__you.cuisinejournal.compat.WorkstationDisplayTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyYoukaiWorkstations",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.YoukaiWorkstationsTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyFoodHostCompletion",
+    "mainClass": "com.chi__you.cuisinejournal.compat.FoodHostCompletionTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyDisplayFoodStorage",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.DisplayFoodStorageTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifyPlacedFoodDrops",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.PlacedFoodDropsTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract.",
+    "runner": "neoforge-junit"
+  },
+  {
+    "task": "verifySquidLootCompatibility",
+    "mainClass": "com.chi__you.cuisinejournal.compat.SquidLootCompatTest",
+    "status": "required-host",
+    "reason": "Final user goal includes actual installed 1.21.1 food-host/Lychee migration; port the behavioral assertion against the target version, or replace it with an explicit evidence-backed target-specific contract."
+  },
+  {
+    "task": "verifyProductionCodeHygiene",
+    "mainClass": "com.chi__you.cuisinejournal.compat.ProductionCodeHygieneTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyCookingContext",
+    "mainClass": "com.chi__you.cuisinejournal.tracking.CookingContextTest",
+    "status": "required-core",
+    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+  },
+  {
+    "task": "verifyLegacyCookingSkills",
+    "status": "replaced-platform",
+    "reason": "Obsolete Forge 0.18.3 fixture replaced by actual NeoForge 0.19.2 parser/production API tests.",
+    "replacement": [
+      "verifyCookingSkills",
+      "verifySkillsApiContracts"
+    ]
+  }
+]

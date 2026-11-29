@@ -4,7 +4,7 @@ import com.chi__you.cuisinejournal.mixin.unification.UnificationPackRepositoryAc
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.*;
-import net.minecraftforge.event.AddPackFindersEvent;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -53,7 +53,7 @@ public final class UnificationReload {
                 // Invoke only the audited host listener, not every mod's registration event again.
                 if (KaleidoscopeUnificationCompat.installed()) Class.forName("com.bmt.kaleidoscope_compat.datapack.DatapackLoader")
                         .getMethod("onDatapackLoad", AddPackFindersEvent.class).invoke(null,
-                                new AddPackFindersEvent(PackType.SERVER_DATA, nativeSources::add));
+                                new AddPackFindersEvent(PackType.SERVER_DATA, nativeSources::add, false));
                 nativeSources.add(consumer -> {
                     var own = UnificationRulePack.create(enabled);
                     if (own == null) throw new IllegalStateException("Cannot create Cuisine Journal unification pack");

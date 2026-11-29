@@ -1,7 +1,7 @@
 package com.chi__you.cuisinejournal.api;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.bus.api.Event;
 
 /** Posted after food datapack definitions are ready, including initial startup. */
 public final class FoodDefinitionsReloadedEvent extends Event {

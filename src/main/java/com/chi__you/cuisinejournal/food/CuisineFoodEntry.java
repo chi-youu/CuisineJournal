@@ -1,6 +1,7 @@
 package com.chi__you.cuisinejournal.food;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.Tag;
 public final class CuisineFoodEntry {
     public static final String ITEM_ID = "item_id";
     public static final String ITEM_DATA = "item_data";
+    public static final String ITEM_STACK = "item_stack";
     public static final String REMAINING_TICKS = "remaining_ticks";
     public static final String SLOT_COST = "slot_cost";
     public static final String ENTRY_ID = "entry_id";
@@ -129,16 +131,13 @@ public final class CuisineFoodEntry {
         effectReserves.clear(); effectsInitialized = false;
     }
 
-    public CompoundTag save() {
+    public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (id == null) {
             return tag;
         }
-        tag.putString(ITEM_ID, id.toString());
-        if (stack.hasTag()) {
-            tag.put(ITEM_DATA, stack.getTag().copy());
-        }
+        tag.put(ITEM_STACK, stack.save(registries));
         tag.putInt(REMAINING_TICKS, remainingTicks);
         tag.putInt(SLOT_COST, slotCost);
         tag.putUUID(ENTRY_ID, entryId);
@@ -156,16 +155,9 @@ public final class CuisineFoodEntry {
         return tag;
     }
 
-    public static CuisineFoodEntry read(CompoundTag tag) {
-        ResourceLocation id = ResourceLocation.tryParse(tag.getString(ITEM_ID));
-        if (id == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id)
-                || net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id) == Items.AIR) {
-            return null;
-        }
-        ItemStack stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id));
-        if (tag.contains(ITEM_DATA)) {
-            stack.setTag(tag.getCompound(ITEM_DATA).copy());
-        }
+    public static CuisineFoodEntry read(CompoundTag tag, HolderLookup.Provider registries) {
+        ItemStack stack = ItemStack.parseOptional(registries, tag.getCompound(ITEM_STACK));
+        if (stack.isEmpty() || stack.is(Items.AIR)) return null;
         int ticks = tag.getInt(REMAINING_TICKS);
         int slots = tag.getInt(SLOT_COST);
         if (ticks <= 0 || slots <= 0) {

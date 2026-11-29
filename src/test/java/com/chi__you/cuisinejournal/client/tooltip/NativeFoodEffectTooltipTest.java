@@ -10,6 +10,7 @@ import java.util.*;
 public final class NativeFoodEffectTooltipTest {
     private static int checks;
     public static void main(String[] args) throws Exception {
+        starHeaderAndFlavorTests();
         directHealingTests();
         nutritionIconAssets();
         nutritionProviderHooks();
@@ -57,20 +58,77 @@ public final class NativeFoodEffectTooltipTest {
         check(NativeFoodEffectTooltip.missing(List.of(Pair.of(good,1F),Pair.of(good,1F)),List.of()).size()==1,"repeated food declarations only show once");
         System.out.println("NativeFoodEffectTooltipTest: "+checks+" checks passed");
     }
+    /** Runs after the platform has bootstrapped real Minecraft stacks. */
+    public static void legacyQualityVisibility() {
+        var registry = com.chi__you.cuisinejournal.recipe.CulinaryRegistries.current();
+        var mastery = com.chi__you.cuisinejournal.config.ConfigManager.server().mastery;
+        boolean enabled = mastery.enabled;
+        try {
+            com.chi__you.cuisinejournal.recipe.CulinaryRegistries.publish(com.chi__you.cuisinejournal.recipe.CulinaryRegistry.EMPTY);
+            for (boolean switchOn : new boolean[]{false, true}) {
+                mastery.enabled = switchOn;
+                for (var item : List.of(net.minecraft.world.item.Items.APPLE, net.minecraft.world.item.Items.RAW_IRON)) {
+                    var stack = new net.minecraft.world.item.ItemStack(item);
+                    var root = new net.minecraft.nbt.CompoundTag();
+                    var quality = new net.minecraft.nbt.CompoundTag();
+                    quality.putInt("stars", 3);
+                    quality.putBoolean("perfect", true);
+                    root.put(com.chi__you.cuisinejournal.culinary.MealStamp.ROOT, quality);
+                    root.putBoolean(com.chi__you.cuisinejournal.food.CuisineFoodQuality.QUALITY_SAMPLE, true);
+                    root.putInt(com.chi__you.cuisinejournal.food.KaleidoscopeFood.QUALITY, 1);
+                    com.chi__you.cuisinejournal.data.StackData.replace(stack, root);
+                    check(MasteryTooltip.displayStamp(stack) == null, "unrated legacy sample and host quality never create CJ stars");
+                    check(MasteryTooltip.showsHeader(stack) == (item == net.minecraft.world.item.Items.APPLE),
+                            "edible apple keeps food information; raw iron gains no food header");
+                    check(MasteryTooltip.classificationParts(stack, "food").size() == 1, "legacy perfect label is hidden");
+                    var name = Component.literal("original name");
+                    List<Component> lines = new ArrayList<>(List.of(name));
+                    MasteryTooltip.colorName(stack, lines);
+                    check(lines.get(0) == name, "legacy perfect metadata cannot recolor an unrated item");
+                }
+            }
+        } finally {
+            mastery.enabled = enabled;
+            com.chi__you.cuisinejournal.recipe.CulinaryRegistries.publish(registry);
+        }
+    }
+
+    private static void starHeaderAndFlavorTests() {
+        Component name = Component.literal("dish"), host = Component.literal("Host quality ★");
+        Component kind = Component.literal("food");
+        var stamp = new com.chi__you.cuisinejournal.culinary.MealStamp(3, false, 5, null, "Ada");
+        for (var classified : new boolean[]{false, true}) for (var rated : new boolean[]{false, true}) {
+            var lines = new ArrayList<>(List.of(name, host));
+            MasteryTooltip.insertRows(lines, classified ? kind : null, rated ? stamp : null);
+            int end = MasteryTooltip.afterHeader(lines);
+            check(end == 1 + (classified ? 1 : 0) + (rated ? 1 : 0), "nutrition starts after actual CJ rows");
+            check(lines.get(end) == host, "native quality description is untouched");
+            if (classified) check(lines.get(1).getString().equals("food"), "classification survives hidden stars");
+            if (rated) check(lines.get(end - 1).getString().contains("\uE001"), "rated dish retains star glyphs");
+        }
+        var low = new com.chi__you.cuisinejournal.recipe.FlavorStage(0, List.of());
+        var high = new com.chi__you.cuisinejournal.recipe.FlavorStage(4, List.of());
+        var stages = List.of(high, low);
+        check(com.chi__you.cuisinejournal.client.journal.FlavorUi.itemStages(stages, false).equals(List.of(high)),
+                "unrated dish shows the effective stage at five even without an explicit five-star stage");
+        check(com.chi__you.cuisinejournal.client.journal.FlavorUi.itemStages(stages, true).equals(stages),
+                "rated preview retains its selectable flavor stages");
+    }
+
     private static void nutritionProviderHooks() throws Exception {
-        var apple=Class.forName("com.chi__you.cuisinejournal.mixin.client.AppleSkinNutritionTooltipMixin");
+        var apple=com.chi__you.cuisinejournal.DetachedMixinFixture.load("com.chi__you.cuisinejournal.mixin.client.AppleSkinNutritionTooltipMixin");
         var gate=apple.getDeclaredMethod("cuisinejournal$nutrition",net.minecraft.world.item.ItemStack.class,
                 net.minecraft.world.entity.player.Player.class,org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable.class);
         gate.setAccessible(true);
         var result=new org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean>("shouldShowTooltip",true,true);
         gate.invoke(null,null,null,result);
         check(result.isCancelled()&&!result.getReturnValue(),"AppleSkin nutrition tooltip always suppressed independently of nutrition switch");
-        var quark=Class.forName("com.chi__you.cuisinejournal.mixin.client.QuarkNutritionTooltipMixin");
+        var quark=com.chi__you.cuisinejournal.DetachedMixinFixture.load("com.chi__you.cuisinejournal.mixin.client.QuarkNutritionTooltipMixin");
         var icons=quark.getDeclaredMethod("cuisinejournal$hideFoodIcons",boolean.class);icons.setAccessible(true);
         check(Boolean.FALSE.equals(icons.invoke(null,true))&&Boolean.FALSE.equals(icons.invoke(null,false)),
                 "Quark icon argument always false without cancelling descriptive text");
         var config=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
-                java.nio.file.Path.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
+                com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
         var clients=new java.util.HashSet<String>();config.getAsJsonArray("client").forEach(v->clients.add(v.getAsString()));
         check(clients.containsAll(java.util.Set.of("client.QuarkNutritionTooltipMixin","client.AppleSkinNutritionTooltipMixin","client.ObscureNutritionIconsMixin")),
                 "all provider gates registered client-only");
@@ -94,9 +152,13 @@ public final class NativeFoodEffectTooltipTest {
         try (var input = loader.getResourceAsStream("assets/cuisinejournal/font/nutrition.json")) {
             var providers = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(input,java.nio.charset.StandardCharsets.UTF_8))
                     .getAsJsonObject().getAsJsonArray("providers");
-            var bitmap = providers.get(3).getAsJsonObject();
+            var bitmap = java.util.stream.StreamSupport.stream(providers.spliterator(),false)
+                    .map(com.google.gson.JsonElement::getAsJsonObject).filter(p->p.get("type").getAsString().equals("bitmap")).findFirst().orElseThrow();
             check(bitmap.get("height").getAsInt() == 11 && bitmap.get("ascent").getAsInt() == 9, "font uses Obscure-compatible height and baseline");
-            check(providers.get(4).getAsJsonObject().getAsJsonObject("advances").get("\uE102").getAsInt() == 1, "half-food width padding matches font metrics");
+            var spacing = java.util.stream.StreamSupport.stream(providers.spliterator(),false)
+                    .map(com.google.gson.JsonElement::getAsJsonObject).filter(p->p.get("type").getAsString().equals("space")).findFirst().orElseThrow();
+            check(spacing.getAsJsonObject("advances").get("\uE102").getAsInt() == 1, "half-food width padding matches font metrics");
+            check(providers.get(0).equals(bitmap)&&providers.get(1).equals(spacing),"local nutrition glyphs win over resource-pack default font references");
         }
     }
     private static void directHealingTests() {
@@ -124,8 +186,8 @@ public final class NativeFoodEffectTooltipTest {
     }
     private static MobEffectInstance instance(MobEffect effect,int duration,int amplifier) {
         // Resolve the supplied fixture directly; Forge's registry delegates require a running mod loader.
-        return new MobEffectInstance(effect,duration,amplifier) {
-            @Override public MobEffect getEffect(){return effect;}
+        return new MobEffectInstance(com.chi__you.cuisinejournal.food.EffectAccess.holder(effect),duration,amplifier) {
+            @Override public net.minecraft.core.Holder<MobEffect> getEffect(){return com.chi__you.cuisinejournal.food.EffectAccess.holder(effect);}
             @Override public String getDescriptionId(){return effect.getDescriptionId();}
         };
     }

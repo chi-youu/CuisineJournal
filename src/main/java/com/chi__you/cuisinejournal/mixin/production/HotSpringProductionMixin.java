@@ -23,6 +23,6 @@ public abstract class HotSpringProductionMixin {
         for(int left=count;left>0;){int amount=Math.min(left,item.getMaxStackSize());outputs.add(batch.copyWithCount(amount));left-=amount;}
         return outputs;
     }
-    @Inject(method="m_7892_",at=@At("HEAD"),remap=false)
+    @Inject(method="entityInside",at=@At("HEAD"),remap=false)
     private void cuisinejournal$enter(net.minecraft.world.level.block.state.BlockState state,Level level,BlockPos pos,net.minecraft.world.entity.Entity entity,CallbackInfo ci){if(!level.isClientSide&&entity instanceof net.minecraft.world.entity.item.ItemEntity item)com.chi__you.cuisinejournal.tracking.HotSpringSource.mark(item);}
 }

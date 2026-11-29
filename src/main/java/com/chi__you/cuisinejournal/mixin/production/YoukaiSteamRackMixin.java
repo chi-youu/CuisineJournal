@@ -19,6 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.steamer.RackData",remap=false)
 public abstract class YoukaiSteamRackMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
+    // Pending verification against the user's replacement full-edition host.
+    // New insertion ABI attributes only the enclosing real player operation.
     @Unique private ItemStack cuisinejournal$before=ItemStack.EMPTY;
     @Unique private BlockEntity cuisinejournal$be;
     @Unique private int cuisinejournal$slot;
@@ -33,10 +36,11 @@ public abstract class YoukaiSteamRackMixin {
     private void cuisinejournal$insertAfter(@Coerce Object be,Level level,ItemStack stack,int slot,Player player,CallbackInfoReturnable<Boolean> cir) {
         if(!cir.getReturnValue()||level.isClientSide)return;
         Object[] items=(Object[])HostReflection.field(this,"list");
-        InPlaceProductionTracker.inserted(items[slot],(BlockEntity)be,cuisinejournal$before,player instanceof ServerPlayer server?server:null);
+        InPlaceProductionTracker.inserted(items[slot],(BlockEntity)be,cuisinejournal$before,
+                player instanceof ServerPlayer server?server:com.chi__you.cuisinejournal.tracking.ProductionTracker.actor());
     }
     @Inject(method="tryTakeItemAt(Ldev/xkmc/youkaishomecoming/content/pot/steamer/SteamerBlockEntity;Lnet/minecraft/world/level/Level;ILnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Z",at=@At("HEAD"),remap=false)
     private void cuisinejournal$takeBegin(@Coerce Object be,Level level,int slot,Player player,InteractionHand hand,CallbackInfoReturnable<Boolean> cir){cuisinejournal$be=(BlockEntity)be;cuisinejournal$slot=slot;cuisinejournal$player=player instanceof ServerPlayer server?server:null;}
-    @ModifyArg(method="tryTakeItemAt(Ldev/xkmc/youkaishomecoming/content/pot/steamer/SteamerBlockEntity;Lnet/minecraft/world/level/Level;ILnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Z",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Inventory;m_150079_(Lnet/minecraft/world/item/ItemStack;)V",remap=false),index=0,remap=false)
+    @ModifyArg(method="tryTakeItemAt(Ldev/xkmc/youkaishomecoming/content/pot/steamer/SteamerBlockEntity;Lnet/minecraft/world/level/Level;ILnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Z",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Inventory;placeItemBackInInventory(Lnet/minecraft/world/item/ItemStack;)V",remap=false),index=0,remap=false)
     private ItemStack cuisinejournal$claim(ItemStack item){return InPlaceProductionTracker.claim(cuisinejournal$be,this,cuisinejournal$slot,cuisinejournal$player,item);}
 }

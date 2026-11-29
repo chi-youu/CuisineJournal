@@ -29,6 +29,9 @@ public final class HostReflection {
             try { return object.getClass().getMethod(method).invoke(object); }
             catch(ReflectiveOperationException ignored) {}
         }
+        if(object.getClass().getName().equals("lekavar.lma.drinkbeer.blockentities.BeerBarrelBlockEntity")){
+            Object nativeInventory=invoke(object,"getBrewingInventory");if(nativeInventory!=null)return nativeInventory;
+        }
         Object inventory=field(object,"items");
         if(inventory==null)inventory=field(object,"inventory");
         if(inventory==null)inventory=field(object,"itemHandler");

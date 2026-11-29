@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets="com.github.ysbbbbbb.kaleidoscopecookery.item.TeapotItem",remap=false)
 public abstract class KaleidoscopeTeapotServingMixin {
     @Inject(method="getPourOut",at=@At("RETURN"),remap=false)
-    private static void cuisinejournal$batch(ItemStack pot,CallbackInfoReturnable<ItemStack> cir){
+    private static void cuisinejournal$batch(ItemStack pot,net.minecraft.world.level.Level level,CallbackInfoReturnable<ItemStack> cir){
         KaleidoscopeProduction.prepareTeapotItem(pot,cir.getReturnValue());
     }
 }

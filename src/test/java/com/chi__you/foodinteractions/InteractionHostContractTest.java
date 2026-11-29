@@ -12,6 +12,13 @@ import java.util.jar.JarFile;
 /** Confirms read-only adapters and the optional Lychee mixin against actual installed jars. */
 public final class InteractionHostContractTest {
     public static void main(String[] args)throws Exception {
+        for(String config:List.of("src/main/resources/mixins.food_interaction_recipes.json",
+                "src/standalone/resources/mixins.food_interaction_recipes_standalone.json")) {
+            var json=com.google.gson.JsonParser.parseString(Files.readString(Path.of(config))).getAsJsonObject();
+            var client=json.getAsJsonArray("client").asList().stream().map(com.google.gson.JsonElement::getAsString).toList();
+            if(!client.containsAll(List.of("LycheeJeiBlockClickMixin","LycheeBlockNameMixin")))
+                throw new AssertionError("Missing client-only preview compatibility in "+config);
+        }
         String directory=System.getenv("CUISINEJOURNAL_COMPAT_MODS");
         if(directory==null){System.out.println("InteractionHostContractTest: installed jars not configured");return;}
         List<JarFile> jars=new ArrayList<>();int checks=0;
@@ -28,7 +35,7 @@ public final class InteractionHostContractTest {
                     {"dev/xkmc/fruitsdelight/content/cauldrons/CauldronRecipe","getItemInput","()Lnet/minecraft/world/item/ItemStack;"},
                     {"dev/xkmc/fruitsdelight/content/cauldrons/CauldronRecipe","getBlockOutput","()Lnet/minecraft/world/item/ItemStack;"},
                     {"dev/xkmc/fruitsdelight/content/cauldrons/CauldronRecipe","getItemOutput","()Lnet/minecraft/world/item/ItemStack;"},
-                    {"dev/xkmc/fruitsdelight/init/food/FruitType","getJelly","()Lnet/minecraft/world/item/Item;"},
+                    {"dev/xkmc/fruitsdelight/init/food/FruitType","getJam","()Lnet/minecraft/world/item/Item;"},
                     {"dev/xkmc/fruitsdelight/init/food/FruitType","getJello","()Lnet/minecraft/world/item/Item;"},
                     {"show/tatd/mod/block/ice_cream/IceBucketBlock","getIceCreamMixItem","(I)Lnet/minecraft/world/item/Item;"},
                     {"show/tatd/mod/block/ice_cream/IceBucketBlock","getIceCreamBucketBlock","(I)Lnet/minecraft/world/level/block/Block;"},
@@ -41,11 +48,11 @@ public final class InteractionHostContractTest {
                     {"com/renyigesai/immortalers_delight/util/ItemUtils","isKnives","(Lnet/minecraft/world/item/ItemStack;)Z"},
                     {"com/renyigesai/immortalers_delight/block/StackedFoodBlock","isCuttable","(Lnet/minecraft/world/item/ItemStack;)Z"},
                     {"com/renyigesai/immortalers_delight/block/food/LargeColumnBlock","isCuttable","(Lnet/minecraft/world/item/ItemStack;)Z"},
-                    {"snownee/lychee/core/def/BlockPredicateHelper","getMatchedItemStacks","(Lnet/minecraft/advancements/critereon/BlockPredicate;)Ljava/util/List;"},
-                    {"snownee/lychee/core/def/BlockPredicateHelper","getMatchedBlocks","(Lnet/minecraft/advancements/critereon/BlockPredicate;)Ljava/util/Set;"},
-                    {"snownee/lychee/core/recipe/LycheeRecipe","getPostActions","()Ljava/util/stream/Stream;"},
-                    {"snownee/lychee/core/post/DropItem","getItemOutputs","()Ljava/util/List;"},
-                    {"snownee/lychee/core/recipe/ItemAndBlockRecipe","getBlock","()Lnet/minecraft/advancements/critereon/BlockPredicate;"}
+                    {"snownee/lychee/util/predicates/BlockPredicateExtensions","matchedItemStacks","(Lnet/minecraft/advancements/critereon/BlockPredicate;)Ljava/util/List;"},
+                    {"snownee/lychee/util/predicates/BlockPredicateExtensions","matchedBlocks","(Lnet/minecraft/advancements/critereon/BlockPredicate;)Ljava/util/Set;"},
+                    {"snownee/lychee/util/recipe/LycheeRecipe","commonProperties","()Lsnownee/lychee/util/recipe/LycheeRecipeCommonProperties;"},
+                    {"snownee/lychee/action/DropItem","getOutputItems","()Ljava/util/List;"},
+                    {"snownee/lychee/recipes/BlockInteractingRecipe","blockPredicate","()Lnet/minecraft/advancements/critereon/BlockPredicate;"}
             };
             for(String[] contract:methods) {
                 ClassNode node=read(jars,contract[0]);
@@ -58,11 +65,11 @@ public final class InteractionHostContractTest {
             var fruitTable=read(jars,"dev/xkmc/fruitsdelight/content/cauldrons/CauldronRecipe");
             var chorus=read(jars,"dev/xkmc/fruitsdelight/content/effects/ChorusEffect");
             if(chorus!=null) {
-                var trigger=chorus.methods.stream().filter(method->method.name.equals("m_6584_")&&method.desc.equals("(II)Z")).findFirst().orElseThrow();
+                var trigger=chorus.methods.stream().filter(method->method.name.equals("shouldApplyEffectTickThisTick")&&method.desc.equals("(II)Z")).findFirst().orElseThrow();
                 boolean oneTick=false;
                 for(var instruction:trigger.instructions)if(instruction.getOpcode()==Opcodes.ICONST_1)oneTick=true;
                 boolean teleport=false;
-                for(var method:chorus.methods)if(method.name.equals("m_6742_"))for(var instruction:method.instructions)
+                for(var method:chorus.methods)if(method.name.equals("applyEffectTick"))for(var instruction:method.instructions)
                     if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.name.equals("teleport"))teleport=true;
                 if(!oneTick||!teleport)throw new AssertionError("Chorus one-tick teleport implementation changed");
                 checks++;
@@ -72,34 +79,40 @@ public final class InteractionHostContractTest {
                         &&(field.access&Opcodes.ACC_PUBLIC)!=0&&(field.access&Opcodes.ACC_STATIC)!=0))
                     throw new AssertionError("Fruit cauldron table contract changed");
                 checks++;
-                for(String type:List.of("JellyCraftShapelessRecipe","JellyCraftShapedRecipe")) {
+                var items=read(jars,"dev/xkmc/fruitsdelight/init/registrate/FDItems");
+                if(items==null||items.fields.stream().noneMatch(field->field.name.equals("FRUITS")&&field.desc.equals("Ldev/xkmc/l2core/init/reg/simple/DCVal;")))
+                    throw new AssertionError("Missing native fruits component registration");
+                checks++;
+                for(String type:List.of("JamCraftShapelessRecipe","JamCraftShapedRecipe")) {
                     var recipe=read(jars,"dev/xkmc/fruitsdelight/content/recipe/"+type);
-                    boolean root=false,fruitName=false;
+                    boolean fruits=false,write=false;
                     for(var method:recipe.methods)for(var instruction:method.instructions) {
-                        if(instruction instanceof org.objectweb.asm.tree.LdcInsnNode value&&"JellyEffectRoot".equals(value.cst))root=true;
-                        if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.owner.endsWith("/FruitType")&&call.name.equals("name"))fruitName=true;
+                        if(instruction instanceof org.objectweb.asm.tree.FieldInsnNode field&&field.owner.equals("dev/xkmc/fruitsdelight/init/registrate/FDItems")&&field.name.equals("FRUITS"))fruits=true;
+                        if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.owner.equals("dev/xkmc/l2core/init/reg/simple/DCVal")&&call.name.equals("set"))write=true;
                     }
-                    if(!root||!fruitName)throw new AssertionError("Host no longer writes fruit names to JellyEffectRoot: "+type);
+                    if(!fruits||!write)throw new AssertionError("Host no longer writes native fruit component: "+type);
                     checks++;
                 }
             }
-            ClassNode serializer=read(jars,"snownee/lychee/interaction/BlockInteractingRecipe$Serializer");
+            ClassNode serializer=read(jars,"snownee/lychee/recipes/BlockInteractingRecipe$Serializer");
             if(serializer!=null) {
-                var method=serializer.methods.stream().filter(value->value.name.equals("fromJson")
-                        &&value.desc.startsWith("(Lsnownee/lychee/interaction/BlockInteractingRecipe;")).findFirst().orElseThrow();
-                boolean firstHand=false,ingredientParser=false;
-                for(var instruction:method.instructions)if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call) {
-                    if(call.owner.equals("com/google/gson/JsonArray")&&call.name.equals("get"))firstHand=true;
-                    if(call.name.equals("parseIngredientOrAir")&&call.desc.equals("(Lcom/google/gson/JsonElement;)Lnet/minecraft/world/item/crafting/Ingredient;"))ingredientParser=true;
-                }
-                if(!firstHand||!ingredientParser)throw new AssertionError("Lychee no longer parses each hand as an independent ingredient");
+                if(serializer.fields.stream().noneMatch(field->field.name.equals("CODEC")&&field.desc.equals("Lcom/mojang/serialization/MapCodec;"))
+                        ||serializer.fields.stream().noneMatch(field->field.name.equals("STREAM_CODEC")&&field.desc.equals("Lnet/minecraft/network/codec/StreamCodec;")))
+                    throw new AssertionError("Lychee must expose both real registry and network codecs");
                 checks++;
-                var parser=read(jars,"snownee/lychee/core/recipe/LycheeRecipe$Serializer").methods.stream()
-                        .filter(value->value.name.equals("parseIngredientOrAir")).findFirst().orElseThrow();
-                boolean delegates=false;
-                for(var instruction:parser.instructions)if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call
-                        &&call.owner.equals("net/minecraft/world/item/crafting/Ingredient")&&call.name.equals("m_43917_"))delegates=true;
-                if(!delegates)throw new AssertionError("Lychee ingredient alternatives no longer delegate to Forge Ingredient.fromJson");
+                var recipe=read(jars,"snownee/lychee/recipes/BlockInteractingRecipe");
+                boolean sized=false,empty=false,compact=false,limit=false;
+                for(var method:recipe.methods)for(var instruction:method.instructions){
+                    if(instruction instanceof org.objectweb.asm.tree.FieldInsnNode field){
+                        if(field.owner.equals("snownee/lychee/util/codec/LycheeCodecs")&&field.name.equals("SIZED_INGREDIENT"))sized=true;
+                        if(field.owner.equals("snownee/kiwi/recipe/SizedIngredient")&&field.name.equals("EMPTY"))empty=true;
+                    }
+                    if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call){
+                        if(call.owner.equals("snownee/kiwi/util/codec/KCodecs")&&call.name.equals("compactList"))compact=true;
+                        if(call.owner.equals("snownee/lychee/util/codec/LycheeCodecs")&&call.name.equals("sizeLimit"))limit=true;
+                    }
+                }
+                if(!sized||!empty||!compact||!limit)throw new AssertionError("Lychee no longer decodes bounded, independently sized hand ingredients and empty hands");
                 checks++;
             }
             for(String type:List.of("show/tatd/mod/block/StuffedEggSnifferEggBlock","show/tatd/mod/block/SnifferEggSoupBlock")) {
@@ -126,36 +139,28 @@ public final class InteractionHostContractTest {
                     throw new AssertionError("Missing source/output supplier: "+field);
                 checks++;
             }
-            ClassNode jeiCategory=read(jars,"snownee/lychee/compat/jei/category/BaseJEICategory");
+            ClassNode jeiCategory=read(jars,"snownee/lychee/compat/recipeviewer/RvHelper");
             if(jeiCategory!=null) {
-                var click=jeiCategory.methods.stream().filter(method->method.name.equals("clickBlock")
-                        &&method.desc.equals("(Lnet/minecraft/world/level/block/state/BlockState;Lcom/mojang/blaze3d/platform/InputConstants$Key;)Z"))
+                var click=jeiCategory.methods.stream().filter(method->method.name.equals("doAction")
+                        &&method.desc.equals("(Lnet/minecraft/world/level/block/Block;Lsnownee/lychee/util/ui/InputAction$Direct;)Z"))
                         .findFirst().orElseThrow();
                 long sourceCalls=java.util.stream.StreamSupport.stream(click.instructions.spliterator(),false)
                         .filter(instruction->instruction instanceof org.objectweb.asm.tree.MethodInsnNode call
-                                &&call.owner.equals("net/minecraft/world/level/block/Block")&&call.name.equals("m_5456_")
+                                &&call.owner.equals("net/minecraft/world/level/block/Block")&&call.name.equals("asItem")
                                 &&call.desc.equals("()Lnet/minecraft/world/item/Item;")).count();
                 if(sourceCalls!=1)throw new AssertionError("Lychee block click source redirect must have exactly one target");
                 checks++;
             }
-            ClassNode predicateHelper=read(jars,"snownee/lychee/core/def/BlockPredicateHelper");
+            ClassNode predicateHelper=read(jars,"snownee/lychee/util/predicates/BlockPredicateExtensions");
             if(predicateHelper!=null) {
                 var tooltip=predicateHelper.methods.stream().filter(method->method.name.equals("getTooltips")
-                        &&method.desc.equals("(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/advancements/critereon/BlockPredicate;)Ljava/util/List;"))
+                        &&method.desc.equals("(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/advancements/critereon/BlockPredicate;Z)Ljava/util/List;"))
                         .findFirst().orElseThrow();
                 long nameCalls=java.util.stream.StreamSupport.stream(tooltip.instructions.spliterator(),false)
                         .filter(instruction->instruction instanceof org.objectweb.asm.tree.MethodInsnNode call
-                                &&call.owner.equals("net/minecraft/world/level/block/Block")&&call.name.equals("m_49954_")
+                                &&call.owner.equals("net/minecraft/world/level/block/Block")&&call.name.equals("getName")
                                 &&call.desc.equals("()Lnet/minecraft/network/chat/MutableComponent;")).count();
                 if(nameCalls!=1)throw new AssertionError("Lychee block tooltip name redirect must have exactly one target");
-                checks++;
-            }
-            for(String config:List.of("src/main/resources/mixins.food_interaction_recipes.json",
-                    "src/standalone/resources/mixins.food_interaction_recipes_standalone.json")) {
-                var json=com.google.gson.JsonParser.parseString(Files.readString(Path.of(config))).getAsJsonObject();
-                var client=json.getAsJsonArray("client").asList().stream().map(com.google.gson.JsonElement::getAsString).toList();
-                if(!client.containsAll(List.of("LycheeJeiBlockClickMixin","LycheeBlockNameMixin")))
-                    throw new AssertionError("Missing client-only preview compatibility in "+config);
                 checks++;
             }
             ClassNode pizza=read(jars,"net/jadenxgamer/netherexp/registry/block/custom/NetherPizzaBlock");

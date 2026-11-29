@@ -75,7 +75,7 @@ public final class CuisineFoodTooltip {
                 HOST_REQUESTED.put(host,now);com.chi__you.cuisinejournal.network.Network.toServer(new CuisineFoodInfoPackets.HostRequest(itemId,variant));
             }
             if(LetsDoFood.variant(stack)||KaleidoscopeFood.quality(stack)||IngredientProvenance.sources(stack)!=null
-                    ||stack.hasTag()&&stack.getTag().contains(KaleidoscopeFood.SERVING,10))return null;
+                    ||com.chi__you.cuisinejournal.data.StackData.has(stack)&&com.chi__you.cuisinejournal.data.StackData.read(stack).contains(KaleidoscopeFood.SERVING,10))return null;
         }
         int stars = CuisineFoodQuality.stars(stack);
         List<String> fruits = FruitJellyFlavorBridge.fruits(stack);
@@ -240,9 +240,9 @@ public final class CuisineFoodTooltip {
         java.util.Set<ResourceLocation> available = new java.util.HashSet<>();
         data.effects().forEach(effect -> available.add(effect.id()));
         var food = stack.getFoodProperties(null);
-        if (food != null) for (var pair : food.getEffects()) {
+        if (food != null) for (var pair : com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(food)) {
             if (pair.getFirst() != null && pair.getSecond() > 0)
-                available.add(BuiltInRegistries.MOB_EFFECT.getKey(pair.getFirst().getEffect()));
+                available.add(com.chi__you.cuisinejournal.food.EffectAccess.id(pair.getFirst().getEffect().value()));
         }
         data.levelBonuses().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(bonus -> {
             if (!showLevelBonus(bonus.getKey(), bonus.getValue()) || !available.contains(bonus.getKey())) return;

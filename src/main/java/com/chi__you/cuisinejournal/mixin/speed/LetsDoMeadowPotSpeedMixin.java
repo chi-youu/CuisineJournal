@@ -6,6 +6,6 @@ import org.spongepowered.asm.mixin.injection.*;
 @Pseudo
 @Mixin(targets="net.satisfy.meadow.core.block.entity.CookingCauldronBlockEntity",remap=false)
 public abstract class LetsDoMeadowPotSpeedMixin {
-    @Redirect(method="tick",at=@At(value="FIELD",target="Lnet/satisfy/meadow/core/block/entity/CookingCauldronBlockEntity;cookingTime:I",opcode=181),remap=false)
-    private void cuisinejournal$progress(@Coerce Object owner,int value){LetsDoSpeed.write((BlockEntity)owner,"cookingTime",value,LetsDoSpeed.number(owner,"currentCraftingDuration",200));}
+    @Redirect(method="tick",at=@At(value="FIELD",target="Lnet/satisfy/meadow/core/block/entity/CookingCauldronBlockEntity;cookProgress:I",opcode=181),remap=false)
+    private static void cuisinejournal$progress(@Coerce Object owner,int value){LetsDoSpeed.cauldronProgress((BlockEntity)owner,value);}
 }

@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets="io.github.tt432.kitchenkarrot.item.ShakerItem",remap=false)
 public abstract class KitchenKarrotShakerMixin {
-    @Inject(method="m_5922_",at=@At("RETURN"),remap=false)
+    // Only a completed native shake records the author and its actual input snapshot.
+    @Inject(method="finishUsingItem",at=@At("RETURN"),remap=false)
     private void cuisinejournal$shaken(ItemStack stack,Level level,LivingEntity user,CallbackInfoReturnable<ItemStack> cir){
         KitchenKarrotShaker.shaken(stack,user);
     }

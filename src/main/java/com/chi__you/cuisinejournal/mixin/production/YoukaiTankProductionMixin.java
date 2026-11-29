@@ -6,8 +6,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
-@Mixin(targets="dev.xkmc.l2library.base.tile.BaseTank",remap=false)
+@Mixin(targets="dev.xkmc.l2core.base.tile.BaseTank",remap=false)
 public abstract class YoukaiTankProductionMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
+    // Pending verification against the user's replacement full-edition host.
+    // Ownership is bound when NeoForge returns the block capability.
     @Inject(method={"fill","drain"},at=@At("HEAD"),remap=false)
     private void cuisinejournal$begin(CallbackInfoReturnable<?> cir){FluidProductionTracker.beginTank(this);}
     @Inject(method={"fill","drain"},at=@At("RETURN"),remap=false)

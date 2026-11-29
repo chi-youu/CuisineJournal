@@ -2,7 +2,7 @@ package com.chi__you.cuisinejournal.client.compat;
 
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -117,7 +117,7 @@ public final class RecipeViewerBridge {
         Class<?> api = Class.forName("net.mehvahdjukaar.jeed.api.JeedAPI");
         var mouse = net.minecraft.client.Minecraft.getInstance().mouseHandler;
         api.getMethod("invokeEffectClicked", net.minecraft.world.effect.MobEffectInstance.class, double.class, double.class, int.class)
-                .invoke(null, new net.minecraft.world.effect.MobEffectInstance(effect, 600), mouse.xpos(), mouse.ypos(), 0);
+                .invoke(null, new net.minecraft.world.effect.MobEffectInstance(com.chi__you.cuisinejournal.food.EffectAccess.holder(effect), 600), mouse.xpos(), mouse.ypos(), 0);
     }
 
     /** JEI's runtime from its internal holder; null until JEI has finished starting. */

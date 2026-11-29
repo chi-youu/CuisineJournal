@@ -97,7 +97,7 @@ public final class ClientSettingsScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
         hits.clear();
-        renderBackground(g);
+        renderBackground(g, mx, my, partialTick);
         JournalTheme.panel(g, frameX, frameY, frameWidth, frameHeight);
         g.drawString(font, title, frameX + PAD, frameY + 8, JournalTheme.TEXT_ACCENT, false);
         // Tabs on the right of the title bar.

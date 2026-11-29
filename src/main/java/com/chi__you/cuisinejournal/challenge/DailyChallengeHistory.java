@@ -22,8 +22,7 @@ public final class DailyChallengeHistory extends SavedData {
     public void record(CookingMethod method){if(methods.add(method.id()))setDirty();}
     public void include(CulinaryProfile profile){profile.methods().forEach((method,record)->{if(record.preparations()>0)record(method);});}
     public void select(long day,List<ChallengeDefinition> tasks){this.day=day;this.tasks=List.copyOf(tasks);setDirty();}
-    public static DailyChallengeHistory get(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(
-            DailyChallengeHistory::load,DailyChallengeHistory::new,"cuisinejournal_daily_challenges");}
+    public static DailyChallengeHistory get(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(DailyChallengeHistory::new, (tag, registries) -> DailyChallengeHistory.load(tag)),"cuisinejournal_daily_challenges");}
     public static void recordMethod(MinecraftServer server,CookingMethod method){get(server).record(method);}
     public static void seed(MinecraftServer server){
         var data=get(server);var manager=ProfileManager.get();if(manager==null)return;
@@ -49,7 +48,7 @@ public final class DailyChallengeHistory extends SavedData {
         }catch(RuntimeException invalid){com.chi__you.cuisinejournal.CuisineJournalLog.LOGGER.warn("Skipping invalid saved daily task",invalid);}
         data.tasks=List.copyOf(tasks);return data;
     }
-    @Override public CompoundTag save(CompoundTag tag){
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
         tag.putBoolean("seeded",seeded);tag.putLong("day",day);
         tag.put("methods",com.chi__you.cuisinejournal.data.NbtUtil.writeIds(methods));var rows=new ListTag();
         for(var task:tasks){

@@ -60,21 +60,27 @@ public final class SquidLootCompatTest {
         boolean foundCultural=false,foundDumpling=false;
         try(var files=Files.list(Path.of(folder))){for(var file:files.filter(p->p.toString().endsWith(".jar")).toList())try(var jar=new JarFile(file.toFile())){
             if(jar.getJarEntry("com/baisylia/culturaldelights/CulturalDelights.class")!=null){
-                check(read(jar,"data/minecraft/loot_tables/entities/squid.json").equals(cultural),"Cultural signature matches actual installed JSON");
-                check(read(jar,"data/minecraft/loot_tables/entities/glow_squid.json").equals(glow),"glow signature matches actual installed JSON");foundCultural=true;
+                check(read(jar,"data/minecraft/loot_table/entities/squid.json").equals(cultural),"Cultural signature matches actual installed JSON");
+                check(read(jar,"data/minecraft/loot_table/entities/glow_squid.json").equals(glow),"glow signature matches actual installed JSON");foundCultural=true;
             }
             if(jar.getJarEntry("data/dumplings_delight/loot_modifiers/add_calamari.json")!=null){
-                check(read(jar,"data/minecraft/loot_tables/entities/squid.json").equals(dumpling),"Dumplings signature matches actual installed JSON");
+                check(read(jar,"data/minecraft/loot_table/entities/squid.json").equals(dumpling),"Dumplings signature matches actual installed JSON");
                 check(!read(jar,"data/dumplings_delight/loot_modifiers/add_calamari.json").getAsJsonObject().has("type"),"broken duplicate modifier confirmed in installed host");foundDumpling=true;
             }
         }}
-        check(foundCultural&&foundDumpling,"installed regression actually inspected both audited hosts");
+        check(foundCultural,"installed regression inspected the current Cultural host");
+        if(!foundDumpling){
+            var tables=new HashMap<ResourceLocation,JsonElement>(Map.of(SQUID,cultural,GLOW,glow));
+            check(SquidLootCompat.apply(tables,mod->mod.equals("culturaldelights"),key->true,false)==2,"installed Cultural-only combination repairs both ink tables");
+            check(itemCount(tables.get(SQUID),"dumplings_delight:calamari")==0,"absent Dumplings host never adds an unregistered food");
+            System.out.println("SquidLootCompatTest: Dumplings absent from current hosts; synthetic conservation regressions retained");
+        }
     }
     private static JsonElement read(JarFile jar,String path)throws Exception {
         try(var in=new java.io.InputStreamReader(jar.getInputStream(Objects.requireNonNull(jar.getJarEntry(path),path)),java.nio.charset.StandardCharsets.UTF_8)){return JsonParser.parseReader(in);}
     }
     private static void resources(JsonObject cultural,JsonObject dumpling)throws Exception {
-        var path=id("minecraft:loot_tables/entities/squid.json");
+        var path=id("minecraft:loot_table/entities/squid.json");
         var modifier=id("dumplings_delight:loot_modifiers/add_calamari.json");
         var invalidModifier=new JsonObject();invalidModifier.add("conditions",new JsonArray());
         invalidModifier.addProperty("item","dumplings_delight:calamari");
@@ -82,21 +88,27 @@ public final class SquidLootCompatTest {
         try(var resources=new MultiPackResourceManager(PackType.SERVER_DATA,List.of(new TestPack("mod_resources",files)))){
             check(SquidLootCompat.brokenDumplingModifier(resources),"resource reader detects missing modifier type");
             Map<ResourceLocation,JsonElement> selected=new HashMap<>();
-            SimpleJsonResourceReloadListener.scanDirectory(resources,"loot_tables",new Gson(),selected);
+            SimpleJsonResourceReloadListener.scanDirectory(resources,"loot_table",new Gson(),selected);
             check(SquidLootCompat.apply(selected,resources,mod->true)==1,"real scanner maps entity table IDs and patch accepts mod source");
             check(itemCount(selected.get(SQUID),"minecraft:ink_sac")==1&&itemCount(selected.get(SQUID),"dumplings_delight:calamari")==1,"real loaded Cultural table regains both missing pools");
+        }
+        try(var resources=new MultiPackResourceManager(PackType.SERVER_DATA,List.of(new TestPack("mod/culturaldelights",files)))){
+            Map<ResourceLocation,JsonElement> selected=new HashMap<>();
+            SimpleJsonResourceReloadListener.scanDirectory(resources,"loot_table",new Gson(),selected);
+            check(SquidLootCompat.apply(selected,resources,mod->mod.equals("culturaldelights"))==1,"NeoForge slash-separated mod resource ID is recognized");
+            check(itemCount(selected.get(SQUID),"minecraft:ink_sac")==1,"NeoForge host source gains exactly one ink pool");
         }
         try(var resources=new MultiPackResourceManager(PackType.SERVER_DATA,List.of(new TestPack("mod_resources",files),
                 new TestPack("file/custom",Map.of(path,dumpling))))){
             Map<ResourceLocation,JsonElement> selected=new HashMap<>();
-            SimpleJsonResourceReloadListener.scanDirectory(resources,"loot_tables",new Gson(),selected);
+            SimpleJsonResourceReloadListener.scanDirectory(resources,"loot_table",new Gson(),selected);
             check(SquidLootCompat.apply(selected,resources,mod->true)==0,"even matching custom high-priority override is respected");
             check(selected.get(SQUID).equals(dumpling),"custom pack data unchanged after real selection");
         }
     }
     private static final class TestPack extends AbstractPackResources {
         private final UnificationRulePack contents;
-        TestPack(String name,Map<ResourceLocation,JsonElement> files){super(name,true);contents=new UnificationRulePack(files);}
+        TestPack(String name,Map<ResourceLocation,JsonElement> files){super(new net.minecraft.server.packs.PackLocationInfo(name,net.minecraft.network.chat.Component.literal(name),net.minecraft.server.packs.repository.PackSource.BUILT_IN,java.util.Optional.empty()));contents=new UnificationRulePack(files);}
         @Override public IoSupplier<InputStream> getRootResource(String... path){return contents.getRootResource(path);}
         @Override public IoSupplier<InputStream> getResource(PackType type,ResourceLocation id){return contents.getResource(type,id);}
         @Override public void listResources(PackType type,String namespace,String path,ResourceOutput out){contents.listResources(type,namespace,path,out);}

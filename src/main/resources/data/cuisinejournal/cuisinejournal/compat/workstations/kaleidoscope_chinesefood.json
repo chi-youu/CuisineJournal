@@ -1,0 +1,12 @@
+{
+  "required_mods":["kaleidoscope_chinesefood"],"priority":-100,
+  "workstations":[
+    {"block":"kaleidoscope_chinesefood:pickle_jar","adapter":"auto","method":"kaleidoscope_chinesefood:pickle_jar","capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_chinesefood:freezer","adapter":"auto","method":"kaleidoscope_chinesefood:freezing","capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_chinesefood:freezer_green","adapter":"auto","method":"kaleidoscope_chinesefood:freezing","capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_chinesefood:freezer_orange","adapter":"auto","method":"kaleidoscope_chinesefood:freezing","capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_chinesefood:freezer_pink","adapter":"auto","method":"kaleidoscope_chinesefood:freezing","capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_chinesefood:freezer_light_blue","adapter":"auto","method":"kaleidoscope_chinesefood:freezing","capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_chinesefood:freezer_yellow","adapter":"auto","method":"kaleidoscope_chinesefood:freezing","capabilities":["item_input","item_output","timed_processing","right_click_take","direct_interaction"]}
+  ]
+}

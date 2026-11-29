@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.Unique;
 @Mixin(targets="vectorwing.farmersdelight.common.item.SkilletItem", remap=false)
 public abstract class HandheldSkilletSpeedMixin {
     @Unique private static final java.util.Map<ServerPlayer, Double> cuisinejournal$fractions = new java.util.WeakHashMap<>();
-    @Inject(method="m_5929_", at=@At("RETURN"), remap=false)
+    @Inject(method="onUseTick", at=@At("RETURN"), remap=false)
     private void cuisinejournal$speed(Level level, LivingEntity entity, ItemStack skillet, int remaining, CallbackInfo ci) {
         if (!(entity instanceof ServerPlayer player)) return;
         if(remaining<=1) {cuisinejournal$fractions.remove(player);return;}

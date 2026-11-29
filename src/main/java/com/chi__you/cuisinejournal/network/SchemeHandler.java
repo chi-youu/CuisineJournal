@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.network;
 
+import com.chi__you.cuisinejournal.data.CatalogueObservers;
 import com.chi__you.cuisinejournal.CuisineJournalLog;
 import com.chi__you.cuisinejournal.CuisineJournalServer;
 import com.chi__you.cuisinejournal.config.ConfigManager;
@@ -44,7 +45,7 @@ public final class SchemeHandler {
     private static void broadcastSchemes() {
         var server = CuisineJournalServer.server();
         if (server == null) return;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) sendSchemes(player);
+        CatalogueObservers.forEach("scheme broadcast", server.getPlayerList().getPlayers(), SchemeHandler::sendSchemes);
     }
 
     public static void handle(ServerPlayer player, Packets.SchemeRequest request) {
@@ -78,7 +79,8 @@ public final class SchemeHandler {
                             com.chi__you.cuisinejournal.platform.Services.PLATFORM.configDirectory(),
                             () -> { if (!SchemeStore.load(kind,id)) throw new IllegalStateException("Cannot load scheme"); },
                             CuisineJournalServer::rebuildCulinaryRegistry,
-                            () -> finish(player,request,true,"cuisinejournal.scheme.toast.loaded",displayName(scheme),id,false));
+                            () -> CatalogueObservers.run("scheme loaded notification", () ->
+                                    finish(player,request,true,"cuisinejournal.scheme.toast.loaded",displayName(scheme),id,false)));
                 }
                 case RENAME -> {
                     boolean ok = SchemeStore.rename(kind, id, request.name());
@@ -103,7 +105,7 @@ public final class SchemeHandler {
                     export.whenCompleteAsync((written, failure) -> {
                         if(CuisineJournalServer.server()!=player.server||!lease.current())return;
                         lease.close();
-                        EditVersions.snapshot();
+                        CatalogueObservers.run("export edit versions", EditVersions::snapshot);
                         if (failure != null) CuisineJournalLog.LOGGER.error("Cuisine Journal scheme export failed", failure);
                         result(player, request, failure == null, failure == null ? "cuisinejournal.scheme.toast.exported"
                                 : "cuisinejournal.scheme.failed.export", failure == null ? List.of(name, FlavorEditHandler.PACK_NAME) : List.of(), id);
@@ -115,7 +117,7 @@ public final class SchemeHandler {
             CuisineJournalLog.LOGGER.warn("Scheme request rejected: {}", failure.getMessage());
             result(player, request, false, "cuisinejournal.scheme.failed.invalid", List.of(), null);
         } finally {
-            if (!asynchronous) { lease.close(); EditVersions.snapshot(); }
+            if (!asynchronous) { lease.close(); CatalogueObservers.run("scheme edit versions", EditVersions::snapshot); }
         }
     }
 

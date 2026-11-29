@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Pseudo
 @Mixin(targets = {
-        "net.yirmiri.dungeonsdelight.common.block.entity.MonsterPotBlockEntity",
+        "net.yirmiri.dungeonsdelight.common.block.monster_pot.MonsterPotBlockEntity",
         "io.github.rcneg.bossesdelight.blocks.entity.SoulCookingPotBlockEntity",
         "com.chenjdy.farmers_spell.block.entity.AlchemistPotBlockEntity"
 }, remap = false)

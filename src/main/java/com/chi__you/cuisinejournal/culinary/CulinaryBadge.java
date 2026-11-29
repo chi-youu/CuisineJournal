@@ -14,10 +14,14 @@ public record CulinaryBadge(ResourceLocation id, ResourceLocation icon) {
             ?ResourceLocation.parse("minecraft:gold_nugget"):badge.icon();}
     public static Collection<CulinaryBadge> all(){return definitions.values();}
     public static void replace(Collection<CulinaryBadge> values){
+        prepare(values).run();
+    }
+    public static Runnable prepare(Collection<CulinaryBadge> values){
         var map=new LinkedHashMap<ResourceLocation,CulinaryBadge>();
         values.stream().sorted(java.util.Comparator.comparing(v->v.id().toString()))
                 .forEach(value -> map.put(value.id(), value));
-        definitions=Map.copyOf(map);
+        var prepared=Map.copyOf(map);
+        return () -> definitions=prepared;
     }
     public static void clear(){definitions=Map.of();}
     public static CulinaryBadge fromJson(ResourceLocation id,JsonObject json){

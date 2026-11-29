@@ -9,7 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -49,7 +49,7 @@ public final class CuisineFoodHud {
         render(null, graphics, width, height);
     }
 
-    public static void render(net.minecraftforge.client.gui.overlay.ForgeGui gui, GuiGraphics graphics, int width, int height) {
+    public static void render(net.minecraft.client.gui.Gui gui, GuiGraphics graphics, int width, int height) {
         CuisineFoodSnapshot snapshot = CuisineFoodClientState.snapshot();
         Minecraft client = Minecraft.getInstance();
         if (snapshot == null || !snapshot.active() || client.player == null || client.options.hideGui) {
@@ -470,7 +470,7 @@ public final class CuisineFoodHud {
     private static ItemStack displayStack(ItemStack original) {
         if (original.is(Items.CAKE) && ModList.get().isLoaded("farmersdelight")) {
             var slice = BuiltInRegistries.ITEM.getOptional(
-                    new net.minecraft.resources.ResourceLocation("farmersdelight", "cake_slice")).orElse(null);
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cake_slice")).orElse(null);
             if (slice != null) {
                 return new ItemStack(slice);
             }

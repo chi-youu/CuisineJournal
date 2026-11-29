@@ -20,7 +20,7 @@ public final class ModFoodCompat {
     public static boolean host(ItemStack stack){return !stack.isEmpty()&&HOSTS.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace());}
     public static boolean hostNamespace(String namespace){return HOSTS.contains(namespace);}
     private static boolean hasEffectPreview(ItemStack stack) {
-        return (host(stack)||stack.hasTag()&&stack.getTag().contains("HotUntil"))&&!NetherVineryFoodCompat.delayed(stack);
+        return (host(stack)||com.chi__you.cuisinejournal.data.StackData.has(stack)&&com.chi__you.cuisinejournal.data.StackData.read(stack).contains("HotUntil"))&&!NetherVineryFoodCompat.delayed(stack);
     }
 
     /** Guaranteed native effects for display only; never supplies managed reserves. */
@@ -42,7 +42,7 @@ public final class ModFoodCompat {
         var mixed=DrinkBeerFoodCompat.effects(stack);
         if(mixed!=null){result.addAll(mixed);return List.copyOf(result);}
         var properties=stack.getItem().getFoodProperties(stack,null);properties=properties(stack,properties);
-        if(properties!=null)for(var pair:properties.getEffects())if(pair.getSecond()>0&&(!guaranteed||pair.getSecond()>=1))result.add(new MobEffectInstance(pair.getFirst()));
+        if(properties!=null)for(var pair:com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(properties))if(pair.getSecond()>0&&(!guaranteed||pair.getSecond()>=1))result.add(new MobEffectInstance(pair.getFirst()));
         return List.copyOf(result);
     }
 }

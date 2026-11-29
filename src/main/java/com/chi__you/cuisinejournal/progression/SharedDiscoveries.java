@@ -33,7 +33,7 @@ public final class SharedDiscoveries extends SavedData {
         return data;
     }
 
-    @Override public CompoundTag save(CompoundTag tag) {
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         groups.forEach((group,items)-> {
             var list=new ListTag();items.forEach(item->list.add(StringTag.valueOf(item.toString())));
             tag.put(group,list);

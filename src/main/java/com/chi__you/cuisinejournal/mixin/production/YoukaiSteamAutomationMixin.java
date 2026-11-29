@@ -13,6 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.steamer.SteamerItemHandler",remap=false)
 public abstract class YoukaiSteamAutomationMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
+    // Pending verification against the user's replacement full-edition host.
+    // Simulation must not alter the production ledger.
     @Unique private ItemStack cuisinejournal$before;
     @Inject(method="insertItem",at=@At("HEAD"),remap=false)
     private void cuisinejournal$before(int slot,ItemStack item,boolean simulate,CallbackInfoReturnable<ItemStack> cir) {

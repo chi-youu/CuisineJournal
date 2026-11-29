@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="cuisinejournal_portsmoke"
+version="0.0.0-dev"
+displayName="Cuisine Journal Development Smoke Checks"
+description="Test-only rendering harness. Never packaged in release artifacts."
+[[mixins]]
+config="mixins.cuisinejournal_portsmoke.json"

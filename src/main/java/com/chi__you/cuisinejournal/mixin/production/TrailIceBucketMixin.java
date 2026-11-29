@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="show.tatd.mod.block.ice_cream.IceBucketBlock",remap=false)
 public abstract class TrailIceBucketMixin {
-    @Inject(method="m_213898_",at=@At("RETURN"),remap=false)
+    @Inject(method="randomTick",at=@At("RETURN"),remap=false)
     private void cuisinejournal$frozen(BlockState before, ServerLevel level, BlockPos pos, RandomSource random, CallbackInfo ci) {
         IceBucketPours.frozen(level,pos,before);
     }

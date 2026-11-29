@@ -9,7 +9,7 @@ public final class LayerDependenciesTest {
     public static void main(String[] args) throws Exception {
         ClientTypeFlow.verifyFixtures();
         int verified=0;
-        var root=Path.of("build/classes/java/main/com/chi__you/cuisinejournal");
+        var root=com.chi__you.cuisinejournal.PortTestPaths.of("build/classes/java/main/com/chi__you/cuisinejournal");
         try(var paths=Files.walk(root)) {
             for(var file:paths.filter(path->path.toString().endsWith(".class")).toList()) {
                 var type=new ClassNode();try(var input=Files.newInputStream(file)){new ClassReader(input).accept(type,0);}

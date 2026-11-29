@@ -15,7 +15,7 @@ public final class DrinkBeerFoodCompat {
     public static FoodProperties properties(ItemStack stack,FoodProperties original){
         if(HostClasses.matches(stack.getItem(),"lekavar.lma.drinkbeer.items.MixedBeerBlockItem")){
             Object mixed=mixedBeer(stack);Object hunger=HostReflection.invoke(mixed,"getHunger");
-            if(hunger instanceof Number value)return new FoodProperties.Builder().nutrition(Math.max(0,value.intValue())).saturationMod(0).alwaysEat().build();
+            if(hunger instanceof Number value)return new FoodProperties.Builder().nutrition(Math.max(0,value.intValue())).saturationModifier(0).alwaysEdible().build();
             try{var manager=Class.forName("lekavar.lma.drinkbeer.managers.MixedBeerManager");int id=(Integer)manager.getMethod("getBeerId",ItemStack.class).invoke(null,stack);
                 var beers=Class.forName("lekavar.lma.drinkbeer.utils.beer.Beers").getMethod("byId",int.class).invoke(null,id);
                 Object raw=HostReflection.invoke(beers,"getBeerItem");if(raw instanceof Item item)return item.getFoodProperties(new ItemStack(item),null);
@@ -30,7 +30,7 @@ public final class DrinkBeerFoodCompat {
         if(!(mixed instanceof List<?> list))return null;
         List<MobEffectInstance> result=new ArrayList<>();
         for(Object pair:list){Object effect=HostReflection.invoke(pair,"getKey"),duration=HostReflection.invoke(pair,"getValue");
-            if(effect instanceof net.minecraft.world.effect.MobEffect mob&&duration instanceof Number n)result.add(new MobEffectInstance(mob,n.intValue()));}
+            if(effect instanceof net.minecraft.world.effect.MobEffect mob&&duration instanceof Number n)result.add(new MobEffectInstance(com.chi__you.cuisinejournal.food.EffectAccess.holder(mob),n.intValue()));}
         return List.copyOf(result);
     }
 
@@ -47,14 +47,14 @@ public final class DrinkBeerFoodCompat {
             model.getMethod("setBeer",beers).invoke(value,beer);
             Object raw=HostReflection.invoke(beer,"getBeerItem");
             if(!(raw instanceof Item item))return null;var food=item.getFoodProperties(new ItemStack(item),null);if(food==null)return null;
-            model.getMethod("addHunger",int.class).invoke(value,food.getNutrition());
+            model.getMethod("addHunger",int.class).invoke(value,food.nutrition());
             Object spices=manager.getMethod("getSpiceList",ItemStack.class).invoke(null,stack);
             model.getMethod("setSpiceList",List.class).invoke(value,spices);
             var flavorManager=Class.forName("lekavar.lma.drinkbeer.managers.SpiceAndFlavorManager");
             Object combined=flavorManager.getMethod("getCombinedFlavor",List.class).invoke(null,spices);
             if(combined!=null)model.getMethod("addFlavor",combined.getClass()).invoke(value,combined);
             List<org.apache.commons.lang3.tuple.Pair<net.minecraft.world.effect.MobEffect,Integer>> effects=new ArrayList<>();
-            for(var effect:food.getEffects())effects.add(org.apache.commons.lang3.tuple.Pair.of(effect.getFirst().getEffect(),effect.getFirst().getDuration()));
+            for(var effect:com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(food))effects.add(org.apache.commons.lang3.tuple.Pair.of(effect.getFirst().getEffect().value(),effect.getFirst().getDuration()));
             model.getMethod("addStatusEffect",List.class).invoke(value,effects);
             // This host routine only changes a value object. World/entity actions are deliberately not called.
             flavorManager.getMethod("applyFlavorValue",model).invoke(null,value);return value;

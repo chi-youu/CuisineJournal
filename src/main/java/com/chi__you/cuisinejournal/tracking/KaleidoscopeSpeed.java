@@ -19,8 +19,26 @@ public final class KaleidoscopeSpeed {
     public static void beforeProgress(BlockEntity be){if(be.getLevel()!=null&&!be.getLevel().isClientSide)PROGRESS.put(be,CookingSpeed.number(be,"progress"));}
     public static void afterProgress(BlockEntity be){var before=PROGRESS.remove(be);if(before!=null)progress(be,before);}
     private KaleidoscopeSpeed(){}
+    public static int advanceSlot(BlockEntity be,int slot,int proposed,int nativeStep,int total,int slots){
+        if(total<=0||proposed>=total)return proposed;
+        var fractions=ARRAY_REMAINDERS.computeIfAbsent(be,key->new double[slots]);
+        if(fractions.length!=slots){fractions=new double[slots];ARRAY_REMAINDERS.put(be,fractions);}
+        double amount=fractions[slot]+nativeStep*extra(be);int bonus=(int)Math.min(Integer.MAX_VALUE,amount);
+        fractions[slot]=amount-bonus;
+        return (int)Math.min(total,(long)proposed+Math.max(0,bonus));
+    }
+    public static void afterTimedArray(BlockEntity be,String progressField,String totalField){
+        var before=ARRAYS.remove(be);var progress=snapshot(be,progressField);var times=snapshot(be,totalField);
+        if(before==null)return;var actual=HostReflection.field(be,progressField);if(!(actual instanceof int[] current))return;
+        for(int slot=0;slot<Math.min(Math.min(before.length,progress.length),times.length);slot++)
+            if(progress[slot]>before[slot]&&times[slot]>0){
+                current[slot]=advanceSlot(be,slot,progress[slot],progress[slot]-before[slot],times[slot],progress.length);
+                if(current[slot]!=progress[slot])be.setChanged();
+            }
+    }
     public static double extra(BlockEntity be){
         String method=KaleidoscopeProduction.method(be);if(method==null||!(be.getLevel() instanceof ServerLevel level))return 0;
+        if(!KaleidoscopeProduction.allows(be,WorkstationDefinitions.Capability.TIMED_PROCESSING))return 0;
         long tick=level.getGameTime();var cached=RATES.get(be);
         if(cached!=null&&tick>=cached.tick&&tick-cached.tick<20)return cached.extra;
         double extra=0;
@@ -44,7 +62,7 @@ public final class KaleidoscopeSpeed {
     }
     public static void set(BlockEntity be,String name,int value){
         for(Class<?> type=be.getClass();type!=null;type=type.getSuperclass())try{
-            var field=type.getDeclaredField(name);field.setAccessible(true);field.setInt(be,value);return;
+            var field=type.getDeclaredField(name);field.setAccessible(true);field.setInt(be,value);be.setChanged();return;
         }catch(NoSuchFieldException ignored){}catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}
     }
     public static void array(BlockEntity be,String field,int[] before){

@@ -1,21 +1,21 @@
 package com.chi__you.cuisinejournal.compat;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraftforge.event.entity.living.LivingDropsEvent;
-import net.minecraftforge.eventbus.api.*;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.bus.api.*;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = "cuisinejournal")
+@EventBusSubscriber(modid = "cuisinejournal")
 public final class UnificationEvents {
     private UnificationEvents() {}
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void output(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+    public static void output(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide && event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item)
             item.setItem(UnificationRuntime.interactionOutput(item.getItem()));
     }
     @SubscribeEvent
-    public static void tick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {
-        if (event.phase == net.minecraftforge.event.TickEvent.Phase.END) UnificationRuntime.clearInteractions();
+    public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        UnificationRuntime.clearInteractions();
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void drops(LivingDropsEvent event) {
@@ -27,5 +27,5 @@ public final class UnificationEvents {
         event.getDrops().forEach(drop -> drop.setItem(UnificationRuntime.replace(drop.getItem(), plan)));
     }
     @SubscribeEvent
-    public static void stopped(net.minecraftforge.event.server.ServerStoppedEvent event) { UnificationRuntime.clear(); }
+    public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) { UnificationRuntime.clear(); }
 }

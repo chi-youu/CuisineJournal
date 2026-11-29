@@ -27,7 +27,9 @@ public final class OptionalMixinContracts {
             if (!hasField(target, names, field.desc, classes)) return "missing shadow field " + field.name;
         }
         for (var handler : mixin.methods) for (var injection : annotations(handler.visibleAnnotations, handler.invisibleAnnotations)) {
-            if (!injection.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/")) continue;
+            boolean expression = injection.desc.equals("Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;");
+            boolean wrapper = injection.desc.equals("Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;");
+            if (!expression && !wrapper && !injection.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/")) continue;
             var selectors = strings(value(injection, "method"));
             if (selectors.isEmpty()) continue;
             // Vanilla selectors using a refmap are checked after remapping by Mixin itself.
@@ -36,17 +38,45 @@ public final class OptionalMixinContracts {
             for (String selector : selectors) {
                 var methods = target.methods.stream().filter(method -> matches(method, selector)).toList();
                 if (methods.isEmpty()) return "missing target method " + selector;
+                if (wrapper) {
+                    for (var method : methods) if (!wrapperCompatible(handler, method)) return "wrapper arguments changed for " + selector;
+                    continue;
+                }
                 int hits = 0;
                 for (var method : methods) {
                     if (injection.desc.endsWith("/Inject;") && !callbackCompatible(handler, method))
                         return "callback arguments changed for " + selector;
-                    for (var at : points(value(injection, "at"))) hits += count(method, at);
+                    for (var at : points(value(injection, "at"))) {
+                        if (expression && !expressionCompatible(handler, method, at))
+                            return "expression arguments changed for " + selector + " (" + handler.name + ")";
+                        hits += count(method, at);
+                    }
                 }
                 if (hits < Math.max(1, number(value(injection, "require"), 1)))
                     return "missing injection point in " + selector + " (" + handler.name + ")";
             }
         }
         return null;
+    }
+
+    // Current optional expression hooks all transform the return value of a concrete invocation.
+    private static boolean expressionCompatible(MethodNode handler, MethodNode method, AnnotationNode at) {
+        if ((method.access & Opcodes.ACC_STATIC) != 0 && (handler.access & Opcodes.ACC_STATIC) == 0) return false;
+        String target = (String) value(at, "target");
+        if (!"INVOKE".equals(value(at, "value")) || target == null || target.indexOf('(') < 0) return false;
+        Type result = Type.getReturnType(target.substring(target.indexOf('(')));
+        Type[] args = Type.getArgumentTypes(handler.desc);
+        return result.getSort() != Type.VOID && args.length > 0 && result.equals(args[0])
+                && result.equals(Type.getReturnType(handler.desc));
+    }
+
+    private static boolean wrapperCompatible(MethodNode handler,MethodNode target){
+        if(((handler.access^target.access)&Opcodes.ACC_STATIC)!=0||!Type.getReturnType(handler.desc).equals(Type.getReturnType(target.desc)))return false;
+        Type[] supplied=Type.getArgumentTypes(handler.desc),actual=Type.getArgumentTypes(target.desc);
+        if(supplied.length!=actual.length+1||!supplied[actual.length].getDescriptor().equals(
+                "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;"))return false;
+        for(int i=0;i<actual.length;i++)if(!supplied[i].equals(actual[i])&&!coercedReference(handler,i,supplied[i],actual[i]))return false;
+        return true;
     }
 
     private static boolean callbackCompatible(MethodNode handler, MethodNode target) {
@@ -59,7 +89,7 @@ public final class OptionalMixinContracts {
         boolean returnsValue=Type.getReturnType(target.desc).getSort()!=Type.VOID;
         if (supplied[callback].getDescriptor().endsWith("CallbackInfoReturnable;") != returnsValue) return false;
         if (callback == 0) return true;
-        if (callback > actual.length) return false;
+        if (callback != actual.length) return false;
         for (int i = 0; i < callback; i++) if (!supplied[i].equals(actual[i]) && !coercedReference(handler,i,supplied[i],actual[i])) return false;
         return true;
     }

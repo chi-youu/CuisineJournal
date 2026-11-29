@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class LetsDoPlacedFoods {
     public static final String PIE="net.satisfy.bakery.core.block.cake.PieBlock";
-    public static final String CHEESE="net.satisfy.meadow.core.block.CheeseBlock";
+    public static final String CHEESE="net.satisfy.meadow.core.block.CheeseWheelBlock";
     public static final String TEA="net.satisfy.farm_and_charm.core.block.TeaJugBlock";
     public static final String TABLE="net.satisfy.candlelight.core.block.TableSetBlock";
     public static final String BOX="net.satisfy.farm_and_charm.core.block.EatableBoxBlock";
@@ -38,7 +38,7 @@ public final class LetsDoPlacedFoods {
         if(DelightPlacedFoods.is(block,"net.satisfy.bakery.core.block.BreadBasketBlock"))markServing(result,6,.8F);
         else if(DelightPlacedFoods.is(block,BOX))markServing(result,1,.4F);
         Object props=HostReflection.field(block,"foodComponent");
-        if(props instanceof FoodProperties food)markServing(result,food.getNutrition(),food.getSaturationModifier());
+        if(props instanceof FoodProperties food)markServing(result,food.nutrition(),com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(food));
         else if(DelightPlacedFoods.is(block,"net.satisfy.meadow.core.block.FoodBlock")){
             Object n=HostReflection.field(block,"nutrition"),s=HostReflection.field(block,"saturationMod");
             if(n instanceof Number nutrition&&s instanceof Number saturation)markServing(result,nutrition.intValue(),saturation.floatValue());
@@ -46,7 +46,7 @@ public final class LetsDoPlacedFoods {
         return result;
     }
     private static void markServing(ItemStack stack,int nutrition,float saturation){
-        var row=new net.minecraft.nbt.CompoundTag();row.putInt("nutrition",nutrition);row.putFloat("saturation",saturation);stack.getOrCreateTag().put(LetsDoFood.SERVING,row);
+        var row=new net.minecraft.nbt.CompoundTag();row.putInt("nutrition",nutrition);row.putFloat("saturation",saturation);com.chi__you.cuisinejournal.data.StackData.put(stack,LetsDoFood.SERVING,row);
     }
     public static ItemStack eating(Block block,BlockState state,ItemStack held,boolean sneak){
         if(DelightPlacedFoods.is(block,CHEESE,TEA,TABLE,COOKIE,"net.satisfy.bakery.core.block.CupcakeBlock"))return ItemStack.EMPTY;
@@ -79,6 +79,6 @@ public final class LetsDoPlacedFoods {
         var be=level.getBlockEntity(pos);if(be==null)return ItemStack.EMPTY;
         ItemStack result=VerifiedWorkstations.stack(be,0).copyWithCount(1);
         var raw=result.isEmpty()?null:result.getItem().getFoodProperties(result,null);if(raw==null)return ItemStack.EMPTY;
-        markServing(result,Math.round(raw.getNutrition()*1.3F),raw.getSaturationModifier()*1.3F);return result;
+        markServing(result,Math.round(raw.nutrition()*1.3F),com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(raw)*1.3F);return result;
     }
 }

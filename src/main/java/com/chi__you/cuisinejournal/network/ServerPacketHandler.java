@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.network;
 
+import com.chi__you.cuisinejournal.data.CatalogueObservers;
 import com.chi__you.cuisinejournal.CuisineJournalLog;
 
 import com.chi__you.cuisinejournal.food.CuisineFoodDefinitions;
@@ -42,6 +43,7 @@ import java.util.Map;
 public final class ServerPacketHandler {
     private static final RequestBudget<java.util.UUID> REQUESTS = new RequestBudget<>();
     private static boolean installed;
+    private static long lastStatisticsDay = Long.MIN_VALUE;
     private static final java.util.Set<ServerPlayer> DISCOVERY_UPDATES =
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
@@ -132,7 +134,17 @@ public final class ServerPacketHandler {
         DISCOVERY_UPDATES.clear();
     }
 
+    /** Login and reload already send a full snapshot. Only a new calendar day needs a push here. */
+    public static void refreshDailyStatistics(long day, List<ServerPlayer> online) {
+        long previous = lastStatisticsDay;
+        lastStatisticsDay = day;
+        if (previous != Long.MIN_VALUE && day > previous) {
+            CatalogueObservers.forEach("daily statistics", online, player -> sendStatisticsPacket(player, day));
+        }
+    }
+
     public static void clearDiscoveryUpdates() {
+        lastStatisticsDay = Long.MIN_VALUE;
         DISCOVERY_UPDATES.clear(); JournalSyncServer.clear(); REQUESTS.clear();
         com.chi__you.cuisinejournal.forge.ForgeNetwork.clearInbound();
     }
@@ -157,7 +169,7 @@ public final class ServerPacketHandler {
         com.chi__you.cuisinejournal.progression.TodayDishService.sync(player);
         sendProfile(player);
         sendExtras(player, true);
-        sendStatistics(player);
+        sendStatisticsPacket(player);
         sendCategoryEditor(player);
         FlavorEditHandler.sendFlavors(player);
         // Search effects can depend on rule switches, so refresh those even with a cached graph.
@@ -169,13 +181,20 @@ public final class ServerPacketHandler {
     /** Personal records, streaks, today's count, title and the full achievement list. */
     public static void sendStatistics(ServerPlayer player) {
         JournalFeatureHandler.send(player);
+        sendStatisticsPacket(player);
+    }
+
+    private static void sendStatisticsPacket(ServerPlayer player) {
+        sendStatisticsPacket(player, com.chi__you.cuisinejournal.culinary.CulinaryClock.day(player.server));
+    }
+
+    private static void sendStatisticsPacket(ServerPlayer player, long day) {
         ProfileManager profiles = ProfileManager.get();
         if (profiles == null) return;
         CulinaryProfile profile = profiles.of(player);
         ServerConfig config = ConfigManager.server();
         var records = profile.records();
         var streaks = profile.streaks();
-        long day = com.chi__you.cuisinejournal.culinary.CulinaryClock.day(player.server);
 
         List<Packets.SyncStatistics.Achievement> achievements = new ArrayList<>();
         for (com.chi__you.cuisinejournal.milestone.Milestone milestone
@@ -552,7 +571,7 @@ public final class ServerPacketHandler {
 
     /** Reserved id of a mod's fallback category; the "_mod" path keeps it clear of datapack ids. */
     static ResourceLocation modCategoryId(String modId) {
-        return new ResourceLocation(modId, "_mod");
+        return ResourceLocation.fromNamespaceAndPath(modId, "_mod");
     }
 
     private static String modName(String modId) {
@@ -754,13 +773,13 @@ public final class ServerPacketHandler {
         if (success) {
             try {
                 CuisineJournalServer.rebuildCulinaryRegistry();
-                EditVersions.snapshot();
             } catch (RuntimeException failure) {
                 CuisineJournalLog.LOGGER.error("Category reload failed; restoring previous layer",failure);
                 com.chi__you.cuisinejournal.data.CatalogueEditCoordinator.rollback(previousCategories,failure);
                 success=false;
             }
         }
+        if (success) CatalogueObservers.run("category edit versions", EditVersions::snapshot);
         String key = switch (request.action()) {
             case CREATE_ROOT -> "created_root"; case CREATE_SUB -> "created_sub";
             case DELETE_ROOT, DELETE_SUB -> "removed"; case BLOCK_ROOT, BLOCK_SUB -> "blocked";

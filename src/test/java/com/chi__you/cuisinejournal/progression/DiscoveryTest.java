@@ -46,7 +46,7 @@ public final class DiscoveryTest {
         var ledger=new SharedDiscoveries();
         check(ledger.add("team:a",id("soup"))&&!ledger.add("team:a",id("soup")),"shared ledger deduplicates discoveries");
         ledger.add("server",id("bread"));
-        var restored=SharedDiscoveries.load(ledger.save(new CompoundTag()));
+        var restored=SharedDiscoveries.load(ledger.save(new CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current()));
         check(restored.entries("team:a").equals(Set.of(id("soup")))&&restored.entries("team:b").isEmpty()
                 &&restored.entries("server").equals(Set.of(id("bread"))),"world save preserves separate team and server discoveries");
         var current=CulinaryRegistries.class.getDeclaredField("current");current.setAccessible(true);Object previous=current.get(null);
@@ -90,7 +90,7 @@ public final class DiscoveryTest {
                 &&!calls("command/CuisineJournalCommands","recipe","discover"),"detail requests and recipe command cannot discover dishes");
         check(!calls("food/CuisineFoodEffects","collect","effectsEnabled")
                 &&!calls("food/CuisineFoodEffects","collect","nativeEffectsEnabled"),"flavor reserves remain independent of native effect toggle and native supply");
-        check(calls("mixin/food/ItemFoodPropertiesMixin","cuisinejournal$filterNativeEffects","nativeEffectsEnabled")
+        check(calls("mixin/food/ItemFoodPropertiesMixin","getFoodProperties","nativeEffectsEnabled")
                 &&calls("mixin/food/VanillaFoodPropertiesMixin","getFoodProperties","nativeEffectsEnabled"),"native item and stack properties share one effect policy");
         check(calls("client/tooltip/NativeFoodEffectTooltip","append","nativeEffectsEnabled")
                 &&calls("food/CuisineFoodSync","send","nativeEffectsEnabled"),"native tooltip and food snapshot share runtime policy");

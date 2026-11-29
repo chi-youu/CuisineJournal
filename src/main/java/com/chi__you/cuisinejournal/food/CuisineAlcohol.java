@@ -10,7 +10,7 @@ import java.util.Set;
 
 /** Recognizes configured alcohol, including filled Youkai sake bottles. */
 public final class CuisineAlcohol {
-    private static final ResourceLocation SAKE_BOTTLE = new ResourceLocation("youkaishomecoming", "sake_bottle");
+    private static final ResourceLocation SAKE_BOTTLE = ResourceLocation.fromNamespaceAndPath("youkaishomecoming", "sake_bottle");
     private static final Set<String> DEFAULT_ITEMS = Set.of(
             "brewinandchewin:beer", "brewinandchewin:bloody_mary",
             "brewinandchewin:egg_grog", "brewinandchewin:glittering_grenadine",
@@ -43,10 +43,10 @@ public final class CuisineAlcohol {
     }
 
     private static ResourceLocation filledSakeSource(ItemStack stack) {
-        if (!stack.hasTag()) {
+        if (!com.chi__you.cuisinejournal.data.StackData.has(stack)) {
             return null;
         }
-        CompoundTag tag = stack.getTag();
+        CompoundTag tag = com.chi__you.cuisinejournal.data.StackData.read(stack);
         if (!tag.contains("SakeFluid", 10)) {
             return null;
         }
@@ -74,6 +74,6 @@ public final class CuisineAlcohol {
 
     private static boolean listed(ResourceLocation id) {
         return id != null && (DEFAULT_ITEMS.contains(id.toString())
-                || CuisineFoodConfig.ALCOHOL_ITEMS.get().contains(id.toString()));
+                || CuisineFoodConfig.SPEC.isLoaded() && CuisineFoodConfig.ALCOHOL_ITEMS.get().contains(id.toString()));
     }
 }

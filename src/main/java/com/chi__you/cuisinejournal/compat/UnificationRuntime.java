@@ -28,7 +28,7 @@ public final class UnificationRuntime {
         if (target.equals(BuiltInRegistries.ITEM.getKey(original.getItem())) || !BuiltInRegistries.ITEM.containsKey(target)) return original;
         // Only called at fresh production/loot boundaries; never scans or converts a player's inventory.
         var result = new ItemStack(BuiltInRegistries.ITEM.get(target), original.getCount());
-        if (original.hasTag()) result.setTag(original.getTag().copy());
+        result.applyComponents(original.getComponentsPatch());
         return result;
     }
     public static ItemStack produced(Level level, ItemStack stack) {

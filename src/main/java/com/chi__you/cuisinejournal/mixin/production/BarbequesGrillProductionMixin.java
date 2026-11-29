@@ -26,7 +26,7 @@ public abstract class BarbequesGrillProductionMixin {
             Object raw=HostReflection.invoke(this,"getStack",i);var before=cuisinejournal$before[i];
             if(raw instanceof ItemStack after&&!before.isEmpty()&&!after.isEmpty()&&!ItemStack.isSameItem(before,after)
                     &&Boolean.TRUE.equals(HostReflection.field(values[i],"flipped"))&&!Boolean.TRUE.equals(HostReflection.field(values[i],"burnt")))
-                ManualGrillProduction.output((BlockEntity)(Object)this,before,after,"barbequesdelight:grilling");
+                ManualGrillProduction.bbqOutput((BlockEntity)(Object)this,before,after);
         }
         cuisinejournal$before=null;
     }

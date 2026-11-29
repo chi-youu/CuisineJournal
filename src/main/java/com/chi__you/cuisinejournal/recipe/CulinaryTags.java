@@ -19,11 +19,11 @@ public final class CulinaryTags {
     }
 
     public static TagKey<Item> item(String namespace, String path) {
-        return TagKey.create(Registries.ITEM, new ResourceLocation(namespace, path));
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(namespace, path));
     }
 
     public static TagKey<Block> block(String namespace, String path) {
-        return TagKey.create(Registries.BLOCK, new ResourceLocation(namespace, path));
+        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(namespace, path));
     }
 
     /** Farmer's Delight feast blocks remain serving workstations. */

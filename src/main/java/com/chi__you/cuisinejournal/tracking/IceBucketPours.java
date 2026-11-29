@@ -29,12 +29,12 @@ public final class IceBucketPours extends SavedData {
     private static final String DATA_NAME = "cuisinejournal_ice_bucket_pours";
     private final Map<Long, Pour> entries = new HashMap<>();
     public static void queueRemoval(ServerLevel level,BlockPos pos){
-        var data=level.getDataStorage().get(IceBucketPours::load,DATA_NAME);
+        var data=level.getDataStorage().get(new net.minecraft.world.level.saveddata.SavedData.Factory<>(IceBucketPours::new, (tag, registries) -> IceBucketPours.load(tag)),DATA_NAME);
         if(data!=null)PlacedDataCleanup.defer(data.entries,pos.asLong(),data);
     }
 
     private static IceBucketPours get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(IceBucketPours::load, IceBucketPours::new, DATA_NAME);
+        return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(IceBucketPours::new, (tag, registries) -> IceBucketPours.load(tag)), DATA_NAME);
     }
 
     public static IceBucketPours load(CompoundTag tag) {
@@ -50,7 +50,7 @@ public final class IceBucketPours extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag) {
+    public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         entries.forEach((pos, pour) -> {
             CompoundTag row = new CompoundTag();

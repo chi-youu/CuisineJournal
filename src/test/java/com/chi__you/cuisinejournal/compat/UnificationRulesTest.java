@@ -9,22 +9,22 @@ public final class UnificationRulesTest {
     public static void main(String[] args) throws Exception {
         net.minecraft.SharedConstants.tryDetectVersion();
         var changing = new java.util.concurrent.atomic.AtomicReference<Map<ResourceLocation,JsonElement>>(Map.of(
-                id("test:tags/items/reload.json"),JsonParser.parseString("{values:[]}")));
+                id("test:tags/item/reload.json"),JsonParser.parseString("{values:[]}")));
         var dynamic = UnificationRulePack.lazy(changing::get);
         try(var first=dynamic.open()){
-            check(first.getResource(net.minecraft.server.packs.PackType.SERVER_DATA,id("test:tags/items/reload.json"))!=null,"lazy pack initial contents");
+            check(first.getResource(net.minecraft.server.packs.PackType.SERVER_DATA,id("test:tags/item/reload.json"))!=null,"lazy pack initial contents");
         }
-        changing.set(Map.of(id("test:recipes/changed.json"),JsonParser.parseString("{}")));
+        changing.set(Map.of(id("test:recipe/changed.json"),JsonParser.parseString("{}")));
         try(var second=dynamic.open()){
-            check(second.getResource(net.minecraft.server.packs.PackType.SERVER_DATA,id("test:tags/items/reload.json"))==null
-                    &&second.getResource(net.minecraft.server.packs.PackType.SERVER_DATA,id("test:recipes/changed.json"))!=null,
+            check(second.getResource(net.minecraft.server.packs.PackType.SERVER_DATA,id("test:tags/item/reload.json"))==null
+                    &&second.getResource(net.minecraft.server.packs.PackType.SERVER_DATA,id("test:recipe/changed.json"))!=null,
                     "reopening same pack rereads changed rules without repository recreation");
         }
         var rules = JsonParser.parseString("""
             {"test:tomato":{
               "items":["test:a","test:b","test:c"],
               "priority":["test:c","test:b","test:a"],
-              "resources":{"test:recipes/meal.json":{
+              "resources":{"test:recipe/meal.json":{
                 "type":"minecraft:crafting_shapeless",
                 "ingredients":[{"tag":"$tag"}],
                 "result":{"item":"$representative","count":2}}}}}
@@ -33,22 +33,22 @@ public final class UnificationRulesTest {
         var compiled = UnificationRules.compile(rules,true,available::contains,mod->true);
         check(compiled.problems().isEmpty(),"valid ordinary-item group compiles");
         check(compiled.replacements().equals(Map.of(id("test:a"),id("test:b"))),"missing highest priority falls back");
-        var recipe=compiled.resources().get(id("test:recipes/meal.json")).getAsJsonObject();
+        var recipe=compiled.resources().get(id("test:recipe/meal.json")).getAsJsonObject();
         check(recipe.getAsJsonObject("result").get("item").getAsString().equals("test:b")
                 &&recipe.getAsJsonObject("result").get("count").getAsInt()==2,"representative expansion preserves quantity");
         check(recipe.getAsJsonArray("ingredients").get(0).getAsJsonObject().get("tag").getAsString()
                 .equals("cuisinejournal:unification/test/tomato"),"ingredient template expands exact equivalence tag");
         check(rules.toString().contains("$representative"),"compilation never mutates source document");
-        check(compiled.resources().get(id("cuisinejournal:tags/items/unified_hidden.json"))
+        check(compiled.resources().get(id("cuisinejournal:tags/item/unified_hidden.json"))
                 .getAsJsonObject().getAsJsonArray("values").size()==1,"only duplicate is hidden");
         try(var pack = new UnificationRulePack(compiled.resources())) {
             var found = new HashMap<ResourceLocation,net.minecraft.server.packs.resources.IoSupplier<java.io.InputStream>>();
-            pack.listResources(net.minecraft.server.packs.PackType.SERVER_DATA,"test","recipes",found::put);
-            check(found.keySet().equals(Set.of(id("test:recipes/meal.json"))),"pack enumerates real recipe resource path");
-            try(var stream=found.get(id("test:recipes/meal.json")).get()) {
+            pack.listResources(net.minecraft.server.packs.PackType.SERVER_DATA,"test","recipe",found::put);
+            check(found.keySet().equals(Set.of(id("test:recipe/meal.json"))),"pack enumerates real recipe resource path");
+            try(var stream=found.get(id("test:recipe/meal.json")).get()) {
                 check(JsonParser.parseReader(new java.io.InputStreamReader(stream)).equals(recipe),"generated JSON is readable by resource loader");
             }
-            check(pack.getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,id("test:recipes/meal.json"))==null,
+            check(pack.getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,id("test:recipe/meal.json"))==null,
                     "no client asset overrides");
         }
         var disabled=UnificationRules.compile(rules,false,available::contains,mod->true);

@@ -44,14 +44,14 @@ public final class UnificationRules {
                 var patches = new LinkedHashMap<ResourceLocation, JsonElement>();
                 JsonObject tagFile = new JsonObject(); tagFile.addProperty("replace", false);
                 var members = new JsonArray(); present.forEach(item -> members.add(item.toString())); tagFile.add("values", members);
-                patches.put(resource(tag, "tags/items/"), tagFile);
+                patches.put(resource(tag, "tags/item/"), tagFile);
                 if (rule.has("resources")) for (var patch : rule.getAsJsonObject("resources").entrySet()) {
                     var id = ResourceLocation.parse(patch.getKey());
-                    if (!(id.getPath().startsWith("recipes/") || id.getPath().startsWith("tags/items/")
-                            || id.getPath().startsWith("loot_tables/")) || !id.getPath().endsWith(".json"))
+                    if (!(id.getPath().startsWith("recipe/") || id.getPath().startsWith("tags/item/")
+                            || id.getPath().startsWith("loot_table/")) || !id.getPath().endsWith(".json"))
                         throw new IllegalArgumentException("Unsupported resource path: " + id);
-                    if (id.equals(resource(HIDDEN.toString(), "tags/items/"))
-                            || id.equals(resource("kaleidoscope_cookery:united", "tags/items/")))
+                    if (id.equals(resource(HIDDEN.toString(), "tags/item/"))
+                            || id.equals(resource("kaleidoscope_cookery:united", "tags/item/")))
                         throw new IllegalArgumentException("Reserved hidden tag");
                     if (patches.putIfAbsent(id, expand(patch.getValue(), winner.toString(), tag)) != null)
                         throw new IllegalArgumentException("Duplicate generated resource: " + id);
@@ -64,7 +64,7 @@ public final class UnificationRules {
         }
         var hidden = new JsonObject(); hidden.addProperty("replace", false);
         var values = new JsonArray(); replacements.keySet().forEach(item -> values.add(item.toString())); hidden.add("values", values);
-        resources.put(resource(HIDDEN.toString(), "tags/items/"), hidden);
+        resources.put(resource(HIDDEN.toString(), "tags/item/"), hidden);
         return new Result(Map.copyOf(resources), Map.copyOf(replacements), List.copyOf(problems));
     }
 

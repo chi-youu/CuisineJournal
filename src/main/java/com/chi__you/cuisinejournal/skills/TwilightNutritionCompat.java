@@ -15,7 +15,7 @@ public final class TwilightNutritionCompat {
     private static void resolve() {
         if(resolved)return;
         resolved=true;
-        if(!net.minecraftforge.fml.ModList.get().isLoaded("twilight_spark_delight"))return;
+        if(!net.neoforged.fml.ModList.get().isLoaded("twilight_spark_delight"))return;
         try {
             Class<?> type=Class.forName("xy177.twilightsparksdelight.common.food.ExtendedFoodProgression");
             food=type.getMethod("getMaxFood",Player.class);

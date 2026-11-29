@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "camping:grill", "required": false}
+  ]
+}

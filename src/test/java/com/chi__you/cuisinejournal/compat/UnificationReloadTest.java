@@ -79,22 +79,26 @@ public final class UnificationReloadTest {
         }
         check(node.fields.stream().anyMatch(f->f.name.equals("sources")&&f.desc.equals("Ljava/util/Set;")),
                 "repository source accessor matches game field");
-        var host=java.nio.file.Path.of("build/kaleidoscope-compat-2.6.5-patch2-audit.jar");
+        var host=com.chi__you.cuisinejournal.PortTestPaths.of("build/kaleidoscope-compat-2.6.5-patch2-audit.jar");
         if(java.nio.file.Files.isRegularFile(host))try(var jar=new java.util.jar.JarFile(host.toFile())) {
             try(var input=jar.getInputStream(Objects.requireNonNull(jar.getJarEntry(
                     "com/bmt/kaleidoscope_compat/datapack/DatapackLoader.class")))) {
                 node = new ClassNode(); new ClassReader(input).accept(node,ClassReader.SKIP_CODE);
             }
             check(node.methods.stream().anyMatch(m->m.name.equals("onDatapackLoad")
-                    &&m.desc.equals("(Lnet/minecraftforge/event/AddPackFindersEvent;)V")
+                    &&m.desc.equals("(Lnet/neoforged/neoforge/event/AddPackFindersEvent;)V")
                     &&(m.access&org.objectweb.asm.Opcodes.ACC_STATIC)!=0), "host pack registration contract matches");
         }
         System.out.println("UnificationReloadTest: "+checks+" checks passed");
     }
     private static Pack pack(String id) {
-        return Pack.create(id,Component.literal(id),UnificationPacks.managed(id), ignored -> null,
-                new Pack.Info(Component.empty(),15,FeatureFlagSet.of()),PackType.SERVER_DATA,
-                Pack.Position.TOP,false,PackSource.DEFAULT);
+        var location = new net.minecraft.server.packs.PackLocationInfo(id,Component.literal(id),PackSource.DEFAULT,java.util.Optional.empty());
+        Pack.ResourcesSupplier supplier = new Pack.ResourcesSupplier() {
+            public net.minecraft.server.packs.PackResources openPrimary(net.minecraft.server.packs.PackLocationInfo ignored) { throw new AssertionError("Pack ordering fixture must not open resources"); }
+            public net.minecraft.server.packs.PackResources openFull(net.minecraft.server.packs.PackLocationInfo ignored, Pack.Metadata metadata) { throw new AssertionError("Pack ordering fixture must not open resources"); }
+        };
+        return new Pack(location,supplier,new Pack.Metadata(Component.empty(),net.minecraft.server.packs.repository.PackCompatibility.COMPATIBLE,FeatureFlagSet.of(),java.util.List.of(),false),
+                new net.minecraft.server.packs.PackSelectionConfig(UnificationPacks.managed(id),Pack.Position.TOP,false));
     }
     private static void check(boolean passed,String label) { if(!passed)throw new AssertionError(label); checks++; }
 }

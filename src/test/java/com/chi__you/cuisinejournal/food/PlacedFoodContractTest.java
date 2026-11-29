@@ -10,6 +10,10 @@ import java.util.jar.JarFile;
 public final class PlacedFoodContractTest {
     private static int checks;
     public static void main(String[] args)throws Exception {
+        checkScopeBridge();
+        checkVanillaBridge();
+        checkCombatBridge();
+        checkFoodSlotBridge();
         String directory=System.getenv("CUISINEJOURNAL_COMPAT_MODS");
         if(directory==null){System.out.println("SKIPPED: PlacedFoodContractTest installed-jar checks (CUISINEJOURNAL_COMPAT_MODS unset)");return;}
         List<JarFile> jars=new ArrayList<>();
@@ -38,52 +42,63 @@ public final class PlacedFoodContractTest {
                     {"cn/foggyhillside/ends_delight/block/ChorusFruitPieBlock","consumeBite","getPieSliceItem"},
                     {"womp/tinfoilknight/aquamirae_delight/blocks/BreadFoodBlock","consumeBite","getPieSliceItem"},
                     {"vectorwing/farmersdelight/common/block/PieBlock","consumeBite","getPieSliceItem"},
-                    {"net/yirmiri/dungeonsdelight/common/block/MonsterCakeBlock","m_51185_","MONSTER_CAKE_SLICE"},
-                    {"net/yirmiri/dungeonsdelight/common/block/SpiderDonutBlock","takeServing","m_5456_"},
-                    {"twilightforest/block/Experiment115Block","eatCake","EXPERIMENT_115"},
+                    {"net/yirmiri/dungeonsdelight/common/block/MonsterCakeBlock","useWithoutItem","MONSTER_CAKE_SLICE"},
+                    {"net/yirmiri/dungeonsdelight/common/block/SpiderDonutBlock","takeServing","getDefaultInstance"},
+                    {"twilightforest/block/Experiment115Block","useWithoutItem","EXPERIMENT_115"},
                     {"dev/xkmc/fruitsdelight/content/block/MangosteenCakeBlock","eat","MANGOSTEEN_CAKE"}
             };
             for(String[] contract:contracts) {
                 ClassNode node=read(jars,contract[0]);if(node==null)continue;
-                MethodNode eat=node.methods.stream().filter(method->method.name.equals(contract[1])).findFirst().orElseThrow();
-                boolean nutrition=false,source=false;
-                for(var instruction:eat.instructions) {
-                    if(instruction instanceof MethodInsnNode call) {
-                        if(call.owner.equals("net/minecraft/world/food/FoodData")&&Set.of("eat","m_38707_","m_38712_").contains(call.name)
-                                ||call.owner.equals("net/minecraft/world/item/Item")&&call.name.equals("m_5922_")
-                                ||call.owner.equals("net/minecraft/world/item/ItemStack")&&call.name.equals("m_41671_"))nutrition=true;
-                        if(call.name.equals(contract[2]))source=true;
-                    }
-                    if(instruction instanceof FieldInsnNode field&&field.name.equals(contract[2]))source=true;
-                }
-                check(nutrition,"nutrition signal still observable: "+contract[0]);
-                check(source,"actual bite identity still readable: "+contract[0]);
+                MethodNode eat=node.methods.stream().filter(method->method.name.equals(contract[1])).findFirst()
+                        .orElseThrow(()->new AssertionError("Missing native eating entry: "+Arrays.toString(contract)));
+                var signals=signals(jars,node,eat,contract[2],new HashSet<>());
+                check(signals[0],"nutrition signal still observable through actual native delegate: "+contract[0]);
+                check(signals[1],"actual bite identity still readable through native delegate: "+contract[0]);
             }
             ClassNode twilight=read(jars,"twilightforest/block/Experiment115Block");
             if(twilight!=null)check(literals(twilight).contains("omnomnom"),"experiment's real bite property name remains omnomnom");
             ClassNode fruitBase=read(jars,"dev/xkmc/fruitsdelight/content/block/BaseCakeBlock");
             if(fruitBase!=null)check(fruitBase.fields.stream().anyMatch(field->field.name.equals("plate")),"fruit empty-plate behavior remains host owned");
-            checkScopeBridge();
-            checkVanillaBridge();
-            checkCombatBridge();
-            checkFoodSlotBridge();
             System.out.println("PlacedFoodContractTest: "+checks+" checks passed");
         }finally{for(JarFile jar:jars)jar.close();}
+    }
+    private static boolean[] signals(List<JarFile> jars,ClassNode node,MethodNode eat,String sourceName,Set<String> seen)throws Exception {
+        boolean nutrition=false,source=false;
+        if(!seen.add(node.name+"."+eat.name+eat.desc))return new boolean[2];
+        for(var instruction:eat.instructions) {
+                    if(instruction instanceof MethodInsnNode call) {
+                        if(call.owner.equals("net/minecraft/world/food/FoodData")&&call.name.equals("eat")
+                                ||call.owner.equals("net/minecraft/world/item/Item")&&call.name.equals("finishUsingItem")
+                                ||call.owner.equals("net/minecraft/world/item/ItemStack")&&call.name.equals("finishUsingItem")
+                                ||Set.of("net/minecraft/world/entity/player/Player","net/minecraft/world/entity/LivingEntity").contains(call.owner)&&call.name.equals("eat"))nutrition=true;
+                        if(call.name.equals(sourceName))source=true;
+                        if(call.owner.equals(node.name)||call.owner.equals(node.superName)){
+                            var target=read(jars,call.owner);
+                            if(target!=null)for(var method:target.methods)if(method.name.equals(call.name)&&method.desc.equals(call.desc)){
+                                var nested=signals(jars,target,method,sourceName,seen);nutrition|=nested[0];source|=nested[1];
+                            }
+                        }
+                    }
+                    if(instruction instanceof FieldInsnNode field&&field.name.equals(sourceName))source=true;
+                }
+        return new boolean[]{nutrition,source};
     }
     private static void checkScopeBridge()throws Exception {
         ClassNode hook=new ClassNode();
         try(var input=PlacedFoodContractTest.class.getClassLoader().getResourceAsStream("com/chi__you/cuisinejournal/mixin/food/PlacedFoodContextMixin.class")) {
             new ClassReader(Objects.requireNonNull(input)).accept(hook,0);
         }
-        String expected="Lnet/minecraft/world/level/block/Block;use(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;";
-        boolean found=false;
+        Set<String> expected=Set.of(
+                "Lnet/minecraft/world/level/block/Block;useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+                "Lnet/minecraft/world/level/block/Block;useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/ItemInteractionResult;");
+        Set<String> found=new HashSet<>();
         for(MethodNode method:hook.methods) {
             List<AnnotationNode> annotations=new ArrayList<>();if(method.visibleAnnotations!=null)annotations.addAll(method.visibleAnnotations);if(method.invisibleAnnotations!=null)annotations.addAll(method.invisibleAnnotations);
             for(AnnotationNode annotation:annotations)if(annotation.desc.endsWith("/Redirect;")) {
-                var at=(AnnotationNode)value(annotation,"at");found=expected.equals(value(at,"target"));
+                var at=(AnnotationNode)value(annotation,"at");found.add((String)value(at,"target"));
             }
         }
-        check(found,"scope surrounds the actual Block.use delegate");
+        check(found.equals(expected),"scope surrounds both exact native block-use phases without merging PASS and SKIP semantics");
     }
     private static Set<String> literals(ClassNode node) {
         Set<String> values=new HashSet<>();for(var method:node.methods)for(var instruction:method.instructions)
@@ -108,12 +123,14 @@ public final class PlacedFoodContractTest {
                 "com/chi__you/cuisinejournal/mixin/food/FoodDataMixin.class")) {
             new ClassReader(Objects.requireNonNull(input)).accept(food,0);
         }
-        var redirect=food.methods.stream().filter(m->m.name.equals("cuisinejournal$itemNutrition")).findFirst().orElseThrow();
-        var annotation=redirect.visibleAnnotations.stream().filter(a->a.desc.endsWith("/Redirect;")).findFirst().orElseThrow();
-        check(value(annotation,"method").toString().contains("LivingEntity;"),"quality scope covers Forge three-argument FoodData overload");
-        var at=(AnnotationNode)value(annotation,"at");
-        check(Boolean.TRUE.equals(value(at,"remap")),"native nutrition delegate is remapped in release jars");
-        var config=com.google.gson.JsonParser.parseString(Files.readString(Path.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
+        var component=food.methods.stream().filter(m->m.name.equals("cuisinejournal$consumeFoodComponent")).findFirst().orElseThrow();
+        var annotation=component.visibleAnnotations.stream().filter(a->a.desc.endsWith("/Inject;")).findFirst().orElseThrow();
+        check(value(annotation,"method").toString().contains("eat(Lnet/minecraft/world/food/FoodProperties;)V"),"quality scope covers actual NeoForge food-component consumption");
+        boolean componentQuality=false;
+        for(var instruction:component.instructions)if(instruction instanceof MethodInsnNode call
+                &&call.owner.endsWith("/CuisineVanillaBonuses")&&call.name.equals("calculate"))componentQuality=true;
+        check(componentQuality,"placed native component nutrition uses the shared quality formula");
+        var config=com.google.gson.JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
         boolean furnaceHook=false,smokerHook=false;
         for(var entry:config.getAsJsonArray("mixins")) {
             if(entry.getAsString().equals("speed.FurnaceSpeedMixin"))furnaceHook=true;
@@ -151,7 +168,7 @@ public final class PlacedFoodContractTest {
         var attack=bridge.methods.stream().filter(m->m.name.equals("onFoodAttack")).findFirst().orElseThrow();
         check(attack.desc.contains("AttackEntityEvent;"),"attempted melee attack refreshes food combat delay");
         var hit=bridge.methods.stream().filter(m->m.name.equals("onFoodDamage")).findFirst().orElseThrow();
-        check(hit.desc.contains("LivingAttackEvent;"),"incoming hit precedes absorption and final health loss");
+        check(hit.desc.contains("LivingIncomingDamageEvent;"),"NeoForge incoming hit precedes absorption and final health loss");
         boolean owner=false;int refreshes=0;
         for(var instruction:hit.instructions)if(instruction instanceof MethodInsnNode call) {
             if(call.owner.equals("net/minecraft/world/damagesource/DamageSource")&&call.name.equals("getEntity"))owner=true;
@@ -160,7 +177,10 @@ public final class PlacedFoodContractTest {
         check(owner&&refreshes==2,"hit refreshes both defender and resolved player attacker including projectiles");
     }
     private static ClassNode read(List<JarFile> jars,String name)throws Exception {
-        for(JarFile jar:jars){var entry=jar.getJarEntry(name+".class");if(entry==null)continue;try(var input=jar.getInputStream(entry)){ClassNode node=new ClassNode();new ClassReader(input).accept(node,0);return node;}}return null;
+        for(JarFile jar:jars){var entry=jar.getJarEntry(name+".class");if(entry==null)continue;try(var input=jar.getInputStream(entry)){ClassNode node=new ClassNode();new ClassReader(input).accept(node,0);return node;}}
+        if(name.startsWith("net/minecraft/"))try(var input=PlacedFoodContractTest.class.getClassLoader().getResourceAsStream(name+".class")){
+            if(input!=null){var node=new ClassNode();new ClassReader(input).accept(node,0);return node;}}
+        return null;
     }
     private static void checkFoodSlotBridge() throws Exception {
         ClassNode definition=compiled("CuisineFoodDefinition");

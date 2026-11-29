@@ -1,6 +1,7 @@
 package com.chi__you.cuisinejournal.client.journal;
 
 import com.chi__you.cuisinejournal.client.ClientJournalState;
+import com.chi__you.cuisinejournal.food.CuisineFoodQuality;
 import com.chi__you.cuisinejournal.client.FlavorClientState;
 import com.chi__you.cuisinejournal.config.ClientConfig;
 import com.chi__you.cuisinejournal.config.ConfigManager;
@@ -53,7 +54,7 @@ public final class StatsSidePanel {
                               int screenWidth, int screenHeight, AbstractContainerMenu menu) {
         Rect2i area = extraArea(menu, guiLeft, guiTop, guiWidth, screenWidth, screenHeight);
         if (area == null) return;
-        ResourceLocation focus = focusedDish(menu);
+        ItemStack focus = focusedDish(menu);
         Font font = Minecraft.getInstance().font;
         int x = area.getX(), y = area.getY(), height = area.getHeight();
 
@@ -63,7 +64,7 @@ public final class StatsSidePanel {
         int cursorY = y + PADDING;
 
         cursorY = renderHeader(graphics, font, left, right, cursorY);
-        if (focus != null) {
+        if (!focus.isEmpty()) {
             JournalTheme.divider(graphics, left, cursorY + 2, right - left);
             cursorY = renderDish(graphics, font, left, right, cursorY + 6, focus);
         }
@@ -85,7 +86,7 @@ public final class StatsSidePanel {
                 && !isVanillaCookingMenu(menu)) {
             return null;
         }
-        ResourceLocation focus = focusedDish(menu);
+        ItemStack focus = focusedDish(menu);
         int height = measure(focus);
         int x = guiLeft + guiWidth + GAP;
         if (x + WIDTH > screenWidth) {
@@ -97,9 +98,9 @@ public final class StatsSidePanel {
     }
 
     /** Height is computed up front, with the same steps the renderer takes, so nothing clips. */
-    private static int measure(ResourceLocation focus) {
+    private static int measure(ItemStack focus) {
         int height = PADDING + headerHeight();
-        if (focus != null) height += 6 + dishHeight(focus);
+        if (!focus.isEmpty()) height += 6 + dishHeight(focus);
         return height + 6 + 9 + PADDING;
     }
 
@@ -107,10 +108,11 @@ public final class StatsSidePanel {
         return HEAD + 3 + 3 + (JournalText.cozy() ? 0 : 3 + 6);
     }
 
-    private static int dishHeight(ResourceLocation dish) {
+    private static int dishHeight(ItemStack stack) {
+        ResourceLocation dish = BuiltInRegistries.ITEM.getKey(stack.getItem());
         int height = HEAD;
         if (!ClientJournalState.isDiscovered(dish)) return height + 3 + 9;
-        height += 4 + 9 + 3 + 5;                                   // stars, bar
+        if (CuisineFoodQuality.rated(stack)) height += 4 + 9 + 3 + 5;                                   // stars, bar
         if (!JournalText.cozy() && ClientJournalState.record(dish) != null) height += 5 + 8;
         List<ResourceLocation> flavors = FlavorClientState.dishFlavors(dish);
         if (flavors != null && !flavors.isEmpty()) height += 4 + 10;
@@ -155,9 +157,10 @@ public final class StatsSidePanel {
     // ------------------------------------------------------------------ dish
 
     private static int renderDish(GuiGraphics graphics, Font font, int left, int right,
-                                  int cursorY, ResourceLocation dish) {
+                                  int cursorY, ItemStack stack) {
+        ResourceLocation dish = BuiltInRegistries.ITEM.getKey(stack.getItem());
         boolean known = ClientJournalState.isDiscovered(dish);
-        graphics.renderFakeItem(JournalText.stackOf(dish), left, cursorY);
+        graphics.renderFakeItem(stack, left, cursorY);
         int nameRight = right;
         if (!known) {
             // "新菜" tag: gold text in a faint gold box at the end of the name line.
@@ -179,36 +182,37 @@ public final class StatsSidePanel {
             return cursorY + 3 + 9;
         }
 
-        // Stars on the left; "小类 · 段位" on the right (only the rank when stars are per dish).
-        cursorY += 4;
-        MasteryRank rank = ClientJournalState.rank(dish);
-        boolean mastered = rank.isMastered();
-        int filled = rank.ordinal();
-        int starX = left;
-        for (int i = 0; i < MasteryRank.highestIndex(); i++) {
-            graphics.drawString(font, TooltipText.star(i < filled ? JournalTheme.TEXT_ACCENT : 0x4A3E33), starX, cursorY,
-                    0xFFFFFFFF, false);
-            starX += 9;
-        }
-        Component rankName = Component.translatable(rank.translationKey());
-        int rankWidth = font.width(rankName);
-        graphics.drawString(font, rankName, right - rankWidth, cursorY,
-                mastered ? JournalTheme.TEXT_GOOD : JournalTheme.TEXT_DIM, false);
-        Component sub = ClientJournalState.perDishMastery() ? null : subcategoryName(dish);
-        if (sub != null) {
-            Component dot = Component.literal(" · ");
-            int dotX = right - rankWidth - font.width(dot);
-            graphics.drawString(font, dot, dotX, cursorY, JournalTheme.TEXT_FAINT, false);
-            int subLeft = starX + 4;
-            int subWidth = Math.min(font.width(sub), dotX - subLeft);
-            if (subWidth > font.width("...")) {
-                drawTruncated(graphics, font, sub, dotX - subWidth, cursorY, subWidth, JournalTheme.TEXT_DIM);
+        if (CuisineFoodQuality.rated(stack)) {
+            // Stars on the left; "小类 · 段位" on the right (only the rank when stars are per dish).
+            cursorY += 4;
+            MasteryRank rank = ClientJournalState.rank(dish);
+            boolean mastered = rank.isMastered();
+            int filled = rank.ordinal();
+            int starX = left;
+            for (int i = 0; i < MasteryRank.highestIndex(); i++) {
+                graphics.drawString(font, TooltipText.star(i < filled ? JournalTheme.TEXT_ACCENT : 0x4A3E33), starX, cursorY,
+                        0xFFFFFFFF, false);
+                starX += 9;
             }
+            Component rankName = Component.translatable(rank.translationKey());
+            int rankWidth = font.width(rankName);
+            graphics.drawString(font, rankName, right - rankWidth, cursorY,
+                    mastered ? JournalTheme.TEXT_GOOD : JournalTheme.TEXT_DIM, false);
+            Component sub = ClientJournalState.perDishMastery() ? null : subcategoryName(dish);
+            if (sub != null) {
+                Component dot = Component.literal(" · ");
+                int dotX = right - rankWidth - font.width(dot);
+                graphics.drawString(font, dot, dotX, cursorY, JournalTheme.TEXT_FAINT, false);
+                int subLeft = starX + 4;
+                int subWidth = Math.min(font.width(sub), dotX - subLeft);
+                if (subWidth > font.width("...")) {
+                    drawTruncated(graphics, font, sub, dotX - subWidth, cursorY, subWidth, JournalTheme.TEXT_DIM);
+                }
+            }
+            cursorY += 9 + 3;
+            JournalTheme.bar(graphics, left, cursorY, right - left, 5, JournalText.masteryFraction(dish), mastered);
+            cursorY += 5;
         }
-        cursorY += 9 + 3;
-        JournalTheme.bar(graphics, left, cursorY, right - left, 5, JournalText.masteryFraction(dish), mastered);
-        cursorY += 5;
-
         Packets.RecordView record = ClientJournalState.record(dish);
         if (!JournalText.cozy() && record != null) {
             cursorY += 5;
@@ -342,12 +346,12 @@ public final class StatsSidePanel {
      * stew), and the finished dish is the one the player cares about. Within
      * each group the dish with more preparations wins.</p>
      */
-    private static ResourceLocation focusedDish(AbstractContainerMenu menu) {
+    private static ItemStack focusedDish(AbstractContainerMenu menu) {
         if (menu == null) {
-            return null;
+            return ItemStack.EMPTY;
         }
         ResourceLocation method = ClientJournalState.menuMethod();
-        ResourceLocation bestResult = null, bestInput = null;
+        ItemStack bestResult = ItemStack.EMPTY, bestInput = ItemStack.EMPTY;
         long bestResultCount = -1L, bestInputCount = -1L;
         for (Slot slot : menu.slots) {
             if (slot.container instanceof net.minecraft.world.entity.player.Inventory) {
@@ -370,14 +374,14 @@ public final class StatsSidePanel {
             if (slot.mayPlace(stack)) {
                 if (count > bestInputCount) {
                     bestInputCount = count;
-                    bestInput = id;
+                    bestInput = stack;
                 }
             } else if (count > bestResultCount) {
                 bestResultCount = count;
-                bestResult = id;
+                bestResult = stack;
             }
         }
-        return bestResult != null ? bestResult : bestInput;
+        return !bestResult.isEmpty() ? bestResult : bestInput;
     }
 
     /**

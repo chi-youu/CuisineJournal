@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets="cn.breezeth.kaleidoscope_grilling.food.HotFoodHandler",remap=false)
 public abstract class KaleidoscopeHotFoodMixin {
     @Inject(method="onFinish",at=@At("HEAD"),cancellable=true,remap=false)
-    private static void cuisinejournal$alreadyCaptured(net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish event,CallbackInfo ci){
+    private static void cuisinejournal$alreadyCaptured(net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish event,CallbackInfo ci){
         if(CuisineFoodRuntime.activeForCurrentThread())ci.cancel();
     }
     @Inject(method="doubleNewDurations",at=@At("HEAD"),cancellable=true,remap=false)

@@ -49,7 +49,7 @@ public final class CuisineSolMigration {
         }
     }
 
-    public static CuisineFoodState importLegacy(CompoundTag old) {
+    public static CuisineFoodState importLegacy(CompoundTag old, net.minecraft.core.HolderLookup.Provider registries) {
         CuisineFoodState state = new CuisineFoodState();
         int count = Math.max(0, Math.min(MAX_ENTRIES, old.getInt("count")));
         if (old.getInt("count") > MAX_ENTRIES) {
@@ -69,7 +69,7 @@ public final class CuisineSolMigration {
                     continue;
                 }
                 // Preserve the old placement even when classification or capacity has changed.
-                state.foods().add(importEntry(stack, remaining, definition));
+                state.foods().add(importEntry(stack, remaining, definition, registries));
             } catch (RuntimeException failure) {
                 CuisineJournal.LOGGER.warn("Skipping invalid SOL food entry {} ({})", i,
                         old.getString("id" + i), failure);
@@ -81,7 +81,7 @@ public final class CuisineSolMigration {
             if (!drink.isEmpty() && drinkTicks > 0) {
                 CuisineFoodDefinition definition = CuisineFoodService.definition(drink);
                 if (definition != null) {
-                    state.setDrink(importEntry(drink, drinkTicks, definition));
+                    state.setDrink(importEntry(drink, drinkTicks, definition, registries));
                 } else {
                     CuisineJournal.LOGGER.warn("Skipping unsupported SOL drink {}", old.getString("drink"));
                 }
@@ -93,15 +93,15 @@ public final class CuisineSolMigration {
     }
 
     private static CuisineFoodEntry importEntry(ItemStack stack, int remaining,
-                                                CuisineFoodDefinition definition) {
-        CompoundTag saved = new CuisineFoodEntry(stack, remaining, definition.slotCost()).save();
+                                                CuisineFoodDefinition definition, net.minecraft.core.HolderLookup.Provider registries) {
+        CompoundTag saved = new CuisineFoodEntry(stack, remaining, definition.slotCost()).save(registries);
         saved.putInt(CuisineFoodEntry.TOTAL_TICKS, Math.max(remaining, definition.durationTicks()));
-        CuisineFoodEntry entry = CuisineFoodEntry.read(saved);
+        CuisineFoodEntry entry = CuisineFoodEntry.read(saved, registries);
         // Legacy state cannot prove which once-only effects have already fired.
         for (var setting : CuisineFoodEffectSource.forStack(stack)) {
             var effect = BuiltInRegistries.MOB_EFFECT.getOptional(setting.id()).orElse(null);
             if (effect != null && (effect.isInstantenous()
-                    || effect == net.minecraft.world.effect.MobEffects.ABSORPTION)) {
+                    || effect == net.minecraft.world.effect.MobEffects.ABSORPTION.value())) {
                 entry.markTriggered(setting.id());
             }
         }
@@ -119,7 +119,7 @@ public final class CuisineSolMigration {
         }
         ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(id));
         if (data != null && !data.isEmpty()) {
-            stack.setTag(data.copy());
+            com.chi__you.cuisinejournal.data.StackData.replace(stack,data.copy());
         }
         return stack;
     }

@@ -2,28 +2,28 @@ package com.chi__you.cuisinejournal.forge;
 
 import com.chi__you.cuisinejournal.platform.IPlatformHelper;
 import com.chi__you.cuisinejournal.util.ModIdNames;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraftforge.versions.forge.ForgeVersion;
-import net.minecraftforge.versions.mcp.MCPVersion;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.internal.versions.neoforge.NeoForgeVersion;
+import net.minecraft.SharedConstants;
 
 import java.nio.file.Path;
 
 public final class ForgePlatformHelper implements IPlatformHelper {
     @Override
     public String loaderName() {
-        return "Forge";
+        return "NeoForge";
     }
 
     @Override
     public String loaderVersion() {
-        return ForgeVersion.getVersion();
+        return NeoForgeVersion.getVersion();
     }
 
     @Override
     public String minecraftVersion() {
-        return MCPVersion.getMCVersion();
+        return SharedConstants.getCurrentVersion().getName();
     }
 
     @Override

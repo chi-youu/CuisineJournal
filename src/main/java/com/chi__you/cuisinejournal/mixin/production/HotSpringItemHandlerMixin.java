@@ -2,7 +2,7 @@ package com.chi__you.cuisinejournal.mixin.production;
 
 import com.chi__you.cuisinejournal.tracking.HotSpringSource;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-@Mixin(value={ItemStackHandler.class,net.minecraftforge.items.wrapper.InvWrapper.class},remap=false)
+@Mixin(value={ItemStackHandler.class,net.neoforged.neoforge.items.wrapper.InvWrapper.class},remap=false)
 public abstract class HotSpringItemHandlerMixin {
     @Unique private final Deque<ItemStack> cuisinejournal$sources=new ArrayDeque<>();
     @Inject(method="insertItem",at=@At("HEAD"),remap=false)

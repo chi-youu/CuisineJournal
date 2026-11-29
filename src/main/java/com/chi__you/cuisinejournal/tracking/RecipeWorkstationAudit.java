@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,23 +34,23 @@ public final class RecipeWorkstationAudit {
     public static List<Row> current(){return current;}
     public static void clear(){current=List.of();}
 
-    public static void rebuild(Collection<? extends Recipe<?>> recipes, RegistryAccess access,
+    public static void rebuild(Collection<? extends RecipeHolder<?>> recipes, RegistryAccess access,
                                CulinaryRegistry registry, Path directory) {
         List<Sample> samples=new ArrayList<>();
-        for(Recipe<?> recipe:recipes) {
+        for(RecipeHolder<?> recipe:recipes) {
             ResourceLocation recipeId=null,type=null,output=null,toastBlock=null,toastItem=null;
             List<String> failures=new ArrayList<>();String toastEvidence="none";
-            try {recipeId=recipe.getId();type=BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());}
+            try {recipeId=recipe.id();type=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(recipe.value().getType());}
             catch(RuntimeException|LinkageError failure){failures.add("identity: "+failure.getClass().getSimpleName());}
             try {
-                ItemStack result=recipe.getResultItem(access);
+                ItemStack result=recipe.value().getResultItem(access);
                 if(result!=null&&!result.isEmpty())output=BuiltInRegistries.ITEM.getKey(result.getItem());
             }catch(RuntimeException|LinkageError failure){failures.add("output: "+failure.getClass().getSimpleName());}
             try {
                 // The Recipe default is a crafting table for ANY recipe. Never use it as evidence.
-                java.lang.reflect.Method toast=findToastMethod(recipe.getClass());
+                java.lang.reflect.Method toast=findToastMethod(recipe.value().getClass());
                 if(toast!=null&&toast.getDeclaringClass()!=Recipe.class) {
-                    ItemStack symbol=recipe.getToastSymbol();
+                    ItemStack symbol=recipe.value().getToastSymbol();
                     if(symbol!=null&&!symbol.isEmpty()) {
                         toastItem=BuiltInRegistries.ITEM.getKey(symbol.getItem());
                         if(symbol.getItem() instanceof BlockItem blockItem)
@@ -62,7 +63,7 @@ public final class RecipeWorkstationAudit {
             boolean tracked=output!=null&&registry.entry(output)!=null&&registry.entry(output).recipes().stream()
                     .anyMatch(entry->entry.recipeId().equals(stableRecipeId));
             boolean processing=type!=null&&com.chi__you.cuisinejournal.recipe.IngredientCatalogueConfig.current().processing(type);
-            samples.add(new Sample(recipeId,type,recipe.getClass().getName(),output,tracked,processing,
+            samples.add(new Sample(recipeId,type,recipe.value().getClass().getName(),output,tracked,processing,
                     toastBlock,toastItem,toastEvidence,String.join("; ",failures)));
         }
         current=resolve(samples,WorkstationDefinitions.all());

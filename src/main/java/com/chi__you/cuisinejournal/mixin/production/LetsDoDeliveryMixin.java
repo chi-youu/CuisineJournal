@@ -10,6 +10,7 @@ import java.util.*;
 
 @Mixin(Inventory.class)
 public abstract class LetsDoDeliveryMixin {
+    // A result is credited only for the amount really accepted by the player's inventory.
     @Unique private final Deque<Optional<LetsDoDelivery.Frame>> cuisinejournal$deliveries=new ArrayDeque<>();
     @Inject(method="add(ILnet/minecraft/world/item/ItemStack;)Z",at=@At("HEAD"))
     private void cuisinejournal$before(int slot,ItemStack stack,CallbackInfoReturnable<Boolean> cir){

@@ -1,0 +1,1 @@
+{"required_mods":["casualnessdelight"],"priority":-100,"workstations":[{"block":"casualnessdelight:deep_frying_pan","adapter":"item_recipe_container","method":"casualnessdelight:deep_frying","recipe_types":["casualnessdelight:deep_frying"],"capabilities":["item_input","item_output","direct_drop","direct_interaction"]}]}

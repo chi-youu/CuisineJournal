@@ -22,7 +22,7 @@ public final class BundledSchemesTest {
     private static int checks;
 
     public static void main(String[] args) throws Exception {
-        var root = Path.of("src/main/resources/data/cuisinejournal/cuisinejournal");
+        var root = com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal");
         Map<ResourceLocation, Resource> files = new LinkedHashMap<>();
         try (var paths = Files.walk(root.resolve("schemes"))) {
             for (var file : paths.filter(p -> p.toString().endsWith(".json")).toList()) {

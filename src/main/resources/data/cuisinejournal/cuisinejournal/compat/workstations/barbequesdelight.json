@@ -1,0 +1,7 @@
+{
+  "required_mods": ["barbequesdelight"],
+  "priority": -100,
+  "workstations": [
+    {"block":"barbequesdelight:grill","adapter":"auto","method":"barbequesdelight:grilling","recipe_types":["barbequesdelight:grilling"],"capabilities":["item_input","item_output","right_click_take","direct_interaction"]}
+  ]
+}

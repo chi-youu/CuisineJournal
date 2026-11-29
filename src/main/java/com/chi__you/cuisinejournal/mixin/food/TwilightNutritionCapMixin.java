@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Keep the host's progress calculation and every clamp/HUD caller on the same cap. */
+/** Keep native progression and every clamp/HUD caller on the same coordinated cap. */
 @Pseudo
 @Mixin(targets="xy177.twilightsparksdelight.common.food.ExtendedFoodProgression",remap=false)
 public abstract class TwilightNutritionCapMixin {

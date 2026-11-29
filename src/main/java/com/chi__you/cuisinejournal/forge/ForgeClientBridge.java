@@ -15,20 +15,20 @@ import com.mojang.datafixers.util.Either;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.client.event.RenderTooltipEvent;
-import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
+import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -38,7 +38,7 @@ import org.lwjgl.glfw.GLFW;
  * class, game events out here — and confined to {@link Dist#CLIENT} so a
  * dedicated server never touches any of it.</p>
  */
-@Mod.EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT)
 public final class ForgeClientBridge {
     static KeyMapping openJournal;
 
@@ -51,10 +51,7 @@ public final class ForgeClientBridge {
     }
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
+    public static void onClientTick(ClientTickEvent.Post event) {
         CuisineFoodClientState.tick();
         com.chi__you.cuisinejournal.client.hud.CuisineRegenHud.tick(net.minecraft.client.Minecraft.getInstance());
         var nutritionPlayer=net.minecraft.client.Minecraft.getInstance().player;
@@ -77,7 +74,7 @@ public final class ForgeClientBridge {
         }
     }
 
-    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
     public static void onItemTooltip(ItemTooltipEvent event) {
         com.chi__you.cuisinejournal.client.tooltip.NativeFoodEffectTooltip.append(event.getItemStack(),event.getToolTip());
         if (!CuisineFoodTooltip.hasPanel(event.getItemStack())) {
@@ -114,9 +111,9 @@ public final class ForgeClientBridge {
     }
 
     @SubscribeEvent
-    public static void onRenderFoodLevel(RenderGuiOverlayEvent.Pre event) {
+    public static void onRenderFoodLevel(RenderGuiLayerEvent.Pre event) {
         if (CuisineFoodClientState.active()
-                && event.getOverlay() == VanillaGuiOverlay.FOOD_LEVEL.type()) {
+                && event.getName().equals(VanillaGuiLayers.FOOD_LEVEL)) {
             event.setCanceled(true);
         }
     }
@@ -130,8 +127,8 @@ public final class ForgeClientBridge {
         CuisineJournalClient.onDisconnect();
     }
 
-    @Mod.EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT,
-            bus = Mod.EventBusSubscriber.Bus.MOD)
+    @EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT,
+            bus = EventBusSubscriber.Bus.MOD)
     public static final class ModBus {
 
         private ModBus() {
@@ -169,13 +166,18 @@ public final class ForgeClientBridge {
         }
 
         @SubscribeEvent
-        public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
-            event.registerAbove(VanillaGuiOverlay.FOOD_LEVEL.id(),"vanilla_skill_nutrition",
-                    (gui,graphics,partialTick,width,height)->com.chi__you.cuisinejournal.client.hud.VanillaNutritionHud.render(gui,graphics));
-            event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "cooking_progress_hud",
-                    (gui, graphics, partialTick, width, height) -> CookingExperienceHud.render(graphics));
-            event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "cuisine_food_hud",
-                    (gui, graphics, partialTick, width, height) -> CuisineFoodHud.render(gui, graphics, width, height));
+        public static void onRegisterOverlays(RegisterGuiLayersEvent event) {
+            event.registerAbove(VanillaGuiLayers.FOOD_LEVEL,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "vanilla_skill_nutrition"),
+                    (graphics, partialTick) -> com.chi__you.cuisinejournal.client.hud.VanillaNutritionHud.render(
+                            net.minecraft.client.Minecraft.getInstance().gui, graphics));
+            event.registerAbove(VanillaGuiLayers.HOTBAR,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "cooking_progress_hud"),
+                    (graphics, partialTick) -> CookingExperienceHud.render(graphics));
+            event.registerAbove(VanillaGuiLayers.HOTBAR,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "cuisine_food_hud"),
+                    (graphics, partialTick) -> CuisineFoodHud.render(net.minecraft.client.Minecraft.getInstance().gui,
+                            graphics, graphics.guiWidth(), graphics.guiHeight()));
         }
     }
 }

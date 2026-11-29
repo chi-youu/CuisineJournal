@@ -11,12 +11,12 @@ import java.util.List;
 @Pseudo
 @Mixin(targets="com.github.ysbbbbbb.kaleidoscopetavern.block.mixology.SignatureCocktailBlock",remap=false)
 public abstract class KaleidoscopeGlasswareMixin {
-    @Inject(method="m_49635_",at=@At("RETURN"),remap=false)
+    @Inject(method="getDrops",at=@At("RETURN"),remap=false)
     private void cuisinejournal$inherit(BlockState state,LootParams.Builder params,CallbackInfoReturnable<List<ItemStack>> cir){
         var be=params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);if(be==null)return;
         for(var stack:cir.getReturnValue())if(!stack.isEmpty()){
             ItemStack marked=PlacedFoodVariants.read(be.getLevel(),be.getBlockPos(),stack);
-            if(marked.hasTag())stack.setTag(marked.getTag().copy());
+            if(com.chi__you.cuisinejournal.data.StackData.has(marked))com.chi__you.cuisinejournal.data.StackData.replace(stack,com.chi__you.cuisinejournal.data.StackData.read(marked).copy());
         }
     }
 }

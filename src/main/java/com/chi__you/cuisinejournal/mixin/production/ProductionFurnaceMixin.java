@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AbstractFurnaceBlockEntity.class)
 public abstract class ProductionFurnaceMixin {
     @Inject(method="burn",at=@At("HEAD"))
-    private void cuisinejournal$begin(CallbackInfoReturnable<Boolean> cir){ProductionTracker.beginCooking((AbstractFurnaceBlockEntity)(Object)this);}
+    private static void cuisinejournal$begin(net.minecraft.core.RegistryAccess registries,net.minecraft.world.item.crafting.RecipeHolder<?> recipe,net.minecraft.core.NonNullList<net.minecraft.world.item.ItemStack> items,int maximum,AbstractFurnaceBlockEntity furnace,CallbackInfoReturnable<Boolean> cir){ProductionTracker.beginCooking(furnace);}
     @Inject(method="burn",at=@At("RETURN"))
-    private void cuisinejournal$end(CallbackInfoReturnable<Boolean> cir){ProductionTracker.endCooking((AbstractFurnaceBlockEntity)(Object)this);}
+    private static void cuisinejournal$end(net.minecraft.core.RegistryAccess registries,net.minecraft.world.item.crafting.RecipeHolder<?> recipe,net.minecraft.core.NonNullList<net.minecraft.world.item.ItemStack> items,int maximum,AbstractFurnaceBlockEntity furnace,CallbackInfoReturnable<Boolean> cir){ProductionTracker.endCooking(furnace);}
 }

@@ -43,13 +43,13 @@ public final class CuisineFoodEffects {
     public static void removed(LivingEntity entity,MobEffectInstance effect) {
         if(!(entity instanceof ServerPlayer player)||effect==null||INTERNAL.get()>0)return;
         if(CuisineEffectAdapters.nativeFoodUse(entity)) {
-            var id=BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect());
+            var id=com.chi__you.cuisinejournal.food.EffectAccess.id(effect.getEffect().value());
             var owned=OWNED.get(player);
             if(owned!=null)owned.remove(id);
             dropOwner(CuisineFoodService.state(player),id);
             return;
         }
-        var record=OWNED.getOrDefault(player,Map.of()).get(BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()));
+        var record=OWNED.getOrDefault(player,Map.of()).get(com.chi__you.cuisinejournal.food.EffectAccess.id(effect.getEffect().value()));
         if(record!=null&&record.instance==effect&&effect.getDuration()>0) {
             record.removed=true;
             record.cured|=CURING.containsKey(entity);
@@ -63,7 +63,7 @@ public final class CuisineFoodEffects {
         if(owned==null)return;
         for(var pair:Map.copyOf(owned).entrySet()) {
             var id=pair.getKey();var record=pair.getValue();
-            MobEffectInstance live=player.getEffect(record.instance.getEffect());
+            MobEffectInstance live=com.chi__you.cuisinejournal.food.EffectAccess.get(player,record.instance.getEffect().value());
             var change=FoodEffectReserve.classify(record.duration,now(player)-record.time,record.removed,record.cured,
                     live!=null,live==record.instance,live!=null&&live.isInfiniteDuration(),live==null?0:live.getDuration(),
                     record.amplifier,live==null?0:live.getAmplifier());
@@ -87,14 +87,14 @@ public final class CuisineFoodEffects {
     }
 
     private static void removeDepletedShield(ServerPlayer player,CuisineFoodState state) {
-        if(!CuisineFoodRuntime.active()||!player.hasEffect(MobEffects.ABSORPTION)||player.getAbsorptionAmount()>0)return;
-        var id=BuiltInRegistries.MOB_EFFECT.getKey(MobEffects.ABSORPTION);
+        if(!CuisineFoodRuntime.active()||!com.chi__you.cuisinejournal.food.EffectAccess.has(player,MobEffects.ABSORPTION.value())||player.getAbsorptionAmount()>0)return;
+        var id=com.chi__you.cuisinejournal.food.EffectAccess.id(MobEffects.ABSORPTION.value());
         var owner=OWNED.getOrDefault(player,Map.of()).get(id);
-        if(owner==null||player.getEffect(MobEffects.ABSORPTION)!=owner.instance)return;
+        if(owner==null||com.chi__you.cuisinejournal.food.EffectAccess.get(player,MobEffects.ABSORPTION.value())!=owner.instance)return;
         exhaust(state,id);
         // Legacy/uninitialized servings must not regenerate a shield after the live shield breaks.
         for(var entry:entries(state))entry.markTriggered(id);
-        if(remove(player,MobEffects.ABSORPTION)) {
+        if(remove(player,MobEffects.ABSORPTION.value())) {
             var owned=OWNED.get(player);if(owned!=null)owned.remove(id);
             dropOwner(state,id);
         }
@@ -116,7 +116,7 @@ public final class CuisineFoodEffects {
         removed.forEach(entry->entry.effectReserves().keySet().forEach(id->{if(entry.ownsEffect(id))removedIds.add(id);}));
         for(var id:removedIds) {
             var record=owned.get(id);if(record==null)continue;
-            if(player.getEffect(record.instance.getEffect())==record.instance&&!remove(player,record.instance.getEffect()))continue;
+            if(com.chi__you.cuisinejournal.food.EffectAccess.get(player,record.instance.getEffect().value())==record.instance&&!remove(player,record.instance.getEffect().value()))continue;
             owned.remove(id);dropOwner(state,id);
         }
     }
@@ -128,22 +128,22 @@ public final class CuisineFoodEffects {
     }
     public static void clearAll() { OWNED.clear();CURING.clear();INTERNAL.remove();APPLYING.remove(); }
 
-    public static void effectAdded(net.minecraftforge.event.entity.living.MobEffectEvent.Added event) {
+    public static void effectAdded(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added event) {
         if(!(event.getEntity() instanceof ServerPlayer player)||INTERNAL.get()>0||event.getEffectInstance()==APPLYING.get())return;
         if(CuisineEffectAdapters.nativeFoodUse(player)) {
-            var id=BuiltInRegistries.MOB_EFFECT.getKey(event.getEffectInstance().getEffect());
+            var id=com.chi__you.cuisinejournal.food.EffectAccess.id(event.getEffectInstance().getEffect().value());
             var owned=OWNED.get(player);
             if(owned!=null)owned.remove(id);
             dropOwner(CuisineFoodService.state(player),id);
             return;
         }
-        var record=OWNED.getOrDefault(player,Map.of()).get(BuiltInRegistries.MOB_EFFECT.getKey(event.getEffectInstance().getEffect()));
+        var record=OWNED.getOrDefault(player,Map.of()).get(com.chi__you.cuisinejournal.food.EffectAccess.id(event.getEffectInstance().getEffect().value()));
         if(record==null||record.removed||record.instance!=event.getOldEffectInstance())return;
         int consumed=FoodEffectReserve.consumption(record.duration,now(player)-record.time,record.instance.getDuration());
-        if(consumed>0)consume(CuisineFoodService.state(player),BuiltInRegistries.MOB_EFFECT.getKey(record.instance.getEffect()),consumed);
+        if(consumed>0)consume(CuisineFoodService.state(player),com.chi__you.cuisinejournal.food.EffectAccess.id(record.instance.getEffect().value()),consumed);
         var preview=new MobEffectInstance(record.instance);
         if(preview.update(event.getEffectInstance())) {
-            var id=BuiltInRegistries.MOB_EFFECT.getKey(event.getEffectInstance().getEffect());
+            var id=com.chi__you.cuisinejournal.food.EffectAccess.id(event.getEffectInstance().getEffect().value());
             OWNED.get(player).remove(id);dropOwner(CuisineFoodService.state(player),id);
         }
     }
@@ -154,7 +154,7 @@ public final class CuisineFoodEffects {
     }
     private static boolean remove(ServerPlayer player,MobEffect effect) {
         INTERNAL.set(INTERNAL.get()+1);
-        try{return player.removeEffect(effect);}finally{INTERNAL.set(INTERNAL.get()-1);}
+        try{return com.chi__you.cuisinejournal.food.EffectAccess.remove(player,effect);}finally{INTERNAL.set(INTERNAL.get()-1);}
     }
     private static List<CuisineFoodEntry> entries(CuisineFoodState state) {
         var entries=state.allFoods();if(state.drink()!=null)entries.add(state.drink());return entries;
@@ -179,7 +179,7 @@ public final class CuisineFoodEffects {
         release(player,state,desired);
         for(var pair:desired.entrySet()) {
             var id=pair.getKey();var candidate=pair.getValue();
-            var current=player.getEffect(candidate.effect());
+            var current=com.chi__you.cuisinejournal.food.EffectAccess.get(player,candidate.effect());
             var record=OWNED.getOrDefault(player,Map.of()).get(id);
             if(current!=null&&record==null&&candidate.source().ownsEffect(id)
                     &&!current.isInfiniteDuration()&&current.getAmplifier()==candidate.amplifier()
@@ -196,14 +196,14 @@ public final class CuisineFoodEffects {
                 current=null;
             }
             if(current==null) {
-                var next=new MobEffectInstance(candidate.effect(),candidate.remaining(),candidate.amplifier(),false,false);
+                var next=new MobEffectInstance(com.chi__you.cuisinejournal.food.EffectAccess.holder(candidate.effect()),candidate.remaining(),candidate.amplifier(),false,false);
                 if(!apply(player,next))continue;
-                current=player.getEffect(candidate.effect());
+                current=com.chi__you.cuisinejournal.food.EffectAccess.get(player,candidate.effect());
                 if(current==null)continue;
             } else if(current.getDuration()!=candidate.remaining()) {
                 // Adjust the owned timer without reapplying absorption/health attributes.
                 ((FoodEffectDurationAccess)(Object)current).cuisinejournal$duration(candidate.remaining());
-                player.connection.send(new ClientboundUpdateMobEffectPacket(player.getId(),current));
+                player.connection.send(new ClientboundUpdateMobEffectPacket(player.getId(),current,false));
                 player.sendEffectToPassengers(current);
             }
             OWNED.computeIfAbsent(player,key->new HashMap<>()).put(id,new Owned(current,now(player)));
@@ -218,7 +218,7 @@ public final class CuisineFoodEffects {
                 MobEffect effect=BuiltInRegistries.MOB_EFFECT.getOptional(setting.id()).orElse(null);
                 int remaining=Math.min(entry.remainingTicks(),setting.activeTicks(entry.totalTicks())-elapsed);
                 if(effect==null||setting.activeFraction()<=0||remaining<=0)continue;
-                if(effect==MobEffects.ABSORPTION&&entry.wasTriggered(setting.id()))continue;
+                if(effect==MobEffects.ABSORPTION.value()&&entry.wasTriggered(setting.id()))continue;
                 int amplifier=setting.level()-1;
                 if(CuisineEffectAdapters.oneShot(setting.id(),effect.isInstantenous())) {
                     if(entry.markTriggered(setting.id()))CuisineEffectAdapters.applyOneShot(player,effect,amplifier);
@@ -246,8 +246,8 @@ public final class CuisineFoodEffects {
     private static void release(ServerPlayer player,CuisineFoodState state,Map<ResourceLocation,Candidate> desired) {
         var owned=OWNED.get(player);if(owned==null)return;
         for(var pair:Map.copyOf(owned).entrySet())if(!desired.containsKey(pair.getKey())) {
-            var current=player.getEffect(pair.getValue().instance.getEffect());
-            if(current==pair.getValue().instance&&!remove(player,current.getEffect()))continue;
+            var current=com.chi__you.cuisinejournal.food.EffectAccess.get(player,pair.getValue().instance.getEffect().value());
+            if(current==pair.getValue().instance&&!remove(player,current.getEffect().value()))continue;
             owned.remove(pair.getKey());dropOwner(state,pair.getKey());
         }
         if(owned.isEmpty())OWNED.remove(player);

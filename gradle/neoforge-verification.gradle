@@ -1,0 +1,100 @@
+def hostOption = providers.gradleProperty('neoHostMods')
+def hostDirectory = hostOption.map { value ->
+    if (value.trim().isEmpty()) throw new GradleException('Missing -PneoHostMods=<mods-directory>')
+    file(value)
+}
+def hostManifest = file('gradle/neo-hosts.sha256')
+def baseline = tasks.register('verifyNeoHostBaseline') {
+    group = 'verification'
+    dependsOn {
+        if (!hostDirectory.isPresent()) throw new GradleException('Missing -PneoHostMods=<mods-directory>')
+        []
+    }
+    doLast {
+        def directory = hostDirectory.get()
+        if (!directory.isDirectory()) throw new GradleException("Neo host directory does not exist: $directory")
+        def failures = []
+        def rows = hostManifest.readLines('UTF-8')
+        if (rows.empty || rows.any { !(it ==~ /[0-9a-f]{64}  [^\\\/]+\.jar/) } || rows.collect { it.substring(66) }.toSet().size() != rows.size())
+            throw new GradleException('Invalid or empty gradle/neo-hosts.sha256')
+        rows.each { row ->
+            def (expected, name) = row.split('  ', 2)
+            def jar = new File(directory, name)
+            if (!jar.isFile()) failures.add("missing: $name")
+            else {
+                def digest = java.security.MessageDigest.getInstance('SHA-256')
+                jar.withInputStream { input -> new java.security.DigestInputStream(input, digest).transferTo(OutputStream.nullOutputStream()) }
+                if (digest.digest().encodeHex().toString() != expected) failures.add("wrong SHA-256: $name")
+            }
+        }
+        if (!failures.empty) throw new GradleException(failures.join('\n'))
+        logger.lifecycle("Verified {} Neo host JAR digests (no behavior claim)", rows.size())
+    }
+}
+def configureHost = { task ->
+    task.environment.remove('CUISINEJOURNAL_COMPAT_MODS')
+    if (hostDirectory.isPresent()) {
+        task.dependsOn baseline
+        task.environment 'CUISINEJOURNAL_COMPAT_MODS', hostDirectory.get().absolutePath
+        if (task instanceof Test) {
+            task.inputs.files(fileTree(hostDirectory.get()) { include '*.jar' }).withPropertyName('neoHostJars').withPathSensitivity(PathSensitivity.RELATIVE)
+        }
+    }
+    if (task instanceof Test) task.inputs.property 'neoHostConfigured', hostDirectory.isPresent()
+}
+tasks.named('test', Test).configure { configureHost(delegate) }
+def inventory = new groovy.json.JsonSlurper().parse(file('docs/NEOFORGE_TEST_INVENTORY.json'))
+def required = inventory.findAll { it.status.startsWith('required') }
+required.each { test ->
+    if (test.runner == 'neoforge-junit') {
+        tasks.register(test.task) { dependsOn tasks.named('test') }
+        return
+    }
+    tasks.register(test.task, JavaExec) {
+        dependsOn 'testClasses', 'compatibilityMigrationClasses'
+        // Retained, unregistered adapters are available to bytecode regressions only.
+        classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath + sourceSets.compatibilityMigration.output
+        configureHost(delegate)
+        if (test.task == 'auditPlacedFoodPaths') dependsOn baseline
+        mainClass = test.mainClass
+        systemProperty 'cuisinejournal.projectRoot', project.projectDir.absolutePath
+        if (test.task == 'verifyCookingSkills') systemProperty 'cuisinejournal.skillsVersion', '0.19.2'
+        if (test.task == 'verifyProductionCodeHygiene') {
+            systemProperty 'cuisinejournal.productionClasses', sourceSets.main.java.classesDirectory.get().asFile.absolutePath
+        }
+    }
+}
+tasks.named('check').configure { dependsOn required.findAll { it.task != 'auditPlacedFoodPaths' }.collect { it.task } }
+tasks.register('verifyNeoHostContracts') {
+    group = 'verification'
+    dependsOn baseline, 'check', 'auditPlacedFoodPaths'
+    dependsOn {
+        if (providers.gradleProperty('portTestClasses').isPresent()) throw new GradleException('Run verifyNeoHostContracts without -PportTestClasses')
+        []
+    }
+}
+tasks.register('verifyStackComponents') { dependsOn tasks.named('test') }
+tasks.register('verifyRecipeTypeIds') { dependsOn tasks.named('test') }
+tasks.named('check').configure { dependsOn 'verifyRecipeTypeIds' }
+tasks.register('verifyConfigInitialization') { dependsOn tasks.named('test') }
+tasks.register('verifyEarlyFoodConfig') { dependsOn tasks.named('test') }
+tasks.named('check').configure { dependsOn 'verifyEarlyFoodConfig' }
+tasks.named('check').configure { dependsOn 'verifyConfigInitialization' }
+tasks.register('verifySaturatedHealing') { dependsOn tasks.named('test') }
+tasks.register('verifyYoukaiRedirectCompatibility') { dependsOn tasks.named('test') }
+tasks.named('check').configure { dependsOn 'verifyYoukaiRedirectCompatibility' }
+tasks.named('check').configure { dependsOn 'verifySaturatedHealing' }
+tasks.named('check').configure { dependsOn 'verifyStackComponents' }
+tasks.register('verifyPortMixinContracts', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'com.chi__you.cuisinejournal.compat.PortMixinContractsTest'
+}
+tasks.named('check').configure { dependsOn 'verifyPortMixinContracts' }
+tasks.register('auditPortHostContracts', JavaExec) {
+    dependsOn 'testClasses', 'compatibilityMigrationClasses'
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath + sourceSets.compatibilityMigration.output
+    mainClass = 'com.chi__you.cuisinejournal.compat.PortHostContractAudit'
+    dependsOn baseline
+    if (hostDirectory.isPresent()) systemProperty 'cuisinejournal.targetMods', hostDirectory.get().absolutePath
+}

@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
         "com.github.ysbbbbbb.kaleidoscopetavern.item.CocktailBlockItem",
         "com.github.ysbbbbbb.kaleidoscopecookery.item.TeacupItem"},remap=false)
 public abstract class KaleidoscopeDrinkUseMixin {
-    @Inject(method="m_7203_",at=@At("HEAD"),cancellable=true,remap=false)
+    @Inject(method="use",at=@At("HEAD"),cancellable=true,remap=false)
     private void cuisinejournal$use(Level level,Player player,InteractionHand hand,CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir){
         ItemStack stack=player.getItemInHand(hand);if(!KaleidoscopeFood.useAllowed(player,stack))cir.setReturnValue(InteractionResultHolder.fail(stack));
     }

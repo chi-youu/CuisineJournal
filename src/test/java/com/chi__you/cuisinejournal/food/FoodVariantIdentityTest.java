@@ -7,23 +7,27 @@ import net.minecraft.world.item.Items;
 public final class FoodVariantIdentityTest {
     public static void main(String[] args) throws Exception {
         net.minecraft.SharedConstants.tryDetectVersion();
-        var bootstrap=net.minecraft.server.Bootstrap.class.getDeclaredField("isBootstrapped");
-        bootstrap.setAccessible(true);bootstrap.setBoolean(null,true);BuiltInRegistries.bootStrap();
+        net.minecraft.server.Bootstrap.bootStrap();
         var original=new ItemStack(Items.APPLE);var result=original.copy();
-        original.getOrCreateTag().putInt(KaleidoscopeFood.QUALITY,1);
-        original.getOrCreateTag().putInt(LetsDoFood.BEER_QUALITY,3);
-        original.getOrCreateTag().putString(FoodVariantIdentity.PENDING_PRODUCTION,"pending");
-        original.getOrCreateTag().putString(IngredientProvenance.KEY,"sources");
+        com.chi__you.cuisinejournal.data.StackData.putInt(original,KaleidoscopeFood.QUALITY,1);
+        com.chi__you.cuisinejournal.data.StackData.putInt(original,LetsDoFood.BEER_QUALITY,3);
+        com.chi__you.cuisinejournal.data.StackData.putString(original,FoodVariantIdentity.PENDING_PRODUCTION,"pending");
+        com.chi__you.cuisinejournal.data.StackData.putString(original,IngredientProvenance.KEY,"sources");
         FoodVariantIdentity.copyKeys(original,result,FoodVariantIdentity.CLAIMED_RESULT);
-        check(result.getTag().getInt(KaleidoscopeFood.QUALITY)==1&&result.getTag().getInt(LetsDoFood.BEER_QUALITY)==3,
+        check(com.chi__you.cuisinejournal.data.StackData.read(result).getInt(KaleidoscopeFood.QUALITY)==1&&com.chi__you.cuisinejournal.data.StackData.read(result).getInt(LetsDoFood.BEER_QUALITY)==3,
                 "claimed output inherits known host grades");
-        check(!result.getTag().contains(FoodVariantIdentity.PENDING_PRODUCTION),"claimed output does not clone pending credit");
+        check(!com.chi__you.cuisinejournal.data.StackData.read(result).contains(FoodVariantIdentity.PENDING_PRODUCTION),"claimed output does not clone pending credit");
         var serving=new ItemStack(Items.APPLE);
         FoodVariantIdentity.copyKeys(original,serving,FoodVariantIdentity.PLATE_SERVING);
-        check(!serving.getTag().contains(LetsDoFood.BEER_QUALITY),"plate policy does not indiscriminately clone all host data");
+        check(!com.chi__you.cuisinejournal.data.StackData.read(serving).contains(LetsDoFood.BEER_QUALITY),"plate policy does not indiscriminately clone all host data");
         check(!FoodVariantIdentity.sameProduct(original,new ItemStack(Items.APPLE),FoodVariantIdentity.PRODUCTION_BOOKKEEPING),
                 "native grade remains part of product equality");
-        var same=original.copy();same.getTag().putString(FoodVariantIdentity.PENDING_PRODUCTION,"different claim");
+        var stone = new ItemStack(Items.SMOOTH_STONE);
+        FoodVariantIdentity.copyKeys(original, stone, FoodVariantIdentity.PLATE_SERVING);
+        FoodVariantIdentity.copyKeys(original, stone, FoodVariantIdentity.CLAIMED_RESULT);
+        check(ItemStack.isSameItemSameComponents(stone, new ItemStack(Items.SMOOTH_STONE)),
+                "serving and claim adapters must leave ordinary outputs exactly stackable");
+        var same=original.copy();com.chi__you.cuisinejournal.data.StackData.read(same).putString(FoodVariantIdentity.PENDING_PRODUCTION,"different claim");
         check(FoodVariantIdentity.sameProduct(original,same,FoodVariantIdentity.PRODUCTION_BOOKKEEPING),
                 "bookkeeping differences do not masquerade as new native products");
         System.out.println("FoodVariantIdentityTest: claimed/plate/pending/equality policy distinctions passed");

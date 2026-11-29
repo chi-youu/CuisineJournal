@@ -39,15 +39,23 @@ public final class CookingSpeed {
     }
     public static CookingMethod timedMethod(BlockEntity be) {
         for(Class<?> type=be.getClass();type!=null;type=type.getSuperclass()) {
+            if(type.getName().equals("dev.xkmc.youkaishomecoming.content.pot.kettle.KettleBlockEntity"))
+                return CookingMethod.of("youkaishomecoming","kettle");
             if(type.getName().equals("dev.xkmc.youkaishomecoming.content.pot.steamer.SteamerBlockEntity"))
                 return CookingMethod.of("youkaishomecoming","steaming");
             if(type.getName().equals("dev.xkmc.youkaishomecoming.content.pot.base.TimedRecipeBlockEntity")) {
                 Object recipeType=privateRecipe(be,"getRecipeType");
                 if(recipeType instanceof net.minecraft.world.item.crafting.RecipeType<?> actual) {
-                    var id=BuiltInRegistries.RECIPE_TYPE.getKey(actual);
+                    var id=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(actual);
                     return id==null?null:CookingMethod.fromRecipeType(id);
                 }
             }
+            if(type.getName().equals("dev.xkmc.youkaishomecoming.content.pot.base.BasePotBlockEntity"))
+                return CookingMethod.of(net.minecraft.resources.ResourceLocation.parse(
+                        com.chi__you.cuisinejournal.tracking.YoukaiWorkstations.method(be,"moka_pot")));
+            if(type.getName().equals("dev.xkmc.youkaishomecoming.content.pot.ferment.FermentationTankBlockEntity"))
+                return CookingMethod.of(net.minecraft.resources.ResourceLocation.parse(
+                        com.chi__you.cuisinejournal.tracking.YoukaiWorkstations.method(be,"fermentation")));
         }
         return null;
     }
@@ -64,6 +72,8 @@ public final class CookingSpeed {
         if (pos == null || !level.isLoaded(pos)) return;
         BlockEntity be = level.getBlockEntity(pos);
         if (be == null || excludedFurnace(be)) return;
+        var blazierMethod=ProductionTracker.blazierMethod(be);
+        if(blazierMethod!=null)method=blazierMethod;
         var definition = WorkstationDefinitions.get(BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()));
         if (definition != null && (!definition.enabled()
                 || !definition.capabilities().contains(WorkstationDefinitions.Capability.TIMED_PROCESSING))) return;

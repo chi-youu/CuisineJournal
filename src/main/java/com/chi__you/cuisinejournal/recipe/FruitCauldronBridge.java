@@ -41,7 +41,7 @@ public final class FruitCauldronBridge {
         Object block = blockItem.getBlock();
         String name = block.getClass().getName();
         String method = name.equals("dev.xkmc.fruitsdelight.content.block.JelloBlock") ? "getJello"
-                : name.equals("dev.xkmc.fruitsdelight.content.block.JellyBlock") ? "getJelly" : null;
+                : name.equals("dev.xkmc.fruitsdelight.content.block.JamBlock") ? "getJam" : null;
         if (method == null) return null;
         try {
             Object fruit = block.getClass().getField("fruit").get(block);

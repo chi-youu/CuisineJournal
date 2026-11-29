@@ -4,7 +4,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 /** Resolves placed cake and pie blocks to the item actually consumed per bite. */
 public final class CuisineBlockFoods {
@@ -14,7 +14,7 @@ public final class CuisineBlockFoods {
     public static ItemStack cake() {
         if (ModList.get().isLoaded("farmersdelight")) {
             Item item = BuiltInRegistries.ITEM.getOptional(
-                    new net.minecraft.resources.ResourceLocation("farmersdelight", "cake_slice"))
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cake_slice"))
                     .orElse(null);
             if (item != null) {
                 return new ItemStack(item);

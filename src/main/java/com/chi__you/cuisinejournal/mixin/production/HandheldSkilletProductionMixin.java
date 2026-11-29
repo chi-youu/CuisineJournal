@@ -15,13 +15,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Pseudo
 @Mixin(targets="vectorwing.farmersdelight.common.item.SkilletItem",remap=false)
 public abstract class HandheldSkilletProductionMixin {
-    @Redirect(method="lambda$finishUsingItem$1",at=@At(value="INVOKE",
-            target="Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z",
+    @Redirect(method="lambda$finishUsingItem$0",at=@At(value="INVOKE",
+            target="Lnet/minecraft/world/entity/player/Inventory;add(Lnet/minecraft/world/item/ItemStack;)Z",
             remap=false),remap=false)
     private static boolean cuisinejournal$deliver(Inventory inventory,ItemStack result,
-                                                  Level level,Player player,ItemStack skillet,
-                                                  CampfireCookingRecipe recipe) {
-        ProductionTracker.handheldSkilletOutput(player,skillet,result);
+                                                  ItemStack input,Level level,Player player,ItemStack skillet,
+                                                  net.minecraft.world.item.crafting.RecipeHolder<?> recipe) {
+        ProductionTracker.handheldSkilletOutput(player,input,result);
         return inventory.add(result);
     }
 }

@@ -11,7 +11,7 @@ public final class DirectDropProgress {
     private DirectDropProgress() {}
     public static void finish(Level level,ItemStack output,ProductionLedger.Batch batch) {
         if(level==null||level.isClientSide||output.isEmpty())return;
-        output.removeTagKey(ProductionTracker.PENDING);
+        com.chi__you.cuisinejournal.data.StackData.remove(output,ProductionTracker.PENDING);
         if(!CulinaryRegistries.current().isTracked(BuiltInRegistries.ITEM.getKey(output.getItem())))return;
         if(batch.contributors().size()==1) {
             var server=level.getServer();var player=server==null?null:server.getPlayerList().getPlayer(batch.contributors().iterator().next());

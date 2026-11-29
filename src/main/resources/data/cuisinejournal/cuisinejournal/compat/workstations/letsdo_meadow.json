@@ -20,22 +20,21 @@
       ]
     },
     {
-      "block": "meadow:cooking_cauldron",
+      "block": "meadow:cookpot",
       "adapter": "item_recipe_container",
       "method": "meadow:cooking",
-      "capabilities": [
-        "item_input",
-        "item_output",
-        "direct_interaction",
-        "menu_take",
-        "timed_processing"
-      ],
-      "recipe_types": [
-        "meadow:cooking"
-      ]
+      "capabilities": ["item_input", "item_output", "direct_interaction", "menu_take", "timed_processing"],
+      "recipe_types": ["meadow:cooking"]
     },
     {
-      "block": "meadow:fondue",
+      "block": "meadow:cooking_frame",
+      "adapter": "item_recipe_container",
+      "method": "meadow:cooking",
+      "capabilities": ["item_input", "item_output", "direct_interaction", "menu_take", "timed_processing"],
+      "recipe_types": ["meadow:cooking"]
+    },
+    {
+      "block": "meadow:fondue_pot",
       "adapter": "item_recipe_container",
       "method": "meadow:fondue",
       "capabilities": [

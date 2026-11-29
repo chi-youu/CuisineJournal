@@ -12,8 +12,8 @@ import java.util.HashMap;
 
 /** Vanilla skill values are independent of the Valheim food timeline. */
 public final class VanillaSkillNutrition {
-    private static final UUID HEALTH = UUID.fromString("7bccf463-cbc3-4bd5-b08a-27fdc4cd7059");
-    private static final UUID HALF_HEALTH = UUID.fromString("10e0f3db-1a4b-448f-b0f2-e071bce935a5");
+    private static final net.minecraft.resources.ResourceLocation HEALTH = net.minecraft.resources.ResourceLocation.parse("cuisinejournal:vanilla_skill_health");
+    private static final net.minecraft.resources.ResourceLocation HALF_HEALTH = net.minecraft.resources.ResourceLocation.parse("cuisinejournal:vanilla_skill_health_multiplier");
     private static final Map<UUID,SkillPackets.Nutrition> LAST = new HashMap<>();
     private VanillaSkillNutrition() {}
     public static int cap(double bonus) { return Math.max(20,Math.min(1024,20+(int)bonus)); }
@@ -42,8 +42,8 @@ public final class VanillaSkillNutrition {
         boolean enabled=!CuisineFoodRuntime.active()&&ProfileManager.get()!=null&&ProfileManager.get().of(player).skillsActive();
         var attribute=player.getAttribute(Attributes.MAX_HEALTH);
         if(attribute!=null){
-            modifier(attribute,HEALTH,enabled?CookingSkills.value(player,"health"):0,AttributeModifier.Operation.ADDITION);
-            modifier(attribute,HALF_HEALTH,enabled?CookingSkills.value(player,"health_multiplier"):0,AttributeModifier.Operation.MULTIPLY_TOTAL);
+            modifier(attribute,HEALTH,enabled?CookingSkills.value(player,"health"):0,AttributeModifier.Operation.ADD_VALUE);
+            modifier(attribute,HALF_HEALTH,enabled?CookingSkills.value(player,"health_multiplier"):0,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
             if(player.getHealth()>player.getMaxHealth())player.setHealth(player.getMaxHealth());
         }
         if(enabled){
@@ -53,11 +53,11 @@ public final class VanillaSkillNutrition {
         }
         ((NutritionOwner)player.getFoodData()).cuisinejournal$owner(player);
     }
-    private static void modifier(net.minecraft.world.entity.ai.attributes.AttributeInstance attribute,UUID id,double amount,AttributeModifier.Operation operation){
+    private static void modifier(net.minecraft.world.entity.ai.attributes.AttributeInstance attribute,net.minecraft.resources.ResourceLocation id,double amount,AttributeModifier.Operation operation){
         var current=attribute.getModifier(id);
-        if(current!=null&&Math.abs(current.getAmount()-amount)<1e-8)return;
+        if(current!=null&&Math.abs(current.amount()-amount)<1e-8)return;
         if(current!=null)attribute.removeModifier(id);
-        if(amount!=0)attribute.addTransientModifier(new AttributeModifier(id,"cuisinejournal_vanilla_skill",amount,operation));
+        if(amount!=0)attribute.addTransientModifier(new AttributeModifier(id,amount,operation));
     }
     public interface NutritionOwner { void cuisinejournal$owner(Player player); }
 }

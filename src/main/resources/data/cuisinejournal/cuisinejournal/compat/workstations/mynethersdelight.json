@@ -5,7 +5,7 @@
   "priority": -100,
   "workstations": [
     {
-      "block": "mynethersdelight:blazier",
+      "block": "mynethersdelight:blazier_block",
       "adapter": "campfire",
       "method": "minecraft:campfire_cooking",
       "capabilities": [

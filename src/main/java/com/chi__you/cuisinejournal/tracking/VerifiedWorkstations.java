@@ -3,7 +3,7 @@ package com.chi__you.cuisinejournal.tracking;
 import com.chi__you.cuisinejournal.recipe.CookingMethod;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import static com.chi__you.cuisinejournal.compat.HostReflection.inventory;
 import static com.chi__you.cuisinejournal.compat.HostReflection.invoke;
 import java.util.Map;
@@ -23,7 +23,7 @@ public final class VerifiedWorkstations {
                     new Layout(range(7),new int[]{7,8},6,CookingMethod.of("vintagedelight","fermenting"),WorkstationDefinitions.Adapter.ITEM_RECIPE_CONTAINER,false)),
             Map.entry("com.soytutta.mynethersdelight.common.block.entity.BlazierBlockEntity",
                     new Layout(range(4),new int[0],-1,CookingMethod.CAMPFIRE,WorkstationDefinitions.Adapter.CAMPFIRE,false)),
-            Map.entry("com.chefmooon.ubesdelight.common.block.entity.forge.BakingMatBlockEntityImpl",
+            Map.entry("com.chefmooon.ubesdelight.common.block.entity.neoforge.BakingMatBlockEntityImpl",
                     new Layout(range(9),new int[0],-1,CookingMethod.of("ubesdelight","baking_mat"),WorkstationDefinitions.Adapter.CUTTING_BOARD,false)),
             Map.entry("com.freefish.torchesbecomesunlight.server.block.blockentity.OvenBlockEntity", layout(12,12,"torchesbecomesunlight:oven")),
             Map.entry("com.freefish.torchesbecomesunlight.server.block.blockentity.StewPotBlockEntity", layout(12,12,"torchesbecomesunlight:stew_pot")),
@@ -41,7 +41,7 @@ public final class VerifiedWorkstations {
             Map.entry("dev.xkmc.youkaishomecoming.content.pot.rack.DryingRackBlockEntity",
                     new Layout(range(4),new int[0],-1,CookingMethod.of("youkaishomecoming","drying_rack"),WorkstationDefinitions.Adapter.CAMPFIRE,false)),
             Map.entry("com.github.L_Ender.cataclysm.blockentities.AltarOfAmethyst_Block_Entity",
-                    new Layout(new int[]{0},new int[]{0},-1,CookingMethod.of("cataclysm","amethyst_bless"),WorkstationDefinitions.Adapter.ITEM_RECIPE_CONTAINER,false)));
+                    new Layout(new int[]{0},new int[0],-1,CookingMethod.of("cataclysm","amethyst_bless"),WorkstationDefinitions.Adapter.ITEM_RECIPE_CONTAINER,false)));
     private VerifiedWorkstations() {}
     private static int[] range(int count) { return java.util.stream.IntStream.range(0,count).toArray(); }
     static Layout find(String name) { var own=LAYOUTS.get(name);if(own==null)own=LetsDoStations.find(name);return own==null?ItemRecipeWorkstations.find(name):own; }

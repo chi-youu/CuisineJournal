@@ -10,7 +10,7 @@ import static com.chi__you.cuisinejournal.compat.UnificationContent.id;
 public final class UnificationContentTest {
     private static int checks;
     public static void main(String[] args) throws Exception {
-        var document = JsonParser.parseString(Files.readString(Path.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
+        var document = JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
         var all = new HashSet<ResourceLocation>();
         document.entrySet().forEach(e -> e.getValue().getAsJsonObject().getAsJsonArray("items").forEach(v -> all.add(id(v.getAsString()))));
         all.add(id("braziliandelight:peanut_seeds")); all.add(id("crabbersdelight:cooked_glow_squid_tentacles"));
@@ -89,9 +89,22 @@ public final class UnificationContentTest {
         rawBag.put(id("rusticdelight:unpack"),json("{type:'minecraft:crafting_shapeless',ingredients:[{item:'rusticdelight:coffee_beans_bag'}],result:{item:'rusticdelight:coffee_beans',count:9}}"));
         UnificationRecipes.apply(rawBag,plan);
         check(rawBag.size()==1&&rawBag.values().iterator().next().toString().contains("green_coffee_bean"),"unique raw coffee bag still unpacks nine raw beans");
+        componentOutputs(plan);
         letsDo(document, all, plan);
         installed(document);
         System.out.println("UnificationContentTest: "+checks+" checks passed");
+    }
+    private static void componentOutputs(UnificationContent.Plan plan){
+        var key=id("farm_and_charm:component_output");
+        var source=json("{type:'farm_and_charm:crafting_bowl',ingredients:[{item:'minecraft:wheat'}],result:{id:'farm_and_charm:dough',count:3,components:{'minecraft:custom_data':{id:'farm_and_charm:butter',item:'farm_and_charm:butter'},'minecraft:potion_contents':{custom_effects:[{id:'farm_and_charm:butter'}]}}}}").getAsJsonObject();
+        var recipes=new LinkedHashMap<ResourceLocation,JsonElement>();recipes.put(key,source);
+        check(UnificationRecipes.outputs(source).equals(Set.of(id("farm_and_charm:dough"))),"component-aware output scan ignores nested potion and custom-data IDs");
+        check(UnificationRecipes.apply(recipes,plan)==1&&recipes.containsKey(key),"new-schema retained producer is normalized, not lost");
+        var output=recipes.get(key).getAsJsonObject().getAsJsonObject("result");
+        check(output.get("id").getAsString().equals(plan.replace(id("farm_and_charm:dough")).toString()),"native stack id is replaced");
+        check(output.get("count").getAsInt()==3&&output.get("components").equals(source.getAsJsonObject("result").get("components")),"count and every component remain unchanged");
+        check(source.getAsJsonObject("result").get("id").getAsString().equals("farm_and_charm:dough"),"source JSON stays immutable");
+        check(UnificationRecipes.apply(recipes,plan)==0,"new-schema normalization is idempotent");
     }
     private static void letsDo(JsonObject document, Set<ResourceLocation> all, UnificationContent.Plan plan) throws Exception {
         for (String[] pair : List.of(new String[]{"farm_and_charm:butter","youkaishomecoming:butter"},
@@ -165,7 +178,7 @@ public final class UnificationContentTest {
         check(UnificationRecipes.apply(off,UnificationContent.EMPTY)==0,"default mode preserves original output and channels");
     }
     private static void coreHooks() throws Exception {
-        var config=JsonParser.parseString(Files.readString(Path.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
+        var config=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
         for(var entry:config.getAsJsonArray("mixins")) {
             String name=entry.getAsString();String simple=name.substring(name.lastIndexOf('.')+1);
             if(!(simple.startsWith("Unification")||simple.startsWith("Unified"))||simple.endsWith("Accessor"))continue;
@@ -215,7 +228,8 @@ public final class UnificationContentTest {
         try(var paths=Files.list(Path.of(directory))) {
             for(var path:paths.filter(p->p.toString().endsWith(".jar")&&!p.getFileName().toString().startsWith("cuisinejournal-")).sorted().toList())
                 try(var jar=new JarFile(path.toFile())) {
-                    var metadata=jar.getJarEntry("META-INF/mods.toml");
+                    var metadata=jar.getJarEntry("META-INF/neoforge.mods.toml");
+                    if(metadata==null)metadata=jar.getJarEntry("META-INF/mods.toml");
                     if(metadata!=null)try(var reader=new java.io.InputStreamReader(jar.getInputStream(metadata),java.nio.charset.StandardCharsets.UTF_8)) {
                         var config=new com.electronwill.nightconfig.toml.TomlParser().parse(reader);
                         List<com.electronwill.nightconfig.core.UnmodifiableConfig> mods=config.get("mods");
@@ -227,7 +241,7 @@ public final class UnificationContentTest {
                             var parts=name.split("/",5); var item=ResourceLocation.tryParse(parts[1]+":"+parts[4].substring(0,parts[4].length()-5));
                             if(item!=null)items.add(item);
                         }
-                        if(!name.matches("data/[^/]+/recipes/.+[.]json"))continue;
+                        if(!name.matches("data/[^/]+/recipe/.+[.]json"))continue;
                         try(var reader=new java.io.InputStreamReader(jar.getInputStream(file),java.nio.charset.StandardCharsets.UTF_8)){
                             var parts=name.split("/",4);var recipeId=ResourceLocation.tryParse(parts[1]+":"+parts[3].substring(0,parts[3].length()-5));
                             if(recipeId!=null)recipes.put(recipeId,JsonParser.parseReader(reader));
@@ -251,7 +265,9 @@ public final class UnificationContentTest {
                 check(recipes.containsKey(key),"real installed alternate production recipe retained "+key);
                 var after=recipes.get(key).getAsJsonObject();
                 var expected=before.deepCopy();
-                var out=expected.getAsJsonObject("result");out.addProperty("item",plan.replace(id(out.get("item").getAsString())).toString());
+                var out=expected.getAsJsonObject("result");
+                String outputKey=out.has("id")?"id":"item";
+                out.addProperty(outputKey,plan.replace(id(out.get(outputKey).getAsString())).toString());
                 check(expected.equals(after),"real installed producer preserves inputs quantities and tool mode "+key);
                 var normalized=new LinkedHashMap<ResourceLocation,JsonElement>(); normalized.put(key,after);
                 UnificationRecipes.apply(normalized,plan);
@@ -262,7 +278,9 @@ public final class UnificationContentTest {
                 if(originals.containsKey(key))check(recipes.containsKey(key),"farmer counterpart channel retained "+key);
             }
             check(recipes.containsKey(id("farm_and_charm:strawberry_from_bag")),"usable strawberry packaging still unpacks after fruit unification");
-            check(recipes.containsKey(id("vintagedelight:cutting/oat_cutting")),"oat grain processing stays available after crop unification");
+            if(loaded.contains("vintagedelight"))
+                check(recipes.containsKey(id("vintagedelight:cutting/oat_cutting")),"oat grain processing stays available after crop unification");
+            else check(!plan.replacements().containsKey(id("vintagedelight:oat")),"uninstalled oat host is not invented by installed unification");
             check(plan.winner("cuisinejournal:strawberry_storage").equals(id(loaded.contains("berry_good")
                     ?"neapolitan:strawberry_basket":"farm_and_charm:strawberry_bag")),"installed packaging winner follows actual optional recipe dependency");
         }

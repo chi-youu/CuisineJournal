@@ -43,10 +43,13 @@
         "item_output",
         "direct_interaction",
         "menu_take",
-        "timed_processing"
+        "timed_processing",
+        "right_click_take",
+        "direct_drop"
       ],
       "recipe_types": [
-        "farm_and_charm:stove"
+        "farm_and_charm:stove",
+        "minecraft:campfire_cooking"
       ]
     },
     {

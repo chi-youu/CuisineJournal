@@ -13,5 +13,5 @@ public abstract class LetsDoGrillSpeedMixin {
     @Inject(method="cookTick",at=@At("HEAD"),remap=false)
     private static void cuisinejournal$before(Level level,BlockPos pos,BlockState state,@Coerce Object be,CallbackInfo ci){LetsDoSpeed.beforeArray((BlockEntity)be,"cookingProgress");}
     @Inject(method="cookTick",at=@At("RETURN"),remap=false)
-    private static void cuisinejournal$after(Level level,BlockPos pos,BlockState state,@Coerce Object be,CallbackInfo ci){LetsDoSpeed.afterArray((BlockEntity)be,"cookingProgress");}
+    private static void cuisinejournal$after(Level level,BlockPos pos,BlockState state,@Coerce Object be,CallbackInfo ci){LetsDoSpeed.afterArray((BlockEntity)be,"cookingProgress","cookingTime");}
 }

@@ -115,7 +115,7 @@ public final class ClientFoodTooltipComponent implements ClientTooltipComponent 
             for (int i = 0; i < grid.entries().size(); i++) {
                 int entryX = x + (i % grid.columns() == 0 ? 0 : widths[0] + COLUMN_GAP);
                 int entryY = y + i / grid.columns() * ROW_HEIGHT;
-                var sprite = Minecraft.getInstance().getMobEffectTextures().get(grid.entries().get(i).effect());
+                var sprite = Minecraft.getInstance().getMobEffectTextures().get(com.chi__you.cuisinejournal.food.EffectAccess.holder(grid.entries().get(i).effect()));
                 graphics.blit(entryX, entryY, 0, 9, 9, sprite);
             }
         }

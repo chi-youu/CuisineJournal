@@ -31,7 +31,7 @@ public final class B004CompatibilityTest {
                 net.minecraft.resources.ResourceLocation.parse("farmers_spell:icebergcream")),"serving inherits its parent even when also independently cooked");
         check(!FarmersSpellFoods.isPortion(net.minecraft.resources.ResourceLocation.parse("other:icebreaker_bread"),
                 net.minecraft.resources.ResourceLocation.parse("farmers_spell:icebergcream")),"matching paths never alias another mod");
-        var station=JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/farmers_spell.json"))).getAsJsonObject();
+        var station=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/farmers_spell.json"))).getAsJsonObject();
         check(station.getAsJsonArray("required_mods").get(0).getAsString().equals("farmers_spell"),"workstation metadata is optional");
         var potRule=station.getAsJsonArray("workstations").get(0).getAsJsonObject();
         check(potRule.get("adapter").getAsString().equals("cooking_pot"),"uses the verified nine-slot pot layout, not a generic ten-slot layout");
@@ -61,7 +61,7 @@ public final class B004CompatibilityTest {
             check(stove.superName.equals("vectorwing/farmersdelight/common/block/entity/AbstractStoveBlockEntity"),"cinder stove inherits existing stove production hooks");
             check(calls(stove,stove.superName,"serverTick"),"stove actually delegates native processing");
             var cake=Objects.requireNonNull(read(jars,"com/chenjdy/farmers_spell/block/RedVelvetCakeBlock"));
-            check(calls(cake,"net/minecraftforge/event/ForgeEventFactory","onItemUseFinish"),"block cake Finish must be swallowed by enclosing consumption transaction");
+            check(calls(cake,"net/neoforged/neoforge/event/EventHooks","onItemUseFinish"),"block cake Finish must be swallowed by enclosing consumption transaction");
             check(cake.methods.stream().filter(m->m.name.equals("getMaxBites")).flatMap(m->Arrays.stream(m.instructions.toArray()))
                     .anyMatch(i->i instanceof IntInsnNode constant&&constant.operand==8),"native placed cake count is eight, not recipe cutting count");
             var pie=Objects.requireNonNull(read(jars,"com/chenjdy/farmers_spell/block/EdenAppleTartBlock"));

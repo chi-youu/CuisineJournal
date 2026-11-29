@@ -1,4 +1,5 @@
 {
+  "casualnessdelight:deep_frying": ["casualnessdelight:deep_frying_pan"],
   "kaleidoscope_cookery:flex_pot": ["kaleidoscope_cookery:pot"],
   "kaleidoscope_cookery:flex_stockpot": ["kaleidoscope_cookery:stockpot"],
   "kaleidoscope_cookery:rice_bowl": ["minecraft:bowl"],
@@ -35,6 +36,7 @@
   "bountifulfares:milling": [
     "bountifulfares:gristmill"
   ],
+  "bountifulfares:milling_recipe": ["bountifulfares:gristmill"],
   "braziliandelight:cheese_making": [
     "braziliandelight:milk_bucket",
     "minecraft:milk_bucket"
@@ -100,8 +102,10 @@
   ],
   "farm_and_charm:pot_cooking": [
     "farm_and_charm:cooking_pot",
-    "bakery:small_cooking_pot",
     "candlelight:cooking_pot"
+  ],
+  "bakery:jam_cooking": [
+    "bakery:small_cooking_pot"
   ],
   "farm_and_charm:roaster": [
     "farm_and_charm:roaster",
@@ -126,7 +130,7 @@
   ],
   "farmersdelight:cooking": [
     "farmersdelight:cooking_pot",
-    "miners_delight:copper_pot"
+    "minersdelight:copper_pot"
   ],
   "farmersdelight:cutting": [
     "farmersdelight:cutting_board"
@@ -220,10 +224,11 @@
     "meadow:cheese_form"
   ],
   "meadow:cooking": [
-    "meadow:cooking_cauldron"
+    "meadow:cookpot",
+    "meadow:cooking_frame"
   ],
   "meadow:fondue": [
-    "meadow:fondue"
+    "meadow:fondue_pot"
   ],
   "minecraft:blasting": [
     "minecraft:blast_furnace"
@@ -304,8 +309,11 @@
   "youkaishomecoming:moka_pot": [
     "youkaishomecoming:moka_pot"
   ],
+  "youkaishomecoming:pot_cooking": ["youkaishomecoming:short_iron_pot", "youkaishomecoming:small_iron_pot", "youkaishomecoming:stockpot"],
+  "youkaishomecoming:soup_base": ["youkaishomecoming:stockpot"],
+  "youkaishomecoming:steaming": ["youkaishomecoming:steamer_pot", "youkaishomecoming:steamer_rack"],
   "muffins_thaidelight:mortar": ["muffins_thaidelight:mortar"],
-  "cookingforblockheads:oven": ["cookingforblockheads:oven"],
+  "cookingforblockheads:oven": ["cookingforblockheads:white_oven"],
   "cookingforblockheads:toaster": ["cookingforblockheads:toaster"],
   "youkaisfeasts:cuisine": ["youkaisfeasts:cuisine_board"],
   "youkaisfeasts:drying_rack": ["youkaisfeasts:drying_rack"],

@@ -1,7 +1,7 @@
 package com.chi__you.foodinteractions.bootstrap;
 
 import com.chi__you.foodinteractions.FoodInteractionRecipes;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.fml.common.Mod;
 
 @Mod("food_interaction_recipes")
 public final class FoodInteractionMod {

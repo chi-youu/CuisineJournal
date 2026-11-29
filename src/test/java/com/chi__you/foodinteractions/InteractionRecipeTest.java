@@ -19,7 +19,7 @@ public final class InteractionRecipeTest {
         check(json.get("type").getAsString().equals("lychee:block_interacting"),"uses Lychee built-in viewer category");
         check(json.getAsJsonObject("item_in").get("item").getAsString().equals("test:cup"),"container is not forced to vanilla bowl");
         check(json.getAsJsonObject("block_in").getAsJsonObject("state").get("servings").getAsString().equals("3"),"display matches an actual nonempty state");
-        check(json.getAsJsonArray("post").get(0).getAsJsonObject().get("item").getAsString().equals("test:soup"),"post action exposes actual output");
+        check(json.getAsJsonArray("post").get(0).getAsJsonObject().get("id").getAsString().equals("test:soup"),"post action exposes actual output with target item-stack codec identity");
         json.getAsJsonObject("item_in").addProperty("item","test:changed");
         check(input.get("item").getAsString().equals("test:cup"),"serialization cannot mutate shared input");
         check(!InteractionRules.shouldGenerate(output,Set.of(output),true),"existing crafting/cutting recipe suppresses extra display");
@@ -71,7 +71,7 @@ public final class InteractionRecipeTest {
         check(freezing.json().get("ghost").getAsBoolean(),"ice freezing display cannot replace host production");
         check(freezing.recipeId().getPath().startsWith("freezing/trailandtales_delight/ice_bucket/"),"freezing identity separate from serving");
         check(freezing.json().getAsJsonObject("item_in").get("item").getAsString().endsWith("rice_ice_cream_mix"),"freezing hand input is the mix");
-        check(freezing.json().getAsJsonArray("post").get(0).getAsJsonObject().get("item").getAsString().endsWith("bucket_rice_ice_cream"),"freezing display yields frozen bucket");
+        check(freezing.json().getAsJsonArray("post").get(0).getAsJsonObject().get("id").getAsString().endsWith("bucket_rice_ice_cream"),"freezing display yields frozen bucket");
         var iceServing = new InteractionDisplay(id("trailandtales_delight:bucket_rice_ice_cream"),null,input,output,1,
                 Map.of("covered","false","servings","4"),"serving","verified open lid");
         check(iceServing.json().getAsJsonObject("block_in").getAsJsonObject("state").get("covered").getAsString().equals("false"),"serving display requires open lid");

@@ -15,8 +15,8 @@ public final class DishSearchSync {
             Set<net.minecraft.resources.ResourceLocation> flavors=new LinkedHashSet<>(),effects=new LinkedHashSet<>();
             ItemStack stack=new ItemStack(dish.item());
             var properties=stack.getFoodProperties(player);
-            if(properties!=null)for(var pair:properties.getEffects())if(pair.getFirst()!=null&&pair.getSecond()>0)
-                effects.add(BuiltInRegistries.MOB_EFFECT.getKey(pair.getFirst().getEffect()));
+            if(properties!=null)for(var pair:com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(properties))if(pair.getFirst()!=null&&pair.getSecond()>0)
+                effects.add(com.chi__you.cuisinejournal.food.EffectAccess.id(pair.getFirst().getEffect().value()));
             for(int stars=0;stars<=5;stars++) {
                 new com.chi__you.cuisinejournal.culinary.MealStamp(stars,false,5,null,"").write(stack);
                 var flavor=CuisineFlavorEffects.resolveStack(stack,CuisineFoodDefinition.isDrink(stack));

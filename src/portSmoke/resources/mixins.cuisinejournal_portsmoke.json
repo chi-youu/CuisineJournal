@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.chi__you.cuisinejournal.portsmoke.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["SharedCheeseMixin"],
+  "client": ["TwilightHudProbeMixin"],
+  "injectors": {"defaultRequire": 1}
+}

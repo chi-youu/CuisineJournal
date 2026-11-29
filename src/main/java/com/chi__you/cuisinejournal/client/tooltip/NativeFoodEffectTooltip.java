@@ -32,14 +32,14 @@ public final class NativeFoodEffectTooltip {
         int insertion=lines.size();
         // Leave the usual mod-name footer and advanced item identity at the bottom.
         var id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        String modName=net.minecraftforge.fml.ModList.get().getModContainerById(id.getNamespace())
+        String modName=net.neoforged.fml.ModList.get().getModContainerById(id.getNamespace())
                 .map(mod->mod.getModInfo().getDisplayName()).orElse("");
         for(int i=1;i<lines.size();i++) {
             String text=lines.get(i).getString();
             if((!modName.isEmpty()&&text.equals(modName))||text.equals(id.toString())) {insertion=i;break;}
         }
         List<Pair<MobEffectInstance,Float>> effects=new ArrayList<>();
-        effects.addAll(food.getEffects());
+        effects.addAll(com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(food));
         for(var effect:com.chi__you.cuisinejournal.food.ModFoodCompat.previewEffects(stack))effects.add(Pair.of(effect,1F));
         List<Component> added=missing(effects,lines);
         lines.addAll(insertion,added);
@@ -66,10 +66,10 @@ public final class NativeFoodEffectTooltip {
         MutableComponent name=Component.translatable(effect.getDescriptionId());
         if(effect.getAmplifier()>0) name=Component.translatable("potion.withAmplifier",name,
                 Component.translatable("potion.potency."+effect.getAmplifier()));
-        if(!effect.getEffect().isInstantenous()&&(effect.getDuration()>20||effect.isInfiniteDuration()))
-            name=Component.translatable("potion.withDuration",name,MobEffectUtil.formatDuration(effect,1));
+        if(!effect.getEffect().value().isInstantenous()&&(effect.getDuration()>20||effect.isInfiniteDuration()))
+            name=Component.translatable("potion.withDuration",name,MobEffectUtil.formatDuration(effect,1,20));
         if(chance<1) name=Component.translatable("cuisinejournal.tooltip.native_effect_chance",name,Math.round(chance*100));
-        return name.withStyle(effect.getEffect().getCategory().getTooltipFormatting());
+        return name.withStyle(effect.getEffect().value().getCategory().getTooltipFormatting());
     }
 
     public static boolean containsEffect(Component line,String key) {

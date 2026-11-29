@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -58,7 +59,7 @@ public final class RecipeClassifier {
         }
     }
 
-    public Classification classify(Recipe<?> recipe) {
+    public Classification classify(RecipeHolder<?> recipe) {
         try {
             return classify(recipe, outputs(recipe, registryAccess).stream().findFirst().orElse(ItemStack.EMPTY), false);
         } catch (RuntimeException | LinkageError failure) {
@@ -68,7 +69,7 @@ public final class RecipeClassifier {
     }
 
     /** All declared cutting outputs, including food after a nonfood byproduct. */
-    public List<Classification> classifyAll(Recipe<?> recipe) {
+    public List<Classification> classifyAll(RecipeHolder<?> recipe) {
         try {
             List<ItemStack> outputs = outputs(recipe, registryAccess);
             return outputs.isEmpty() ? List.of(classify(recipe, ItemStack.EMPTY, false))
@@ -80,7 +81,7 @@ public final class RecipeClassifier {
     }
 
     /** A confirmed portion's whole item may be inedible; all exclusion rules still apply. */
-    public Classification classifyPreparation(Recipe<?> recipe) {
+    public Classification classifyPreparation(RecipeHolder<?> recipe) {
         try {
             return classify(recipe, outputs(recipe, registryAccess).stream().findFirst().orElse(ItemStack.EMPTY), true);
         } catch (RuntimeException | LinkageError failure) {
@@ -89,42 +90,50 @@ public final class RecipeClassifier {
         }
     }
 
-    public static List<ItemStack> outputs(Recipe<?> recipe, RegistryAccess access) {
-        if(DynamicIngredientRecipes.dough(recipe)){
-            var result=DynamicIngredientRecipes.output(recipe);return result.isEmpty()?List.of():List.of(result);
+    public static List<ItemStack> outputs(RecipeHolder<?> recipe, RegistryAccess access) {
+        if(DynamicIngredientRecipes.dough(recipe.value())){
+            var result=DynamicIngredientRecipes.output(recipe.value());return result.isEmpty()?List.of():List.of(result);
         }
-        if(DynamicIngredientRecipes.rawProcessing(recipe))return List.of();
-        String host=recipe.getClass().getName();
+        if(DynamicIngredientRecipes.rawProcessing(recipe.value()))return List.of();
+        String host=recipe.value().getClass().getName();
+        if(host.equals("com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.MillstoneRecipe")){
+            var outputs=new ArrayList<ItemStack>();
+            if(HostReflection.invoke(recipe.value(),"results") instanceof List<?> results)for(var result:results){
+                if(HostReflection.invoke(result,"chance") instanceof Number chance&&chance.doubleValue()>0
+                        &&HostReflection.invoke(result,"stack") instanceof ItemStack stack&&!stack.isEmpty())outputs.add(stack.copy());
+            }
+            return outputs;
+        }
         if(host.equals("com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.ChoppingBoardRecipe")){
-            Object raw=HostReflection.invoke(recipe,"getResults");
+            Object raw=HostReflection.invoke(recipe.value(),"getResults");
             if(raw instanceof List<?> list)return list.stream().filter(ItemStack.class::isInstance).map(ItemStack.class::cast).map(ItemStack::copy).toList();
         }
-        if(host.equals("com.chefmooon.ubesdelight.common.crafting.forge.BakingMatRecipeImpl")) {
-            Object results=HostReflection.invoke(recipe,"getResultList");
+        if(host.equals("com.chefmooon.ubesdelight.common.crafting.neoforge.BakingMatRecipeImpl")) {
+            Object results=HostReflection.invoke(recipe.value(),"getResultList");
             if(results instanceof List<?> list)return list.stream().filter(ItemStack.class::isInstance).map(ItemStack.class::cast)
                     .filter(stack->!stack.isEmpty()).map(ItemStack::copy).toList();
         }
         if(host.equals("net.ribs.vintagedelight.recipe.FermentingRecipe")) {
-            List<ItemStack> result=new ArrayList<>();ItemStack main=recipe.getResultItem(access);
+            List<ItemStack> result=new ArrayList<>();ItemStack main=recipe.value().getResultItem(access);
             if(main!=null&&!main.isEmpty())result.add(main.copy());
-            Object extra=HostReflection.invoke(recipe,"getSecondaryResultItem");
+            Object extra=HostReflection.invoke(recipe.value(),"getSecondaryResultItem");
             if(extra instanceof ItemStack stack&&!stack.isEmpty())result.add(stack.copy());
             return List.copyOf(result);
         }
-        for (Class<?> type = recipe.getClass(); type != null; type = type.getSuperclass()) {
+        for (Class<?> type = recipe.value().getClass(); type != null; type = type.getSuperclass()) {
             if (!type.getName().equals("vectorwing.farmersdelight.common.crafting.CuttingBoardRecipe")) continue;
-            Object raw = HostReflection.invoke(recipe, "getResults");
+            Object raw = HostReflection.invoke(recipe.value(), "getResults");
             if (!(raw instanceof List<?> list)) throw new IllegalStateException("Missing cutting outputs");
             return list.stream().filter(ItemStack.class::isInstance).map(ItemStack.class::cast)
                     .filter(stack -> !stack.isEmpty()).map(ItemStack::copy).toList();
         }
-        ItemStack output = recipe.getResultItem(access);
+        ItemStack output = recipe.value().getResultItem(access);
         if ((output == null || output.isEmpty()) && com.chi__you.foodinteractions.LycheeDisplayAccess.generated(recipe)) {
             var displays = com.chi__you.foodinteractions.LycheeDisplayAccess.outputs(recipe);
             if (!displays.isEmpty()) output = displays.get(0);
         }
-        if (output == null || output.isEmpty()) output = FluidRecipeBridge.output(recipe);
-        output = FluidRecipeBridge.servingOutput(recipe, output);
+        if (output == null || output.isEmpty()) output = FluidRecipeBridge.output(recipe.value());
+        output = FluidRecipeBridge.servingOutput(recipe.value(), output);
         if (com.chi__you.foodinteractions.LycheeDisplayAccess.freezing(recipe) && output != null
                 && output.getItem() instanceof net.minecraft.world.item.BlockItem blockItem) {
             var serving = HostReflection.invoke(blockItem.getBlock(),
@@ -135,12 +144,16 @@ public final class RecipeClassifier {
         return output == null || output.isEmpty() ? List.of() : List.of(output);
     }
 
-    private Classification classify(Recipe<?> recipe, ItemStack output, boolean preparation) {
+    public static ResourceLocation typeId(net.minecraft.world.item.crafting.Recipe<?> recipe){
+        return RecipeTypeIds.resolve(recipe.getType());
+    }
+
+    private Classification classify(RecipeHolder<?> recipe, ItemStack output, boolean preparation) {
         ResourceLocation recipeId;
         ResourceLocation recipeTypeId;
         try {
-            recipeId = recipe.getId();
-            recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+            recipeId = recipe.id();
+            recipeTypeId = typeId(recipe.value());
         } catch (RuntimeException | LinkageError failure) {
             logFailure(null, failure);
             return Classification.failure();
@@ -189,7 +202,7 @@ public final class RecipeClassifier {
                 target.getNamespace()), false);
     }
 
-    static List<RecipeEntry.IngredientSlot> readIngredients(Recipe<?> recipe) {
+    static List<RecipeEntry.IngredientSlot> readIngredients(RecipeHolder<?> recipe) {
         List<RecipeEntry.IngredientSlot> slots = new ArrayList<>();
         if(com.chi__you.foodinteractions.LycheeDisplayAccess.generated(recipe)
                 && !com.chi__you.foodinteractions.LycheeDisplayAccess.freezing(recipe)) {
@@ -197,7 +210,7 @@ public final class RecipeClassifier {
                 slots.add(new RecipeEntry.IngredientSlot(List.of(source),List.of(source),List.of()));
             return slots;
         }
-        for (Ingredient ingredient : DynamicIngredientRecipes.dough(recipe)?DynamicIngredientRecipes.inputs(recipe):FluidRecipeBridge.inputs(recipe)) {
+        for (Ingredient ingredient : DynamicIngredientRecipes.dough(recipe.value())?DynamicIngredientRecipes.inputs(recipe.value()):FluidRecipeBridge.inputs(recipe.value())) {
             if (ingredient == null || ingredient.isEmpty()) {
                 continue;
             }
@@ -233,7 +246,7 @@ public final class RecipeClassifier {
      */
     static boolean readOrigin(Ingredient ingredient, Set<ResourceLocation> explicit, Set<ResourceLocation> tags) {
         try {
-            return readOrigin(ingredient.toJson(), explicit, tags);
+            return readOrigin(Ingredient.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, ingredient).getOrThrow(), explicit, tags);
         } catch (RuntimeException | LinkageError failure) {
             return false;
         }

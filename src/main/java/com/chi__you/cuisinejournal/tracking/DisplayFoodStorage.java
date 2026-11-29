@@ -56,11 +56,11 @@ public final class DisplayFoodStorage {
     public static void placed(Level level,BlockPos pos,BlockState state,ItemStack source){
         if(level.isClientSide||!supports(state))return;
         int count=count(state);
-        var rows=source.hasTag()?source.getTag().getList(CONTENTS,10):new ListTag();
+        var rows=com.chi__you.cuisinejournal.data.StackData.has(source)?com.chi__you.cuisinejournal.data.StackData.read(source).getList(CONTENTS,10):new ListTag();
         PlacedFoodVariants.clear(level,pos);
         ItemStack expected=food(state);
         for(int i=0;i<count;i++){
-            ItemStack item=i<rows.size()?ItemStack.of(rows.getCompound(i)):source;
+            ItemStack item=i<rows.size()?ItemStack.parseOptional(level.registryAccess(),rows.getCompound(i)):source;
             if(!ItemStack.isSameItem(item,expected))item=expected;
             PlacedFoodVariants.addCup(level,pos,item,i);
         }
@@ -96,8 +96,8 @@ public final class DisplayFoodStorage {
         for(var output:result)if(output.is(state.getBlock().asItem())){
             var rows=new ListTag();
             // Restore insertion order; normal retrieval takes the last stored serving first.
-            for(int i=contents.size()-1;i>=0;i--){var part=contents.get(i);for(int n=0;n<part.getCount();n++)rows.add(part.copyWithCount(1).save(new CompoundTag()));}
-            output.getOrCreateTag().put(CONTENTS,rows);
+            for(int i=contents.size()-1;i>=0;i--){var part=contents.get(i);for(int n=0;n<part.getCount();n++)rows.add(part.copyWithCount(1).save(level.registryAccess()));}
+            com.chi__you.cuisinejournal.data.StackData.put(output,CONTENTS,rows);
         }
         return result;
     }

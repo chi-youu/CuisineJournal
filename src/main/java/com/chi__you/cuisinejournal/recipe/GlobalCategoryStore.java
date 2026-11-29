@@ -626,7 +626,7 @@ public final class GlobalCategoryStore {
                         protectedSub(sid), hidden, subTitle(sub), sub.literalTitle(), sub.icon()));
             }
             if (!root.subcategories().isEmpty()) {
-                ResourceLocation fallback = new ResourceLocation(root.id().getNamespace(), root.id().getPath() + "/_other");
+                ResourceLocation fallback = ResourceLocation.fromNamespaceAndPath(root.id().getNamespace(), root.id().getPath() + "/_other");
                 result.putIfAbsent(fallback.toString(), new CategoryMetadata(fallback, root.id(),
                         "cuisinejournal.category.fallback", false, root.icon(), (byte) 0, true,
                         hiddenRoot, "cuisinejournal.category.fallback", false, root.icon()));

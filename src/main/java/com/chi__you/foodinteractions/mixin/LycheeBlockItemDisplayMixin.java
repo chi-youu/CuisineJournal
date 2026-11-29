@@ -16,13 +16,13 @@ import java.util.List;
 
 /** Custom shield-like food items place blocks without using BlockItem's reverse map. */
 @Pseudo
-@Mixin(targets="snownee.lychee.core.def.BlockPredicateHelper",remap=false)
+@Mixin(targets="snownee.lychee.util.predicates.BlockPredicateExtensions",remap=false)
 public abstract class LycheeBlockItemDisplayMixin {
-    @Inject(method="getMatchedItemStacks",at=@At("RETURN"),cancellable=true,remap=false)
+    @Inject(method="matchedItemStacks",at=@At("RETURN"),cancellable=true,remap=false)
     private static void foodinteractions$customPlaceables(BlockPredicate predicate,CallbackInfoReturnable<List<ItemStack>> cir) {
         try {
-            Object raw=Class.forName("snownee.lychee.core.def.BlockPredicateHelper")
-                    .getMethod("getMatchedBlocks",BlockPredicate.class).invoke(null,predicate);
+            Object raw=Class.forName("snownee.lychee.util.predicates.BlockPredicateExtensions")
+                    .getMethod("matchedBlocks",BlockPredicate.class).invoke(null,predicate);
             if(!(raw instanceof java.util.Set<?> blocks))return;
             List<ItemStack> items=new ArrayList<>(cir.getReturnValue());
             for(Object value:blocks)if(value instanceof Block block) {

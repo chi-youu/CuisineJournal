@@ -45,7 +45,7 @@ public final class AbnormalsPlacedFoods {
     }
     public static boolean sameMeal(BlockState before,BlockState after){return base(before.getBlock())==base(after.getBlock());}
     public static boolean turkeyCutting(ItemStack held){
-        return net.minecraftforge.fml.ModList.get().isLoaded("farmersdelight")
+        return net.neoforged.fml.ModList.get().isLoaded("farmersdelight")
                 ? held.is(net.minecraft.tags.ItemTags.create(ResourceLocation.parse("farmersdelight:tools/knives")))
                 : held.getItem() instanceof AxeItem;
     }
@@ -57,8 +57,8 @@ public final class AbnormalsPlacedFoods {
         }
         if(is(block,CAKE)){Object food=HostReflection.field(block,"food");if(food instanceof FoodProperties value)return value;}
         // A placed pancake item contains two bites; these are the host's per-bite values.
-        if(is(block,PANCAKE))return new FoodProperties.Builder().nutrition(4).saturationMod(.3F).build();
-        if(is(block,YUCCA))return new FoodProperties.Builder().nutrition(1).saturationMod(0).build();
+        if(is(block,PANCAKE))return new FoodProperties.Builder().nutrition(4).saturationModifier(.3F).build();
+        if(is(block,YUCCA))return new FoodProperties.Builder().nutrition(1).saturationModifier(0).build();
         return original;
     }
 }

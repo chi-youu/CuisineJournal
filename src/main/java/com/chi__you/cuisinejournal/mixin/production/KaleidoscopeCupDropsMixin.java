@@ -13,7 +13,7 @@ import java.util.List;
 @Mixin(targets={"com.github.ysbbbbbb.kaleidoscopecookery.block.drink.TeacupBlock",
         "com.github.ysbbbbbb.kaleidoscopecookery.block.decoration.PlateBlock"},remap=false)
 public abstract class KaleidoscopeCupDropsMixin {
-    @Inject(method="m_49635_",at=@At("RETURN"),cancellable=true,remap=false)
+    @Inject(method="getDrops",at=@At("RETURN"),cancellable=true,remap=false)
     private void cuisinejournal$inherit(BlockState state,LootParams.Builder params,CallbackInfoReturnable<List<ItemStack>> cir){
         var origin=params.getOptionalParameter(LootContextParams.ORIGIN);if(origin==null)return;
         cir.setReturnValue(PlacedFoodVariants.drops(params.getLevel(),BlockPos.containing(origin),cir.getReturnValue(),

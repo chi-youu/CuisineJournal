@@ -9,5 +9,5 @@ import net.minecraft.world.item.ItemStack;
 @Mixin(targets="net.satisfy.brewery.core.block.entity.BrewstationBlockEntity",remap=false)
 public abstract class LetsDoBeerTakeMixin {
     @Inject(method="getBeer",at=@At("RETURN"),remap=false)
-    private void cuisinejournal$take(CallbackInfoReturnable<ItemStack> cir){ProductionTracker.takeDirect((BlockEntity)(Object)this,cir.getReturnValue(),100);}
+    private void cuisinejournal$take(CallbackInfoReturnable<ItemStack> cir){ProductionTracker.breweryTaken((BlockEntity)(Object)this,cir.getReturnValue());}
 }

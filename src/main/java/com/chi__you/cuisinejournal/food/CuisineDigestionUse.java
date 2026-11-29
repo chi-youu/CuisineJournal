@@ -29,7 +29,7 @@ public final class CuisineDigestionUse {
 
     public static boolean completed(ServerPlayer player,ItemStack stack) {
         Use use=USES.remove(player);
-        return use!=null&&ItemStack.isSameItemSameTags(use.food(),stack)
+        return use!=null&&ItemStack.isSameItemSameComponents(use.food(),stack)
                 &&elapsedEnough(player.level().getGameTime()-use.start(),use.ticks());
     }
     public static boolean elapsedEnough(long elapsed,int duration) {return elapsed>=Math.max(1,duration)-1L;}

@@ -15,7 +15,7 @@ public final class JournalBrowserTest {
     public static void main(String[] args) {
         ResourceLocation root = id("drink"), sub = id("drink/tea"), food = id("tea");
         Packets.DishView dish = new Packets.DishView(food, "test", root, List.of(id("crafting")),
-                3, 0.5F, sub, new ResourceLocation("minecraft", "the_nether"));
+                3, 0.5F, sub, ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether"));
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             dish.write(buffer);
@@ -180,8 +180,8 @@ public final class JournalBrowserTest {
     private static void checkIngredientViewContract() {
         Packets.IngredientView ingredient = new Packets.IngredientView(
                 id("flour"), true, 7L, 12L, 18L, 4, 2, (byte) 0,
-                List.of(new ResourceLocation("cuisinejournal", "grain")), true,
-                new ResourceLocation("minecraft", "speed"), List.of(id("crafting")),
+                List.of(ResourceLocation.fromNamespaceAndPath("cuisinejournal", "grain")), true,
+                ResourceLocation.fromNamespaceAndPath("minecraft", "speed"), List.of(id("crafting")),
                 List.of(id("bread"), id("pie"), id("soup"), id("stew")));
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
@@ -265,7 +265,7 @@ public final class JournalBrowserTest {
         check(ClientJournalState.record(black).prepared() == 18, "category edit retains food history");
         ClientJournalState.clear();
     }
-    private static ResourceLocation id(String path) { return new ResourceLocation("test", path); }
+    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("test", path); }
     private static void check(boolean value, String label) {
         if (!value) throw new AssertionError(label);
         checks++;

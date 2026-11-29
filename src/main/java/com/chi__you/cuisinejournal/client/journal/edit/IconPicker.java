@@ -204,7 +204,7 @@ public final class IconPicker {
     }
 
     public boolean charTyped(char c, int modifiers) { return search.isFocused() && search.charTyped(c, modifiers); }
-    public void tick() { search.tick(); }
+    public void tick() { /* EditBox cursor timing is render-driven in 1.21. */ }
 
     public void setFocused(boolean focused) { search.setFocused(focused); }
     public boolean isFocused() { return search.isFocused(); }

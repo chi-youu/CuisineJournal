@@ -15,6 +15,6 @@ public abstract class LetsDoGrillMixin {
     private static void cuisinejournal$begin(Level level,BlockPos pos,BlockState state,@Coerce Object be,CallbackInfo ci){ProductionTracker.beginCooking((BlockEntity)be);}
     @Inject(method="cookTick",at=@At("RETURN"),remap=false)
     private static void cuisinejournal$end(Level level,BlockPos pos,BlockState state,@Coerce Object be,CallbackInfo ci){ProductionTracker.endCooking((BlockEntity)be);}
-    @ModifyArg(method="cookTick",at=@At(value="INVOKE",target="Lnet/minecraft/world/Containers;m_18992_(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V"),index=4,remap=false)
+    @ModifyArg(method="cookTick",at=@At(value="INVOKE",target="Lnet/minecraft/world/Containers;dropItemStack(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V"),index=4,remap=false)
     private static ItemStack cuisinejournal$output(ItemStack stack){ProductionTracker.emitted(stack);return stack;}
 }

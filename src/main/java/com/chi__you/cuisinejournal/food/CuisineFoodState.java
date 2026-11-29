@@ -1,6 +1,7 @@
 package com.chi__you.cuisinejournal.food;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -13,7 +14,7 @@ public final class CuisineFoodState {
     public static final String FOOD_COUNT = "food_count";
     public static final String FOOD_PREFIX = "food_";
     public static final String DRINK = "drink";
-    public static final int CURRENT_VERSION = 3;
+    public static final int CURRENT_VERSION = 4;
     private static final int MAX_SAVED_ENTRIES = 64;
 
     private final List<CuisineFoodEntry> foods = new ArrayList<>();
@@ -104,43 +105,43 @@ public final class CuisineFoodState {
         drink = null;
     }
 
-    public CompoundTag save() {
+    public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putInt(VERSION, CURRENT_VERSION);
         tag.putInt(FOOD_COUNT, foods.size());
         for (int i = 0; i < foods.size(); i++) {
-            tag.put(FOOD_PREFIX + i, foods.get(i).save());
+            tag.put(FOOD_PREFIX + i, foods.get(i).save(registries));
         }
         tag.putInt("temporary_count", temporaryFoods.size());
-        for (int i = 0; i < temporaryFoods.size(); i++) tag.put("temporary_" + i, temporaryFoods.get(i).save());
+        for (int i = 0; i < temporaryFoods.size(); i++) tag.put("temporary_" + i, temporaryFoods.get(i).save(registries));
         if (drink != null) {
-            tag.put(DRINK, drink.save());
+            tag.put(DRINK, drink.save(registries));
         }
         return tag;
     }
 
-    public static CuisineFoodState read(CompoundTag tag) {
+    public static CuisineFoodState read(CompoundTag tag, HolderLookup.Provider registries) {
         CuisineFoodState state = new CuisineFoodState();
         if (tag == null || tag.isEmpty()) {
             return state;
         }
-        if (tag.getInt(VERSION) < 1 || tag.getInt(VERSION) > CURRENT_VERSION) {
+        if (tag.getInt(VERSION) != CURRENT_VERSION) {
             state.readOnly = true;
             return state;
         }
         int count = Math.max(0, Math.min(tag.getInt(FOOD_COUNT), MAX_SAVED_ENTRIES));
         for (int i = 0; i < count; i++) {
-            CuisineFoodEntry entry = CuisineFoodEntry.read(tag.getCompound(FOOD_PREFIX + i));
+            CuisineFoodEntry entry = CuisineFoodEntry.read(tag.getCompound(FOOD_PREFIX + i), registries);
             if (entry != null && entry.slotCost() <= 3) {
                 state.foods.add(entry);
             }
         }
         if (tag.contains(DRINK)) {
-            state.drink = CuisineFoodEntry.read(tag.getCompound(DRINK));
+            state.drink = CuisineFoodEntry.read(tag.getCompound(DRINK), registries);
         }
         int temporaryCount = Math.max(0, Math.min(CuisineFoodCapacity.MAXIMUM, tag.getInt("temporary_count")));
         for (int i = 0; i < temporaryCount; i++) {
-            CuisineFoodEntry entry = CuisineFoodEntry.read(tag.getCompound("temporary_" + i));
+            CuisineFoodEntry entry = CuisineFoodEntry.read(tag.getCompound("temporary_" + i), registries);
             if (entry != null && entry.totalTicks() <= 12000 && entry.slotCost() <= 3
                     && state.temporaryFoods.stream().mapToInt(CuisineFoodEntry::slotCost).sum() + entry.slotCost() <= CuisineFoodCapacity.MAXIMUM
                     && state.temporaryFoods.stream().noneMatch(old -> CuisineFoodService.sameFood(old.stack(), entry.stack())))

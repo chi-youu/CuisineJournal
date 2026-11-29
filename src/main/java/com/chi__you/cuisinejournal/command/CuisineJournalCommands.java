@@ -619,7 +619,7 @@ public final class CuisineJournalCommands {
         MealEntry entry = CulinaryRegistries.current().entry(itemId);
 
         text(source, "Held item", String.valueOf(itemId));
-        text(source, "Edible", String.valueOf(held.isEdible()));
+        text(source, "Edible", String.valueOf(held.getFoodProperties(source.getPlayer()) != null));
         text(source, "Tracked", String.valueOf(entry != null));
         if (entry == null) {
             return 1;

@@ -30,8 +30,8 @@ public abstract class DisplayInteractionStorageMixin {
     }
     @Inject(method="tryTakeItemWithBareHand",at=@At("RETURN"),remap=false)
     private static void cuisinejournal$endTake(CallbackInfoReturnable<Boolean> cir){DisplayFoodStorage.endTake(cir.getReturnValue());}
-    @Redirect(method="tryTakeItemWithBareHand",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z"),remap=false)
+    @Redirect(method="tryTakeItemWithBareHand",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Inventory;add(Lnet/minecraft/world/item/ItemStack;)Z"),remap=false)
     private static boolean cuisinejournal$inventory(Inventory inventory,ItemStack stack){return DisplayFoodStorage.intoInventory(inventory.player,stack);}
-    @Redirect(method="tryTakeItemWithBareHand",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Player;m_21008_(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V"),remap=false)
+    @Redirect(method="tryTakeItemWithBareHand",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Player;setItemInHand(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V"),remap=false)
     private static void cuisinejournal$hand(Player player,InteractionHand hand,ItemStack stack){DisplayFoodStorage.intoHand(player,hand,stack);}
 }

@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.network;
 
+import com.chi__you.cuisinejournal.data.CatalogueObservers;
 import com.chi__you.cuisinejournal.CuisineJournalLog;
 import com.chi__you.cuisinejournal.CuisineJournalServer;
 import com.chi__you.cuisinejournal.config.ConfigManager;
@@ -202,12 +203,13 @@ public final class FlavorEditHandler {
             return;
         }
         if (success) {
-            try {CuisineJournalServer.rebuildCulinaryRegistry();EditVersions.snapshot();}
+            try {CuisineJournalServer.rebuildCulinaryRegistry();}
             catch(RuntimeException failure){
                 com.chi__you.cuisinejournal.data.CatalogueEditCoordinator.rollback(snapshot,failure);
                 CuisineJournalLog.LOGGER.error("Flavor edit reload failed; restoring previous edits",failure);
                 result(player,request,false,"cuisinejournal.flavor.failed.persistence",List.of(),null);return;
             }
+            CatalogueObservers.run("flavor edit versions", EditVersions::snapshot);
         }
         result(player, request, success, success ? message : "cuisinejournal.flavor.failed.persistence", args, created);
     }
@@ -275,7 +277,7 @@ public final class FlavorEditHandler {
             var completion = ExportCompletion.afterReload(server.reloadResources(selected), server, written, () -> {
                 if(operationSession!=session || CuisineJournalServer.server()!=server)return false;
                 CuisineJournalServer.rebuildCulinaryRegistry();
-                installed.cleanup();
+                CatalogueObservers.run("export staging cleanup", installed::cleanup);
                 return true;
             });
             return completion.handleAsync((value, failure) -> {
@@ -297,7 +299,7 @@ public final class FlavorEditHandler {
         var gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
         int written = 0;
         JsonObject meta = new JsonObject(), pack = new JsonObject();
-        pack.addProperty("pack_format", 15);
+        pack.addProperty("pack_format", 48);
         pack.addProperty("description", "Cuisine Journal - in-game edits");
         meta.add("pack", pack);
         writeExportFile(root.resolve("pack.mcmeta"), gson.toJson(meta));

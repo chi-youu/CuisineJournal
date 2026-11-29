@@ -128,7 +128,7 @@ public abstract class BasePage implements JournalPage {
 
     @Override
     public void tick() {
-        if (localSearch != null) localSearch.tick();
+        // EditBox cursor timing is render-driven in 1.21.
     }
 
     @Override

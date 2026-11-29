@@ -55,11 +55,22 @@ public record MealStamp(int stars, boolean perfect, int starCap, UUID cookId, St
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        CompoundTag root = stack.getTag();
+        CompoundTag root = com.chi__you.cuisinejournal.data.StackData.read(stack);
         if (root == null || !root.contains(ROOT, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             return null;
         }
-        CompoundTag tag = root.getCompound(ROOT);
+        if (!com.chi__you.cuisinejournal.food.CuisineFoodQuality.food(stack)) return null;
+        return decode(root.getCompound(ROOT));
+    }
+
+    /** The caller has already checked the actual food properties. */
+    public static MealStamp readForFood(ItemStack stack) {
+        CompoundTag root = com.chi__you.cuisinejournal.data.StackData.read(stack);
+        return root != null && root.contains(ROOT, net.minecraft.nbt.Tag.TAG_COMPOUND)
+                ? decode(root.getCompound(ROOT)) : null;
+    }
+
+    private static MealStamp decode(CompoundTag tag) {
         UUID cookId = tag.hasUUID(COOK_ID) ? tag.getUUID(COOK_ID) : null;
         int cap = tag.contains(STAR_CAP) ? tag.getInt(STAR_CAP) : MasteryRank.highestIndex();
         return new MealStamp(tag.getInt(STARS), tag.getBoolean(PERFECT), cap, cookId,
@@ -71,6 +82,7 @@ public record MealStamp(int stars, boolean perfect, int starCap, UUID cookId, St
     }
 
     public void write(ItemStack stack) {
+        if (!com.chi__you.cuisinejournal.food.CuisineFoodQuality.food(stack)) return;
         CompoundTag tag = new CompoundTag();
         tag.putInt(STARS, stars);
         tag.putInt(STAR_CAP, starCap);
@@ -83,6 +95,6 @@ public record MealStamp(int stars, boolean perfect, int starCap, UUID cookId, St
         if (!cookName.isEmpty()) {
             tag.putString(COOK_NAME, cookName);
         }
-        stack.getOrCreateTag().put(ROOT, tag);
+        com.chi__you.cuisinejournal.data.StackData.put(stack,ROOT, tag);
     }
 }

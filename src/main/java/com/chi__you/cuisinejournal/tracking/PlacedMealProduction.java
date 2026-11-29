@@ -21,10 +21,10 @@ public final class PlacedMealProduction extends SavedData {
     private record Entry(String block,ProductionLedger.Batch batch,MealStamp stamp) {}
     private final Map<Long,Entry> entries=new HashMap<>();
     public static void queueRemoval(ServerLevel level,BlockPos pos){
-        var data=level.getDataStorage().get(PlacedMealProduction::load,"cuisinejournal_placed_meals");
+        var data=level.getDataStorage().get(new net.minecraft.world.level.saveddata.SavedData.Factory<>(PlacedMealProduction::new, (tag, registries) -> PlacedMealProduction.load(tag)),"cuisinejournal_placed_meals");
         if(data!=null)PlacedDataCleanup.defer(data.entries,pos.asLong(),data);
     }
-    private static PlacedMealProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(PlacedMealProduction::load,PlacedMealProduction::new,"cuisinejournal_placed_meals");}
+    private static PlacedMealProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(PlacedMealProduction::new, (tag, registries) -> PlacedMealProduction.load(tag)),"cuisinejournal_placed_meals");}
     private static PlacedMealProduction load(CompoundTag tag) {
         var data=new PlacedMealProduction();
         for(Tag value:tag.getList("meals",Tag.TAG_COMPOUND)) {
@@ -39,7 +39,7 @@ public final class PlacedMealProduction extends SavedData {
         }
         return data;
     }
-    @Override public CompoundTag save(CompoundTag tag) {
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         ListTag list=new ListTag();entries.forEach((pos,entry)->{CompoundTag row=new CompoundTag();row.putLong("pos",pos);row.putString("block",entry.block);row.put("batch",ProductionLedger.writeBatch(entry.batch));if(entry.stamp!=null){CompoundTag raw=new CompoundTag();raw.putInt("stars",entry.stamp.stars());raw.putInt("starCap",entry.stamp.starCap());if(entry.stamp.perfect())raw.putBoolean("perfect",true);if(entry.stamp.cookId()!=null)raw.putUUID("cook",entry.stamp.cookId());if(!entry.stamp.cookName().isEmpty())raw.putString("cookName",entry.stamp.cookName());row.put("stamp",raw);}list.add(row);});tag.put("meals",list);return tag;
     }
     public static void store(Level level,BlockPos pos,BlockState state,ProductionLedger.Batch batch) {
@@ -82,8 +82,7 @@ public final class PlacedMealProduction extends SavedData {
         var data=get(server);Entry entry=data.entries.get(pos.asLong());if(entry==null)return;
         if(expected==null||!entry.block.equals(BuiltInRegistries.BLOCK.getKey(expected.getBlock()).toString()))return;
         String source=entry.batch.identity();int split=source.indexOf('|');if(split>=0)source=source.substring(0,split);
-        if((CulinaryRegistries.current().isPortionOf(net.minecraft.resources.ResourceLocation.tryParse(source),
-                BuiltInRegistries.ITEM.getKey(output.getItem()))
+        if((portionOf(source,expected,output)
                 ||com.chi__you.cuisinejournal.food.ProcedurePlacedFoods.returnedStage(expected,output))&&entry.stamp!=null)entry.stamp.write(output);
     }
 
@@ -99,8 +98,7 @@ public final class PlacedMealProduction extends SavedData {
         var data=get(server);Entry entry=data.entries.get(pos.asLong());if(entry==null)return;
         if(expected==null||!entry.block.equals(BuiltInRegistries.BLOCK.getKey(expected.getBlock()).toString()))return;
         String source=entry.batch.identity();int split=source.indexOf('|');if(split>=0)source=source.substring(0,split);
-        if(!CulinaryRegistries.current().isPortionOf(net.minecraft.resources.ResourceLocation.tryParse(source),
-                BuiltInRegistries.ITEM.getKey(output.getItem())))return;
+        if(!portionOf(source,expected,output))return;
         if(entry.stamp!=null)entry.stamp.write(output);
         if(amount<=0)return;
         int rest=entry.batch.count()-amount;
@@ -109,6 +107,14 @@ public final class PlacedMealProduction extends SavedData {
         data.setDirty();
     }
     public static void remove(Level level,BlockPos pos){if(level instanceof ServerLevel server){var data=get(server);if(data.entries.remove(pos.asLong())!=null)data.setDirty();}}
+    private static boolean portionOf(String source,BlockState state,ItemStack output){
+        var parent=net.minecraft.resources.ResourceLocation.tryParse(source);var portion=BuiltInRegistries.ITEM.getKey(output.getItem());
+        if(CulinaryRegistries.current().isPortionOf(parent,portion))return true;
+        // Native event servings still inherit quality when a host's separate crafting recipe is missing.
+        if(!com.chi__you.cuisinejournal.food.ProcedurePlacedFoods.known(state.getBlock()))return false;
+        var rule=com.chi__you.cuisinejournal.food.ProcedurePlacedFoods.rule(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        return rule!=null&&rule.whole().equals(parent)&&rule.portion().equals(portion);
+    }
     public static void transition(Level level,BlockPos pos,BlockState before){
         if(!(level instanceof ServerLevel server))return;
         BlockState after=level.getBlockState(pos);

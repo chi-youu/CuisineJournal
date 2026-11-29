@@ -25,12 +25,12 @@ public final class UnificationDairy {
         if(winner==null||winner.equals(legacy)||!BuiltInRegistries.ITEM.containsKey(legacy)
                 ||!BuiltInRegistries.ITEM.getKey(held.getItem()).equals(winner))return null;
         var proxy=new ItemStack(BuiltInRegistries.ITEM.get(legacy),held.getCount());
-        if(held.hasTag())proxy.setTag(held.getTag().copy());
+        if(com.chi__you.cuisinejournal.data.StackData.has(held))com.chi__you.cuisinejournal.data.StackData.replace(proxy,com.chi__you.cuisinejournal.data.StackData.read(held).copy());
         LEGACY_INPUT.set(true);
         try{
             player.setItemInHand(hand,proxy);
             var result=com.chi__you.cuisinejournal.tracking.BrazilPotProduction.use(level,pos,state,player,hand,
-                    ()->state.getBlock().use(state,level,pos,player,hand,hit));
+                    ()->com.chi__you.cuisinejournal.food.BlockInteractionCalls.use(state.getBlock(),state,level,pos,player,hand,hit));
             if(player.getItemInHand(hand)==proxy)player.setItemInHand(hand,held);
             return result;
         }finally{

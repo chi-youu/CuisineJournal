@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "dev.xkmc.youkaishomecoming.content.item.fluid.BucketBottleItem", remap = false)
 public abstract class YoukaiBucketBottleMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
     @Inject(method = "getFoodProperties", at = @At("RETURN"), cancellable = true, remap = false)
     private void cuisinejournal$filterDynamicFood(ItemStack stack, LivingEntity entity,
             CallbackInfoReturnable<FoodProperties> cir) {

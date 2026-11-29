@@ -6,8 +6,9 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraftforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.*;
 
 /** Recover actual bottle outputs from the host mod's fluid/container relationship. */
@@ -15,9 +16,10 @@ public final class FluidRecipeBridge {
     private static volatile Map<Fluid,ItemStack> bottles=Map.of();
     private FluidRecipeBridge() {}
     public static Runnable rollbackPoint() { var previous=bottles; return () -> bottles=previous; }
-    public static void rebuild(Collection<? extends Recipe<?>> recipes,RegistryAccess access) {
+    public static void rebuild(Collection<? extends RecipeHolder<?>> recipes,RegistryAccess access) {
         Map<Fluid,ItemStack> result=new LinkedHashMap<>();
-        for(Recipe<?> recipe:recipes) {
+        for(var holder:recipes) {
+            Recipe<?> recipe = holder.value();
             String name=recipe.getClass().getName();
             if(!name.equals("umpaz.brewinandchewin.common.crafting.KegPouringRecipe")
                     &&!name.equals("umpaz.farmersrespite.common.crafting.KettlePouringRecipe")
@@ -53,8 +55,27 @@ public final class FluidRecipeBridge {
         return fluid instanceof FluidStack stack?bottle(stack):fluid instanceof Fluid raw?bottle(new FluidStack(raw,250)):ItemStack.EMPTY;
     }
     public static List<Ingredient> inputs(Recipe<?> recipe) {
+        if(recipe.getClass().getName().equals("com.mao.barbequesdelight.content.recipe.SimpleGrillingRecipe")){
+            Object raw=HostReflection.field(recipe,"ingredient");
+            if(!(raw instanceof Ingredient ingredient))throw new IllegalStateException("Missing Barbeques Delight grilling ingredient");
+            return List.of(ingredient);
+        }
+        if(recipe.getClass().getName().equals("net.hecco.bountifulfares.definition.recipe.MillingRecipe")){
+            Object raw=HostReflection.invoke(recipe,"getIngredient");
+            if(!(raw instanceof Ingredient ingredient))throw new IllegalStateException("Missing Bountiful Fares milling ingredient");
+            return List.of(ingredient);
+        }
+        if(Set.of("io.github.tt432.kitchenkarrot.recipes.recipe.AirCompressorRecipe",
+                "io.github.tt432.kitchenkarrot.recipes.recipe.BrewingBarrelRecipe").contains(recipe.getClass().getName())){
+            Object raw=HostReflection.invoke(recipe,"getIngredient");
+            if(!(raw instanceof List<?> list))throw new IllegalStateException("Missing KitchenKarrot recipe ingredients");
+            return list.stream().map(value->{
+                if(!(value instanceof Ingredient ingredient))throw new IllegalStateException("Invalid KitchenKarrot recipe ingredient");
+                return ingredient;
+            }).toList();
+        }
         if(recipe.getClass().getName().equals("io.github.tt432.kitchenkarrot.recipes.recipe.CocktailRecipe")){
-            var raw=HostReflection.invoke(HostReflection.field(recipe,"content"),"getRecipe");
+            var raw=HostReflection.invoke(HostReflection.field(recipe,"content"),"recipe");
             if(raw instanceof List<?> list)return list.stream().filter(Ingredient.class::isInstance).map(Ingredient.class::cast).toList();
         }
         if(recipe.getClass().getName().startsWith("net.satisfy."))return LetsDoRecipes.inputs(recipe);
@@ -81,9 +102,11 @@ public final class FluidRecipeBridge {
             return result;
         }
         for(String name:new String[]{"input","ingredients"}) {
+            if(!result.isEmpty())break;
             Object raw=HostReflection.field(recipe,name);
-            if(raw instanceof Ingredient ingredient&&!result.contains(ingredient))result.add(ingredient);
-            if(raw instanceof List<?> list)for(Object value:list)if(value instanceof Ingredient ingredient&&!result.contains(ingredient))result.add(ingredient);
+            if(raw instanceof Ingredient ingredient)result.add(ingredient);
+            // Repeated native slots are real consumed quantities, even if the host interns Ingredient objects.
+            if(raw instanceof List<?> list)for(Object value:list)if(value instanceof Ingredient ingredient)result.add(ingredient);
         }
         return result;
     }

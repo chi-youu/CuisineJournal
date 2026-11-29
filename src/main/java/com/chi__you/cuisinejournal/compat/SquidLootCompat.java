@@ -17,8 +17,9 @@ public final class SquidLootCompat {
     public static int apply(Map<ResourceLocation, JsonElement> tables, ResourceManager resources,
                             Predicate<String> loaded) {
         return apply(tables, loaded, table -> resources.getResource(ResourceLocation.fromNamespaceAndPath(
-                table.getNamespace(), "loot_tables/" + table.getPath() + ".json"))
-                .map(resource -> Set.of("mod_resources", "mod:culturaldelights", "mod:dumplings_delight")
+                table.getNamespace(), "loot_table/" + table.getPath() + ".json"))
+                .map(resource -> Set.of("mod_resources", "mod:culturaldelights", "mod:dumplings_delight",
+                        "mod/culturaldelights", "mod/dumplings_delight")
                         .contains(resource.sourcePackId())).orElse(false), brokenDumplingModifier(resources));
     }
 
@@ -63,7 +64,7 @@ public final class SquidLootCompat {
         return changed;
     }
 
-    // Structural signatures of installed Cultural Delights 0.16.7 and Dumplings Delight 1.3.3.
+    // Audited Cultural Delights 0.19.5 signature and retained Dumplings fallback in current schema.
     // Any upstream/custom changes make the repair opt out rather than overwrite their intent.
     static JsonObject culturalTable(boolean glow) {
         var result = table();
@@ -107,7 +108,8 @@ public final class SquidLootCompat {
         if (cultural) count.addProperty("add", false);
         functions.add(count);
         var looting = new JsonObject();
-        looting.addProperty("function", "minecraft:looting_enchant");
+        looting.addProperty("function", "minecraft:enchanted_count_increase");
+        looting.addProperty("enchantment", "minecraft:looting");
         looting.add("count", uniform(lootMin, lootMax));
         functions.add(looting);
         entry.add("functions", functions);

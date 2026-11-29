@@ -50,7 +50,7 @@ public final class PlacedFoodPathAudit {
             }
             if(block)report.append(row).append('\n');
         }
-        Path output=Path.of("build/placed-food-path-audit.tsv");Files.writeString(output,report);
+        Path output=com.chi__you.cuisinejournal.PortTestPaths.of("build/placed-food-path-audit.tsv");Files.writeString(output,report);
         System.out.println("PlacedFoodPathAudit: "+(report.toString().lines().count()-1)+" direct block-eating paths, "+parents.size()+" classes scanned; "+output);
     }
 }

@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.rack.DryingRackBlockEntity", remap=false)
 public abstract class DryingRackSpeedMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
     @Inject(method="cookTick()V", at=@At("HEAD"), remap=false)
     private void cuisinejournal$progress(CallbackInfo ci) {
         CookingSpeed.array((BlockEntity)(Object)this, "cookingProgress", "cookingTime", 1);

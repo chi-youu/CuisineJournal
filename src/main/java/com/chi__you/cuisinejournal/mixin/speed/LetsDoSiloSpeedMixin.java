@@ -10,5 +10,5 @@ public abstract class LetsDoSiloSpeedMixin {
     @Inject(method="dry",at=@At("HEAD"),remap=false)
     private void cuisinejournal$before(CallbackInfo ci){LetsDoSpeed.beforeArray((BlockEntity)(Object)this,"times");}
     @Inject(method="dry",at=@At("RETURN"),remap=false)
-    private void cuisinejournal$after(CallbackInfo ci){LetsDoSpeed.afterArray((BlockEntity)(Object)this,"times");}
+    private void cuisinejournal$after(CallbackInfo ci){LetsDoSpeed.afterArray((BlockEntity)(Object)this,"times",200);}
 }

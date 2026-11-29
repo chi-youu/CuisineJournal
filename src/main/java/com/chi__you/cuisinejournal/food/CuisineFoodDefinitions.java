@@ -19,7 +19,7 @@ import java.util.ArrayList;
 public final class CuisineFoodDefinitions {
     private static final String DIRECTORY = "cuisinejournal/foods";
     public static final ResourceLocation DEFAULT_DIMENSION =
-            new ResourceLocation("minecraft", "overworld");
+            ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
     private static volatile Map<ResourceLocation, Values> definitions = Map.of();
     public static Runnable rollbackPoint() { var previous=definitions; return () -> definitions=previous; }
 

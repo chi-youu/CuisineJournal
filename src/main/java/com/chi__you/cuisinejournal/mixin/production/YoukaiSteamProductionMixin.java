@@ -4,15 +4,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+
 @Pseudo
-@Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.steamer.RackItemData",remap=false)
+@Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.steamer.RackItemData", remap=false)
 public abstract class YoukaiSteamProductionMixin {
-    @Inject(method="tick",at=@At("HEAD"),remap=false)
-    private void cuisinejournal$begin(@Coerce Object be,Level level,double heat,CallbackInfoReturnable<Boolean> cir){InPlaceProductionTracker.begin(this,(BlockEntity)be);}
-    @Inject(method="tick",at=@At("RETURN"),remap=false)
-    private void cuisinejournal$end(CallbackInfoReturnable<Boolean> cir){InPlaceProductionTracker.end(this);}
+    @WrapMethod(method="tick(Ldev/xkmc/youkaishomecoming/content/pot/steamer/SteamerBlockEntity;Lnet/minecraft/world/level/Level;D)Z", remap=false)
+    private boolean cuisinejournal$tick(@Coerce Object owner, Level level, double heat, Operation<Boolean> original) {
+        try (var frame = InPlaceProductionTracker.begin(this, (BlockEntity) owner)) {
+            return original.call(owner, level, heat);
+        }
+    }
 }

@@ -34,14 +34,14 @@ public record FoodCategory(ResourceLocation id, List<TagKey<Item>> tags, int pri
                            boolean literalTitle) {
 
     public static final ResourceLocation UNCATEGORISED_ID =
-            new ResourceLocation(Constants.MOD_ID, "uncategorised");
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "uncategorised");
 
     /** Returned when no definition matches; never null, never guessed. */
     public static final FoodCategory UNCATEGORISED =
             new FoodCategory(UNCATEGORISED_ID, List.of(), Integer.MAX_VALUE, Set.of(), null, List.of(), null, false);
 
     public static final ResourceLocation OTHER_FOOD_ID =
-            new ResourceLocation(Constants.MOD_ID, "other_food");
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "other_food");
 
     /**
      * Fallback for an edible dish no specific definition matched.
@@ -150,14 +150,14 @@ public record FoodCategory(ResourceLocation id, List<TagKey<Item>> tags, int pri
         for (Subcategory subcategory : subcategories) {
             if (subcategory.matchesFallback(stack)) return subcategory;
         }
-        ResourceLocation fallbackId = new ResourceLocation(id.getNamespace(), id.getPath() + "/_other");
+        ResourceLocation fallbackId = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "/_other");
         return new Subcategory(fallbackId, "cuisinejournal.category.fallback", false,
                 icon, List.of(), Set.of());
     }
 
     @SafeVarargs
     private static FoodCategory builtIn(String path, int priority, TagKey<Item>... tags) {
-        return new FoodCategory(new ResourceLocation(Constants.MOD_ID, path),
+        return new FoodCategory(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path),
                 List.of(tags), priority, Set.of(), null, List.of(), null, false);
     }
 

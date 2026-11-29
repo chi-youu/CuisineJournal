@@ -6,9 +6,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 @Pseudo
-@Mixin(targets={"com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.PotBlockEntity",
-        "com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.StockpotBlockEntity",
-        "com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.TeapotBlockEntity"},remap=false)
+@Mixin(targets="com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.TeapotBlockEntity",remap=false)
 public abstract class KaleidoscopeCountdownMixin {
     @Unique private int cuisinejournal$before;
     @Inject(method="tick",at=@At("HEAD"),remap=false)

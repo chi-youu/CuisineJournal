@@ -7,7 +7,7 @@
     {
       "block": "bakery:small_cooking_pot",
       "adapter": "item_recipe_container",
-      "method": "farm_and_charm:pot_cooking",
+      "method": "bakery:jam_cooking",
       "capabilities": [
         "item_input",
         "item_output",
@@ -16,7 +16,7 @@
         "timed_processing"
       ],
       "recipe_types": [
-        "farm_and_charm:pot_cooking"
+        "bakery:jam_cooking"
       ]
     },
     {

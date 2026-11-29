@@ -319,7 +319,7 @@ public final class TargetPickerModal extends JournalModal {
     private static void renderCategoryIcon(GuiGraphics g, Packets.CategoryMetadata category, int x, int y) {
         if (category.icon() == null) { PixelIcons.draw(g, PixelIcons.Icon.QUESTION, x + 4, y + 4, JournalTheme.TEXT_FAINT); return; }
         Item item = BuiltInRegistries.ITEM.get(category.icon());
-        if (item != null && item != BuiltInRegistries.ITEM.get(new ResourceLocation("minecraft", "air"))) {
+        if (item != null && item != BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("minecraft", "air"))) {
             g.renderItem(new ItemStack(item), x, y);
         } else PixelIcons.draw(g, PixelIcons.Icon.QUESTION, x + 4, y + 4, JournalTheme.TEXT_FAINT);
     }

@@ -1,9 +1,8 @@
 package com.chi__you.cuisinejournal.food;
 
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.neoforged.fml.ModList;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 /** Central food-mode guard, including the explicit SOL runtime conflict. */
 public final class CuisineFoodRuntime {
@@ -24,7 +23,16 @@ public final class CuisineFoodRuntime {
 
     public static boolean isClientThread() {
         return FMLEnvironment.dist == Dist.CLIENT
-                && DistExecutor.unsafeCallWhenOn(Dist.CLIENT,
-                () -> () -> net.minecraft.client.Minecraft.getInstance().isSameThread());
+                && com.chi__you.cuisinejournal.client.ClientConnectionRegistries.isClientThread();
+    }
+    public static net.minecraft.core.RegistryAccess registries() {
+        net.minecraft.core.RegistryAccess value;
+        if(isClientThread())value=ClientFoodRuleView.current().registries();
+        else {
+            var server=com.chi__you.cuisinejournal.CuisineJournalServer.server();
+            value=server==null?null:server.registryAccess();
+        }
+        return value==null?net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(
+                net.minecraft.core.registries.BuiltInRegistries.REGISTRY):value;
     }
 }

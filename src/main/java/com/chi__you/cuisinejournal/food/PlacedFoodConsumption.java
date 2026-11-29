@@ -79,28 +79,28 @@ public final class PlacedFoodConsumption {
     public static InteractionResult use(Block block,BlockState state,Level level,BlockPos pos,
                                          Player player,InteractionHand hand,BlockHitResult hit) {
         if(com.chi__you.cuisinejournal.tracking.LetsDoWorldWork.supports(state))return com.chi__you.cuisinejournal.tracking.LetsDoWorldWork.use(
-                level,pos,state,player,player.getItemInHand(hand),()->block.use(state,level,pos,player,hand,hit));
+                level,pos,state,player,player.getItemInHand(hand),()->BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));
         if(KaleidoscopePlacedFoods.known(block)){
             var origin=KaleidoscopePlacedFoods.origin(pos,state);
             if(!origin.equals(pos)&&level.getBlockState(origin).getBlock()==block)
                 return use(block,level.getBlockState(origin),level,origin,player,hand,hit);
         }
         if(com.chi__you.cuisinejournal.tracking.KaleidoscopeServings.supports(state))
-            return com.chi__you.cuisinejournal.tracking.KaleidoscopeServings.use(level,pos,state,player.getItemInHand(hand),()->block.use(state,level,pos,player,hand,hit));
+            return com.chi__you.cuisinejournal.tracking.KaleidoscopeServings.use(level,pos,state,player.getItemInHand(hand),()->BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));
         if(AbnormalsPlacedFoods.is(block,AbnormalsPlacedFoods.CANDLE,AbnormalsPlacedFoods.CUPRIC,"club.someoneice.pineapple.common.BlockPineappleCandleCake")
                 &&player.getItemInHand(hand).isEmpty()&&hit.getLocation().y-pos.getY()>.5){
             var lit=block.getStateDefinition().getProperty("lit");
             if(lit instanceof net.minecraft.world.level.block.state.properties.BooleanProperty flag&&state.getValue(flag))
-                return block.use(state,level,pos,player,hand,hit);
+                return BlockInteractionCalls.use(block,state,level,pos,player,hand,hit);
         }
         if(com.chi__you.cuisinejournal.tracking.MilkshakeCauldronProduction.supports(state))
-            return com.chi__you.cuisinejournal.tracking.MilkshakeCauldronProduction.use(level,pos,state,player,hand,()->block.use(state,level,pos,player,hand,hit));
+            return com.chi__you.cuisinejournal.tracking.MilkshakeCauldronProduction.use(level,pos,state,player,hand,()->BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));
         var creamPot=com.chi__you.cuisinejournal.compat.UnificationDairy.legacyCreamPot(state,level,pos,player,hand,hit);
         if(creamPot!=null)return creamPot;
         if(com.chi__you.cuisinejournal.tracking.BrazilPotProduction.supports(state))
-            return com.chi__you.cuisinejournal.tracking.BrazilPotProduction.use(level,pos,state,player,hand,()->block.use(state,level,pos,player,hand,hit));
+            return com.chi__you.cuisinejournal.tracking.BrazilPotProduction.use(level,pos,state,player,hand,()->BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));
         if(is(block,com.chi__you.cuisinejournal.tracking.CheeseMoldProduction.HOST))
-            return com.chi__you.cuisinejournal.tracking.CheeseMoldProduction.use(level,pos,state,player,player.getItemInHand(hand),()->block.use(state,level,pos,player,hand,hit));
+            return com.chi__you.cuisinejournal.tracking.CheeseMoldProduction.use(level,pos,state,player,player.getItemInHand(hand),()->BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));
         if(is(block,DelightPlacedFoods.HOGLIN)&&state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.BED_PART)==net.minecraft.world.level.block.state.properties.BedPart.FOOT){
             BlockPos head=pos.relative(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).getOpposite());
             var headState=level.getBlockState(head);
@@ -110,10 +110,10 @@ public final class PlacedFoodConsumption {
             return iceBucketUse(block,state,level,pos,player,hand,hit);
         if(ICE_CREAM_BUCKET.equals(block.getClass().getName()) && level instanceof ServerLevel server)
             return ICE_SERVINGS.run(new IceServing(server,pos,state,player,hand),
-                    ignored -> block.use(state,level,pos,player,hand,hit));
+                    ignored -> BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));
         ItemStack food=ItemStack.EMPTY;
         boolean active=level.isClientSide?CuisineFoodClientState.active():CuisineFoodRuntime.active();
-        if(!active&&!known(block))return block.use(state,level,pos,player,hand,hit);
+        if(!active&&!known(block))return BlockInteractionCalls.use(block,state,level,pos,player,hand,hit);
         try {
             if(is(block,DelightPlacedFoods.UNIVERSAL_LEAF)&&player.isShiftKeyDown()&&player.getItemInHand(hand).isEmpty()){
                 var be=level.getBlockEntity(pos);
@@ -128,9 +128,9 @@ public final class PlacedFoodConsumption {
             return InteractionResult.FAIL;
         }
         if(food.isEmpty()&&FRAMES.current()==null) {
-            if(!known(block))return block.use(state,level,pos,player,hand,hit);
+            if(!known(block))return BlockInteractionCalls.use(block,state,level,pos,player,hand,hit);
             INTERACTION.set(new Interaction(level,pos,state));
-            try { return block.use(state,level,pos,player,hand,hit); }
+            try { return BlockInteractionCalls.use(block,state,level,pos,player,hand,hit); }
             finally { PlacedMealProduction.transition(level,pos,state); INTERACTION.remove(); }
         }
         // Empty cleanup, slicing, filling and decorative interactions do not enter an eating context.
@@ -143,10 +143,10 @@ public final class PlacedFoodConsumption {
             Object nativeEffects=HostReflection.invoke(level.getBlockEntity(pos),"getEffects");
             if(nativeEffects instanceof java.util.List<?> list){var rows=new net.minecraft.nbt.ListTag();
                 for(var raw:list)if(raw instanceof com.mojang.datafixers.util.Pair<?,?> pair&&pair.getFirst() instanceof net.minecraft.world.effect.MobEffectInstance effect){
-                    var row=new net.minecraft.nbt.CompoundTag();row.putShort("id",(short)net.minecraft.world.effect.MobEffect.getId(effect.getEffect()));
+                    var row=new net.minecraft.nbt.CompoundTag();row.putShort("id",(short)BuiltInRegistries.MOB_EFFECT.getId(effect.getEffect().value()));
                     row.putInt("duration",effect.getDuration());row.putInt("amplifier",effect.getAmplifier());row.putFloat("chance",1);rows.add(row);
                 }
-                food.getOrCreateTag().put("StoredEffects",rows);
+                com.chi__you.cuisinejournal.data.StackData.put(food,"StoredEffects",rows);
             }
         }
         Frame frame=new Frame(player,food);
@@ -164,9 +164,9 @@ public final class PlacedFoodConsumption {
         if(ProcedurePlacedFoods.known(block)||KaleidoscopePlacedFoods.known(block)||LetsDoPlacedFoods.known(block)||CustomPlacedFoods.known(block)||CakeFoodCompat.cake(block)){
             FoodUseContext.begin(frame.food);
             CuisineEffectAdapters.beginNativeFood(frame.food,player);
-            try{result=FRAMES.run(frame,ignored->block.use(state,level,pos,player,hand,hit));}
+            try{result=FRAMES.run(frame,ignored->BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));}
             finally{try{GrillingFoodCompat.finishHot(frame.food,player);CuisineEffectAdapters.endNativeFood();}finally{FoodUseContext.end();}}
-        }else result=FRAMES.run(frame,ignored->block.use(state,level,pos,player,hand,hit));
+        }else result=FRAMES.run(frame,ignored->BlockInteractionCalls.use(block,state,level,pos,player,hand,hit));
         // Our effect reconciliation is outside the host window so it is never suppressed as a native effect.
         if(!food.isEmpty()&&frame.observed&&result.consumesAction()&&!level.isClientSide
                 &&(!level.getBlockState(pos).equals(state)||CustomPlacedFoods.table(block)
@@ -197,7 +197,7 @@ public final class PlacedFoodConsumption {
         if(interaction==null||entity.level().isClientSide)return;
         if(LetsDoPlacedFoods.known(interaction.state.getBlock())&&LetsDoPlacedFoods.output(interaction.state.getBlock(),interaction.state,entity.getItem())){var item=entity.getItem();
             var inherited=com.chi__you.cuisinejournal.tracking.PlacedFoodVariants.readServing(interaction.level,interaction.pos,interaction.state,item);
-            item.setTag(inherited.getTag());
+            com.chi__you.cuisinejournal.data.StackData.replace(item,com.chi__you.cuisinejournal.data.StackData.read(inherited));
         }
         PlacedMealProduction.transferOutput(interaction.level,interaction.pos,interaction.state,entity.getItem());
     }
@@ -217,7 +217,7 @@ public final class PlacedFoodConsumption {
         Interaction interaction=INTERACTION.get();
         if(interaction==null||stack.isEmpty())return;
         if(LetsDoPlacedFoods.known(interaction.state.getBlock())&&LetsDoPlacedFoods.output(interaction.state.getBlock(),interaction.state,stack)){
-            var inherited=com.chi__you.cuisinejournal.tracking.PlacedFoodVariants.readServing(interaction.level,interaction.pos,interaction.state,stack);stack.setTag(inherited.getTag());
+            var inherited=com.chi__you.cuisinejournal.tracking.PlacedFoodVariants.readServing(interaction.level,interaction.pos,interaction.state,stack);com.chi__you.cuisinejournal.data.StackData.replace(stack,com.chi__you.cuisinejournal.data.StackData.read(inherited));
         }
         PlacedMealProduction.stampOutput(interaction.level,interaction.pos,interaction.state,stack);
     }
@@ -283,6 +283,14 @@ public final class PlacedFoodConsumption {
                 "twilightforest.block.Experiment115Block",
                 ICE_CREAM_BUCKET,
                 "dev.xkmc.fruitsdelight.content.block.MangosteenCakeBlock");
+    }
+
+    /** Whole dishes that are eaten or served after placement. */
+    static boolean servesFood(ItemStack stack) {
+        if (!(stack.getItem() instanceof BlockItem placed)) return false;
+        var block = placed.getBlock();
+        // Tableware serves the food stored in its inventory; the tableware itself is not food.
+        return !CustomPlacedFoods.table(block) && !DelightPlacedFoods.is(block, LetsDoPlacedFoods.TABLE) && known(block);
     }
 
     /** Maps a placed-food block item to the serving item used by the journal. */
@@ -469,7 +477,7 @@ public final class PlacedFoodConsumption {
                                                   Player player,InteractionHand hand,BlockHitResult hit) {
         ItemStack held=player.getItemInHand(hand).copyWithCount(1);
         int before=value(state,ICE_CREAM_TYPE);
-        InteractionResult result=block.use(state,level,pos,player,hand,hit);
+        InteractionResult result=BlockInteractionCalls.use(block,state,level,pos,player,hand,hit);
         if(!level.isClientSide&&result.consumesAction()&&level instanceof ServerLevel server) {
             BlockState after=level.getBlockState(pos);
             if(after.getBlock()==block) {

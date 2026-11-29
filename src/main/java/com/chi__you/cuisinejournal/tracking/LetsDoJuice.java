@@ -28,12 +28,13 @@ public final class LetsDoJuice {
             if(fill.level==0)data=new CompoundTag();
             var owners=owners(data);if(fill.batch!=null)owners.addAll(fill.batch.contributors());
             var source=new ItemStack(net.minecraft.world.item.Items.PAPER);
-            if(data.contains("sources",9))source.getOrCreateTag().put(IngredientProvenance.KEY,data.get("sources").copy());
-            var inherited=source.hasTag()?source.getTag().getList(IngredientProvenance.KEY,8).copy():new ListTag();
+            if(data.contains("sources",9))com.chi__you.cuisinejournal.data.StackData.put(source,IngredientProvenance.KEY,data.get("sources").copy());
+            var inherited=com.chi__you.cuisinejournal.data.StackData.has(source)?com.chi__you.cuisinejournal.data.StackData.read(source).getList(IngredientProvenance.KEY,8).copy():new ListTag();
             IngredientProvenance.sources(source,List.of(fill.input));
-            for(var entry:inherited)if(source.getTag().getList(IngredientProvenance.KEY,8).size()<128&&!source.getTag().getList(IngredientProvenance.KEY,8).contains(entry))source.getTag().getList(IngredientProvenance.KEY,8).add(entry);
+            var sources=com.chi__you.cuisinejournal.data.StackData.read(source).getList(IngredientProvenance.KEY,8).copy();
+            for(var entry:inherited)if(sources.size()<128&&!sources.contains(entry))sources.add(entry.copy());
             var rows=new ListTag();owners.stream().sorted().forEach(id->{var row=new CompoundTag();row.putUUID("id",id);rows.add(row);});
-            data.put("owners",rows);data.put("sources",source.getTag().get(IngredientProvenance.KEY).copy());
+            data.put("owners",rows);data.put("sources",sources);
             be.getPersistentData().put(KEY,data);be.setChanged();
         }
         if(after<=0&&be.getPersistentData().contains(KEY)){be.getPersistentData().remove(KEY);be.setChanged();}

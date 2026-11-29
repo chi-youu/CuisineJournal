@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="xy177.twilightsparksdelight.integration.appleskin.TSDAppleSkinCompat",remap=false)
 public abstract class TwilightAppleSkinOverflowMixin {
+    // The host's current event is RenderGuiLayerEvent.Post; no enclosing args are captured.
     @Inject(method="afterOverlay",at=@At("HEAD"),cancellable=true,remap=false)
     private static void cuisinejournal$overflow(CallbackInfo ci) {
         if(VanillaNutritionHud.replacesTwilightOverlay())ci.cancel();

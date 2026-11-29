@@ -13,7 +13,7 @@ public record CuisineFoodSnapshot(boolean active, boolean preserveNativeEffects,
                                   int capacity, double eatAgainFraction, List<Slot> foods, Slot drink, List<Slot> temporaryFoods,
                                   int temporaryCapacity)
         implements CuisineJournalPacket {
-    public static final ResourceLocation ID = new ResourceLocation(CuisineJournal.MOD_ID, "food_state");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CuisineJournal.MOD_ID, "food_state");
 
     public CuisineFoodSnapshot {
         foods = List.copyOf(foods);
@@ -26,14 +26,14 @@ public record CuisineFoodSnapshot(boolean active, boolean preserveNativeEffects,
 
     public record Slot(ItemStack displayStack, int remainingTicks, int totalTicks, int slotCost) {
         private void write(FriendlyByteBuf buffer) {
-            buffer.writeItem(displayStack);
+            com.chi__you.cuisinejournal.network.PacketStacks.write(buffer, displayStack);
             buffer.writeVarInt(remainingTicks);
             buffer.writeVarInt(totalTicks);
             buffer.writeVarInt(slotCost);
         }
 
         private static Slot read(FriendlyByteBuf buffer) {
-            return new Slot(buffer.readItem(), buffer.readVarInt(),
+            return new Slot(com.chi__you.cuisinejournal.network.PacketStacks.read(buffer), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt());
         }
     }

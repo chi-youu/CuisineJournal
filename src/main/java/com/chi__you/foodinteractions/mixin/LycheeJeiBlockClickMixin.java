@@ -10,10 +10,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 /** Lychee's preview click bypasses its ingredient index and calls Block.asItem directly. */
 @Pseudo
-@Mixin(targets="snownee.lychee.compat.jei.category.BaseJEICategory",remap=false)
+@Mixin(targets="snownee.lychee.compat.recipeviewer.RvHelper",remap=false)
 public abstract class LycheeJeiBlockClickMixin {
-    @Redirect(method="clickBlock",at=@At(value="INVOKE",
-            target="Lnet/minecraft/world/level/block/Block;m_5456_()Lnet/minecraft/world/item/Item;",
+    @Redirect(method="doAction(Lnet/minecraft/world/level/block/Block;Lsnownee/lychee/util/ui/InputAction$Direct;)Z",at=@At(value="INVOKE",
+            target="Lnet/minecraft/world/level/block/Block;asItem()Lnet/minecraft/world/item/Item;",
             remap=false),remap=false)
     private Item foodinteractions$source(Block block) {
         return InteractionBlockDisplay.sourceItem(block);

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.*;
 @Pseudo
 @Mixin(targets="umpaz.brewinandchewin.common.block.UnripeCheeseWheelBlock",remap=false)
 public abstract class KaleidoscopeBrewinCheeseMixin {
-    @Redirect(method="m_213898_",at=@At(value="INVOKE",target="Lnet/minecraft/util/RandomSource;m_188501_()F"),remap=false)
+    @Redirect(method="randomTick",at=@At(value="INVOKE",target="Lnet/minecraft/util/RandomSource;nextFloat()F"),remap=false)
     private float cuisinejournal$chance(RandomSource random,BlockState state,ServerLevel level,BlockPos pos,RandomSource supplied){
         double extra=0;for(var player:level.players())if(player.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)<=64)
             extra=Math.max(extra,com.chi__you.cuisinejournal.progression.CookingSpeed.playerExtra(player,

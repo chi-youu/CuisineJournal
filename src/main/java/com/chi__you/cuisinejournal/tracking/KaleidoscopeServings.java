@@ -33,7 +33,7 @@ public final class KaleidoscopeServings {
         try{
             var result=action.get();var after=level.getBlockState(pos);
             if(cups&&result.consumesAction()&&tea(after)>tea(before)){
-                Object poured=HostReflection.invoke(input.getItem(),"getPourOut",input);
+                Object poured=HostReflection.invoke(input.getItem(),"getPourOut",input,level);
                 ItemStack serving=poured instanceof ItemStack stack?stack.copyWithCount(1):input.copyWithCount(1);
                 PlacedFoodVariants.addCup(level,pos,serving,tea(before));
             }
@@ -47,6 +47,6 @@ public final class KaleidoscopeServings {
         if(!frame.delivered.add(stack))return;
         ItemStack marked=frame.plate?PlacedFoodVariants.plateServing(frame.level,frame.pos,stack)
                 :PlacedFoodVariants.read(frame.level,frame.pos,stack);
-        if(marked.hasTag())stack.setTag(marked.getTag().copy());
+        if(com.chi__you.cuisinejournal.data.StackData.has(marked))com.chi__you.cuisinejournal.data.StackData.replace(stack,com.chi__you.cuisinejournal.data.StackData.read(marked).copy());
     }
 }

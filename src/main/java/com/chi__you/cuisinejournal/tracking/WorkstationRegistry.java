@@ -33,15 +33,15 @@ public final class WorkstationRegistry {
     private static Map<ResourceLocation, CookingMethod> defaults() {
         Map<ResourceLocation, CookingMethod> map = new LinkedHashMap<>();
         String fd = Constants.FARMERS_DELIGHT_ID;
-        map.put(new ResourceLocation(fd, "cooking_pot"), CookingMethod.COOKING_POT);
-        map.put(new ResourceLocation(fd, "cutting_board"), CookingMethod.CUTTING_BOARD);
-        map.put(new ResourceLocation(fd, "skillet"), CookingMethod.of(fd, "skillet"));
-        map.put(new ResourceLocation(fd, "stove"), CookingMethod.of(fd, "stove"));
+        map.put(ResourceLocation.fromNamespaceAndPath(fd, "cooking_pot"), CookingMethod.COOKING_POT);
+        map.put(ResourceLocation.fromNamespaceAndPath(fd, "cutting_board"), CookingMethod.CUTTING_BOARD);
+        map.put(ResourceLocation.fromNamespaceAndPath(fd, "skillet"), CookingMethod.of(fd, "skillet"));
+        map.put(ResourceLocation.fromNamespaceAndPath(fd, "stove"), CookingMethod.of(fd, "stove"));
         // Vanilla's only cooking block without a screen. Everything else -
         // furnace, smoker, crafting table - is recognised by its menu instead,
         // which is why a campfire counted for nothing until it was listed here.
-        map.put(new ResourceLocation("campfire"), CookingMethod.CAMPFIRE);
-        map.put(new ResourceLocation("soul_campfire"), CookingMethod.CAMPFIRE);
+        map.put(ResourceLocation.parse("campfire"), CookingMethod.CAMPFIRE);
+        map.put(ResourceLocation.parse("soul_campfire"), CookingMethod.CAMPFIRE);
         return map;
     }
 

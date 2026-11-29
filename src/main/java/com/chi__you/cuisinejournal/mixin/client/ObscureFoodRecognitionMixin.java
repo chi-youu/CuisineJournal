@@ -17,6 +17,6 @@ public abstract class ObscureFoodRecognitionMixin {
     @Redirect(method="buildIcons", at=@At(value="INVOKE",
             target="Lnet/minecraft/world/item/Item;m_41472_()Z", remap=false), remap=false)
     private static boolean cuisinejournal$foodIcons(Item item, ItemStack stack, List<Component> lines) {
-        return item.isEdible() || ExquisitoParfaits.matches(stack);
+        return stack.getFoodProperties(null) != null || ExquisitoParfaits.matches(stack);
     }
 }

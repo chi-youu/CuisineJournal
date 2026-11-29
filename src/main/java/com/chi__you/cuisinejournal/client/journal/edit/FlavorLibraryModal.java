@@ -290,9 +290,7 @@ public final class FlavorLibraryModal extends JournalModal {
     private boolean pendingReload;
 
     @Override protected void onTick() {
-        if (name.isFocused()) name.tick();
-        if (description.isFocused()) description.tick();
-        if (effectSearch.isFocused()) effectSearch.tick();
+        // EditBox cursor timing is render-driven in 1.21.
         icons.tick();
         if (pendingReload && seenRevision != FlavorClientState.revision()) {
             seenRevision = FlavorClientState.revision();

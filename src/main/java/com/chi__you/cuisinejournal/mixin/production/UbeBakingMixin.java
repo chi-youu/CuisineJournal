@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.*;
 import java.util.List;
 @Pseudo
-@Mixin(targets="com.chefmooon.ubesdelight.common.block.entity.forge.BakingMatBlockEntityImpl",remap=false)
+@Mixin(targets="com.chefmooon.ubesdelight.common.block.entity.neoforge.BakingMatBlockEntityImpl",remap=false)
 public abstract class UbeBakingMixin {
     @Inject(method="processItemUsingTool",at=@At("HEAD"),remap=false)
     private void cuisinejournal$begin(ItemStack tool,Player player,CallbackInfoReturnable<Boolean> cir){UbeBakingProduction.begin((BlockEntity)(Object)this);}

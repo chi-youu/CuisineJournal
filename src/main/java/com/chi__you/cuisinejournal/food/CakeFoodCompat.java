@@ -55,12 +55,12 @@ public final class CakeFoodCompat {
         return serving;
     }
     private static void mark(ItemStack stack,FoodProperties food){
-        var tag=new net.minecraft.nbt.CompoundTag();tag.putInt("nutrition",food.getNutrition());tag.putFloat("saturation",food.getSaturationModifier());
-        stack.getOrCreateTag().put(SERVING,tag);
+        var tag=new net.minecraft.nbt.CompoundTag();tag.putInt("nutrition",food.nutrition());tag.putFloat("saturation",com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(food));
+        com.chi__you.cuisinejournal.data.StackData.put(stack,SERVING,tag);
     }
     public static FoodProperties properties(ItemStack stack,FoodProperties original){
-        if(stack.hasTag()&&stack.getTag().contains(SERVING,10)){
-            var tag=stack.getTag().getCompound(SERVING);return copy(original,tag.getInt("nutrition"),tag.getFloat("saturation"));
+        if(com.chi__you.cuisinejournal.data.StackData.has(stack)&&com.chi__you.cuisinejournal.data.StackData.read(stack).contains(SERVING,10)){
+            var tag=com.chi__you.cuisinejournal.data.StackData.read(stack).getCompound(SERVING);return copy(original,tag.getInt("nutrition"),tag.getFloat("saturation"));
         }
         if(CuisineEdibility.isFood(original)||!(stack.getItem() instanceof BlockItem placed)
                 ||placed.getBlock()==Blocks.CAKE||!cake(placed.getBlock()))return original;
@@ -84,9 +84,9 @@ public final class CakeFoodCompat {
         return null;
     }
     private static FoodProperties copy(FoodProperties source,int nutrition,float saturation){
-        var builder=new FoodProperties.Builder().nutrition(nutrition).saturationMod(saturation);
-        if(source!=null){if(source.canAlwaysEat())builder.alwaysEat();
-            for(var effect:source.getEffects())builder.effect(()->new net.minecraft.world.effect.MobEffectInstance(effect.getFirst()),effect.getSecond());}
+        var builder=new FoodProperties.Builder().nutrition(nutrition).saturationModifier(saturation);
+        if(source!=null){if(source.canAlwaysEat())builder.alwaysEdible();
+            for(var effect:com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(source))builder.effect(()->new net.minecraft.world.effect.MobEffectInstance(effect.getFirst()),effect.getSecond());}
         return builder.build();
     }
     public static int remaining(BlockState state){return 7-DelightPlacedFoods.value(state,"bites");}
@@ -99,7 +99,8 @@ public final class CakeFoodCompat {
     }
     public static ItemStack eating(Block block,BlockState state,ItemStack held){
         if(remaining(state)<=0)return ItemStack.EMPTY;
-        if(knifeInteraction(block)&&held.is(net.minecraft.tags.ItemTags.create(ResourceLocation.parse("forge:tools/knives"))))return ItemStack.EMPTY;
+        if(knifeInteraction(block)&&(held.is(net.minecraft.tags.ItemTags.create(ResourceLocation.parse("forge:tools/knives")))
+                ||held.is(net.minecraft.tags.ItemTags.create(ResourceLocation.parse("farmersdelight:tools/knives")))))return ItemStack.EMPTY;
         boolean candleCake=HostClasses.matches(block,"club.someoneice.pineapple.common.BlockPineappleCandleCake");
         if(candleCake&&(held.is(Items.FLINT_AND_STEEL)||held.is(Items.FIRE_CHARGE)))return ItemStack.EMPTY;
         boolean decorates=block==Blocks.CAKE||HostClasses.matches(block,

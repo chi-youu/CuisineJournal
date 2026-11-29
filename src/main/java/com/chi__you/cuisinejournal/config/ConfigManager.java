@@ -11,10 +11,13 @@ import net.minecraft.resources.ResourceLocation;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reads and writes the two config documents.
@@ -61,6 +64,8 @@ public final class ConfigManager {
     private static volatile ServerConfig server = new ServerConfig();
     private static volatile ClientConfig client = new ClientConfig();
     private static volatile Path directory;
+    private static final Set<Path> writeProtectedFiles = ConcurrentHashMap.newKeySet();
+    private static volatile ConfigFileMover configFileMover = Files::move;
 
     private ConfigManager() {
     }
@@ -113,11 +118,19 @@ public final class ConfigManager {
     public static boolean saveServerChecked(ServerConfig config) {
         config.validate();
         Path dir = directory;
-        if (dir == null || !com.chi__you.cuisinejournal.recipe.FlavorPresets.writeAtomically(
-                dir.resolve(SERVER_FILE), Toml.write(config, SERVER_HEADER))) return false;
+        if (dir == null) return false;
+        Path file = dir.resolve(SERVER_FILE);
+        if (!write(file, config, SERVER_HEADER)) return false;
         server = config;
         return true;
     }
+
+    @FunctionalInterface
+    interface ConfigFileMover {
+        void move(Path source, Path target) throws IOException;
+    }
+
+    private record MigrationResult<T>(T config, boolean imported) {}
 
     private interface Validator<T> {
         List<String> validate(T config);
@@ -127,14 +140,18 @@ public final class ConfigManager {
                               java.util.function.Supplier<T> factory,
                               Validator<T> validator, List<String> header) {
         T config;
-        if (!Files.exists(file)) {
+        if (Files.notExists(file)) {
             // A JSON file from before the format changed is read once and
             // rewritten as TOML, so nobody loses a tuned server by updating.
-            boolean existed=Files.exists(legacy);
-            config = existed ? migrate(legacy, type, factory) : factory.get();
+            boolean existed = Files.exists(legacy);
+            MigrationResult<T> migration = existed
+                    ? migrate(legacy, type, factory)
+                    : new MigrationResult<>(factory.get(), false);
+            config = migration.config;
             validator.validate(config);
-            if(existed)preserveModeDefaults(type,config);
-            write(file, config, header);
+            if (migration.imported) preserveModeDefaults(type, config);
+            else applyNewModeDefaults(type,config);
+            if (write(file, config, header) && existed) preserveLegacy(legacy);
             return config;
         }
         try {
@@ -145,6 +162,7 @@ public final class ConfigManager {
             quarantine(file);
             config = factory.get();
             validator.validate(config);
+            applyNewModeDefaults(type,config);
             write(file, config, header);
             return config;
         }
@@ -164,6 +182,13 @@ public final class ConfigManager {
         write(file, config, header);
         return config;
     }
+    private static void applyNewModeDefaults(Class<?> type,Object value) {
+        if(type==ServerConfig.class) {
+            // Mark fresh defaults before a later client/server initialization reads this file as existing.
+            FoodModeDefaults.apply((ServerConfig)value,
+                    com.chi__you.cuisinejournal.food.CuisineFoodRuntime.active()?"valheim":"vanilla");
+        }
+    }
     private static void preserveModeDefaults(Class<?> type,Object value) {
         if(type==ServerConfig.class) {
             var config=(ServerConfig)value;
@@ -180,9 +205,11 @@ public final class ConfigManager {
      * <p>The old file is kept rather than deleted: if the conversion misreads
      * something, the only copy of a server's tuning should not be gone.</p>
      */
-    private static <T> T migrate(Path legacy, Class<T> type, java.util.function.Supplier<T> factory) {
+    private static <T> MigrationResult<T> migrate(Path legacy, Class<T> type, java.util.function.Supplier<T> factory) {
+        T config;
+        boolean imported;
         try (Reader reader = Files.newBufferedReader(legacy, StandardCharsets.UTF_8)) {
-            T config = GSON.fromJson(reader, type);
+            config = GSON.fromJson(reader, type);
             if (type == ClientConfig.class) {
                 try (Reader migrationReader = Files.newBufferedReader(legacy, StandardCharsets.UTF_8)) {
                     java.util.Map<String, Object> values = GSON.fromJson(migrationReader,
@@ -201,31 +228,46 @@ public final class ConfigManager {
             if (config == null) {
                 throw new JsonSyntaxException("file was empty");
             }
-            CuisineJournalLog.LOGGER.info("Converted {} to TOML; the original was kept as {}.bak",
-                    legacy.getFileName(), legacy.getFileName());
-            return config;
+            imported = true;
         } catch (IOException | RuntimeException failure) {
             CuisineJournalLog.LOGGER.error("Could not convert {}; starting from defaults.",
                     legacy.getFileName(), failure);
-            return factory.get();
-        } finally {
-            try {
-                Files.move(legacy, legacy.resolveSibling(legacy.getFileName() + ".bak"),
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException failure) {
-                CuisineJournalLog.LOGGER.warn("Could not rename {} aside", legacy.getFileName());
-            }
+            config = factory.get();
+            imported = false;
         }
+        return new MigrationResult<>(config, imported);
     }
 
     private static void quarantine(Path file) {
         try {
-            Path backup = file.resolveSibling(file.getFileName() + ".invalid-"+java.util.UUID.randomUUID());
-            Files.move(file, backup);
+            Path backup = file.resolveSibling(file.getFileName() + ".invalid-" + UUID.randomUUID());
+            configFileMover.move(file, backup);
             CuisineJournalLog.LOGGER.error("The unreadable file was kept as {}", backup.getFileName());
         } catch (IOException failure) {
-            CuisineJournalLog.LOGGER.error("Could not set the unreadable config aside", failure);
+            writeProtectedFiles.add(file.toAbsolutePath().normalize());
+            CuisineJournalLog.LOGGER.error("Could not set unreadable config {} aside; writes are disabled",
+                    file.getFileName(), failure);
         }
+    }
+
+    private static void preserveLegacy(Path legacy) {
+        Path backup = legacy.resolveSibling(legacy.getFileName() + ".bak");
+        try {
+            try {
+                configFileMover.move(legacy, backup);
+            } catch (FileAlreadyExistsException occupied) {
+                backup = legacy.resolveSibling(legacy.getFileName() + ".bak-" + UUID.randomUUID());
+                configFileMover.move(legacy, backup);
+            }
+            CuisineJournalLog.LOGGER.info("Preserved legacy config as {}", backup.getFileName());
+        } catch (IOException failure) {
+            CuisineJournalLog.LOGGER.warn("Could not preserve legacy config {}; source file remains in place",
+                    legacy.getFileName(), failure);
+        }
+    }
+
+    private static boolean isWriteProtected(Path file) {
+        return writeProtectedFiles.contains(file.toAbsolutePath().normalize());
     }
 
     private static void write(String fileName, Object config, List<String> header) {
@@ -235,8 +277,12 @@ public final class ConfigManager {
         }
     }
 
-    private static void write(Path file, Object config, List<String> header) {
-        com.chi__you.cuisinejournal.recipe.FlavorPresets.writeAtomically(file,Toml.write(config,header));
+    private static boolean write(Path file, Object config, List<String> header) {
+        if (isWriteProtected(file)) {
+            CuisineJournalLog.LOGGER.error("Refusing to overwrite unreadable config {}", file.getFileName());
+            return false;
+        }
+        return com.chi__you.cuisinejournal.recipe.FlavorPresets.writeAtomically(file, Toml.write(config, header));
     }
 
     /**

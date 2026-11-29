@@ -10,10 +10,10 @@ public final class LetsDoDelivery {
     public record Frame(ItemStack marked,ProductionLedger.Batch batch,int count){}
     private LetsDoDelivery(){}
     public static Frame begin(Inventory inventory,ItemStack stack){
-        if(!(inventory.player instanceof ServerPlayer player)||!stack.hasTag()||!stack.getTag().contains(ProductionTracker.PENDING,10))return null;
-        var batch=ProductionLedger.readBatch(stack.getTag().getCompound(ProductionTracker.PENDING));
+        if(!(inventory.player instanceof ServerPlayer player)||!com.chi__you.cuisinejournal.data.StackData.has(stack)||!com.chi__you.cuisinejournal.data.StackData.read(stack).contains(ProductionTracker.PENDING,10))return null;
+        var batch=ProductionLedger.readBatch(com.chi__you.cuisinejournal.data.StackData.read(stack).getCompound(ProductionTracker.PENDING));
         if(!(batch.method().startsWith("farm_and_charm:")||batch.method().equals("barbequesdelight:grilling"))||!batch.belongsTo(player.getUUID()))return null;
-        stack.removeTagKey(ProductionTracker.PENDING);
+        com.chi__you.cuisinejournal.data.StackData.remove(stack,ProductionTracker.PENDING);
         CookingRewards.stampOutput(player,stack,true,false,batch.count());
         return new Frame(stack.copy(),batch,stack.getCount());
     }

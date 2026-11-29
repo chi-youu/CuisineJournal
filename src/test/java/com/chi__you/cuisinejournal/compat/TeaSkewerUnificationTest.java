@@ -11,7 +11,7 @@ import static com.chi__you.cuisinejournal.compat.UnificationContent.id;
 public final class TeaSkewerUnificationTest {
     private static int checks;
     public static void main(String[] args)throws Exception{
-        var document=JsonParser.parseString(Files.readString(Path.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
+        var document=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
         Set<ResourceLocation> all=new HashSet<>();
         document.entrySet().forEach(e->e.getValue().getAsJsonObject().getAsJsonArray("items").forEach(v->all.add(id(v.getAsString()))));
         for(String item:List.of("veggiesdelight:bellpepper","veggiesdelight:bellpepper_seeds","veggiesdelight:bellpepper_crate",

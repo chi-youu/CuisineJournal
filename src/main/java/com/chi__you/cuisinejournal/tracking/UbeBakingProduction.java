@@ -16,7 +16,7 @@ public final class UbeBakingProduction {
         var definition=WorkstationDefinitions.get(BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()));
         return definition==null||definition.enabled()&&definition.capabilities().contains(capability);
     }
-    private static String identity(ItemStack stack){return BuiltInRegistries.ITEM.getKey(stack.getItem())+"|"+Objects.toString(stack.getTag(),"");}
+    private static String identity(ItemStack stack){return BuiltInRegistries.ITEM.getKey(stack.getItem())+"|"+Objects.toString(com.chi__you.cuisinejournal.data.StackData.read(stack),"");}
     public static void begin(BlockEntity be){
         if(be.getLevel()==null||be.getLevel().isClientSide)return;
         Map<Integer,ItemStack> inputs=new TreeMap<>();

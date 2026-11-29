@@ -15,7 +15,7 @@ public abstract class UnificationTagMixin {
     @Inject(method = "load", at = @At("RETURN"))
     private void cuisinejournal$items(ResourceManager resources,
             CallbackInfoReturnable<Map<ResourceLocation, List<TagLoader.EntryWithSource>>> cir) {
-        if (!directory.equals("tags/items")) return;
+        if (!directory.equals("tags/item")) return;
         UnificationTags.apply(cir.getReturnValue(), UnificationContent.read(resources));
     }
 }

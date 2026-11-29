@@ -22,7 +22,7 @@ public final class TodayDishState extends SavedData {
             var id=ResourceLocation.tryParse(dimensions.getString(i));if(id!=null)state.visited.add(id);
         }return state;
     }
-    @Override public CompoundTag save(CompoundTag tag){
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
         tag.putLong("day",day);if(dish!=null)tag.putString("dish",dish.toString());
         tag.put("visited",com.chi__you.cuisinejournal.data.NbtUtil.writeIds(visited));return tag;
     }

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="com.teamabnormals.neapolitan.core.other.NeapolitanCauldronInteractions",remap=false)
 public abstract class NeapolitanCauldronRegistrationMixin {
+    // Observe actual host registration rather than registering phantom disabled interactions.
     @Inject(method="addMilkshakeInteractions",at=@At("HEAD"),remap=false)
     private static void cuisinejournal$relation(Item bottle,Block cauldron,Item iceCream,Map<?,?> map,CallbackInfo ci){
         // Conversion is only installed when milk cauldrons are enabled, checked by the host below.

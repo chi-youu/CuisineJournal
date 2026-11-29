@@ -15,6 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Player.class)
 public abstract class PlayerMixin {
+    @Inject(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;",
+            at = @At("HEAD"))
+    private void cuisinejournal$bindNutritionOwner(net.minecraft.world.level.Level level,
+            net.minecraft.world.item.ItemStack stack, net.minecraft.world.food.FoodProperties properties,
+            CallbackInfoReturnable<net.minecraft.world.item.ItemStack> result) {
+        var player = (Player)(Object)this;
+        ((com.chi__you.cuisinejournal.skills.VanillaSkillNutrition.NutritionOwner)player.getFoodData()).cuisinejournal$owner(player);
+    }
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void cuisinejournal$captureLegacyFood(CompoundTag tag, CallbackInfo ci) {
         if ((Object) this instanceof ServerPlayer player) {

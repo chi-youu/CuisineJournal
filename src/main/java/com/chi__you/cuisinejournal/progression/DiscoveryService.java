@@ -77,7 +77,7 @@ public final class DiscoveryService {
     }
 
     private static SharedDiscoveries data(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(SharedDiscoveries::load,SharedDiscoveries::new,
+        return server.overworld().getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(SharedDiscoveries::new, (tag, registries) -> SharedDiscoveries.load(tag)),
                 "cuisinejournal_shared_discoveries");
     }
 

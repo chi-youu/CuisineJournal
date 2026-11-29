@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="cuisinejournal_interactionsmoke"
+version="0.0.0-dev"
+displayName="Interaction Artifact Development Checks"
+description="Test-only standalone and dual-install verification, never packaged."

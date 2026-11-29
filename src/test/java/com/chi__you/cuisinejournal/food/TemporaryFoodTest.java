@@ -121,9 +121,11 @@ public final class TemporaryFoodTest {
         check(CuisineEffectAdapters.translatedDescriptionKey("effect.fruitsdelight.appetizing",true)==null,
                 "effect display name is never changed");
         var old=new net.minecraft.nbt.CompoundTag();old.putInt(CuisineFoodState.VERSION,1);
-        check(!CuisineFoodState.read(old).isReadOnly(),"version-one food state remains supported");
+        check(CuisineFoodState.read(old,com.chi__you.cuisinejournal.PortTestRegistries.current()).isReadOnly(),"old platform food state is not interpreted as new component format");
+        old.putInt(CuisineFoodState.VERSION,CuisineFoodState.CURRENT_VERSION);
+        check(!CuisineFoodState.read(old,com.chi__you.cuisinejournal.PortTestRegistries.current()).isReadOnly(),"current component format is supported");
         old.putInt(CuisineFoodState.VERSION,99);
-        check(CuisineFoodState.read(old).isReadOnly(),"future unknown saves remain read only");
+        check(CuisineFoodState.read(old,com.chi__you.cuisinejournal.PortTestRegistries.current()).isReadOnly(),"future unknown saves remain read only");
         var stats=compiled("CuisineFoodStats");
         check(!calls(stats,"maxHealth","temporaryFoods"),"temporary food never contributes maximum health");
         check(calls(stats,"temporaryHealPerPulse","temporaryFoods")&&calls(stats,"temporaryHealPerPulse","drinkBonus"),
@@ -137,7 +139,7 @@ public final class TemporaryFoodTest {
                 "ordinary food placement clears matching temporary records and their effect supply");
         check(calls(service,"consume","completed")&&calls(service,"consume","healthPoints")&&calls(service,"consume","heal"),
                 "extra-food healing requires completed eating and uses final food health value");
-        check(calls(compiled("CuisineDigestionUse"),"completed","isSameItemSameTags")
+        check(calls(compiled("CuisineDigestionUse"),"completed","isSameItemSameComponents")
                 &&calls(compiled("CuisineDigestionUse"),"completed","elapsedEnough"),
                 "completion cannot substitute a different food or skip extended eating time");
         check(calls(service,"findPlacement","temporary")&&calls(service,"findPlacement","acceptsTemporary"),

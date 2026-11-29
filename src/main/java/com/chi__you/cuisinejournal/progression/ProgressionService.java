@@ -127,7 +127,7 @@ public final class ProgressionService {
         if (entry.category().id().getPath().equals("feast")) {
             profile.stats().addFeastsPrepared(credit.amount());
         }
-        updateStreaksAndRecords(profile, config, credit.meal(), day);
+        updateStreaksAndRecords(profile, config, credit.meal(), day, credit.amount());
 
         var stamp = credit.stamp() != null ? credit.stamp() : new com.chi__you.cuisinejournal.culinary.MealStamp(
                 config.mastery.enabled ? CookingRewards.starsFor(profile, credit.meal(), config) : 2,
@@ -383,7 +383,7 @@ public final class ProgressionService {
     }
 
     private static void updateStreaksAndRecords(CulinaryProfile profile, ServerConfig config,
-                                                ResourceLocation meal, long day) {
+                                                ResourceLocation meal, long day, int amount) {
         if (config.streaks.clock != ConfigEnums.StreakClock.DISABLED) {
             int streak = profile.streaks().recordCookingDay(day, config.streaks.graceDays);
             profile.records().offerCookingStreak(streak);
@@ -392,7 +392,7 @@ public final class ProgressionService {
             int variety = profile.streaks().recordVariety(meal);
             profile.records().offerVarietyStreak(variety);
         }
-        int uniqueToday = profile.streaks().recordDailyMeal(day, meal);
+        int uniqueToday = profile.streaks().recordDailyMeal(day, meal, amount);
         profile.records().offerUniqueMealsInOneDay(uniqueToday, day);
         profile.records().offerMealsInOneDay(profile.streaks().mealsToday(), day);
     }

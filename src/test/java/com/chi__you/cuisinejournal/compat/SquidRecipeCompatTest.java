@@ -233,7 +233,7 @@ public final class SquidRecipeCompatTest {
     }
     private static Set<String> members(String tag) throws Exception {
         var parts=tag.split(":",2);
-        try(var input=SquidRecipeCompatTest.class.getResourceAsStream("/data/"+parts[0]+"/tags/items/"+parts[1]+".json")) {
+        try(var input=SquidRecipeCompatTest.class.getResourceAsStream("/data/"+parts[0]+"/tags/item/"+parts[1]+".json")) {
             var root=JsonParser.parseReader(new java.io.InputStreamReader(Objects.requireNonNull(input))).getAsJsonObject();
             check(!root.get("replace").getAsBoolean(),"tag additions preserve other mods: "+tag);
             var result=new HashSet<String>();

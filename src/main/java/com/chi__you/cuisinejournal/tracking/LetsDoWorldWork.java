@@ -53,14 +53,15 @@ public final class LetsDoWorldWork {
         }
         return result;
     }
-    private static Set<UUID> owners(ItemStack stack){Set<UUID> result=new HashSet<>();if(stack.hasTag())for(var raw:stack.getTag().getList(WORK,10))
+    private static Set<UUID> owners(ItemStack stack){Set<UUID> result=new HashSet<>();if(com.chi__you.cuisinejournal.data.StackData.has(stack))for(var raw:com.chi__you.cuisinejournal.data.StackData.read(stack).getList(WORK,10))
         if(((CompoundTag)raw).hasUUID("id"))result.add(((CompoundTag)raw).getUUID("id"));return result;}
     private static void writeWork(ItemStack stack,Set<UUID> owners,List<ItemStack> inputs){
         var list=new ListTag();owners.stream().sorted().forEach(id->{var row=new CompoundTag();row.putUUID("id",id);list.add(row);});
-        stack.getOrCreateTag().put(WORK,list);IngredientProvenance.sources(stack,inputs.stream().filter(input->!input.is(Items.PAPER)).toList());
+        com.chi__you.cuisinejournal.data.StackData.put(stack,WORK,list);IngredientProvenance.sources(stack,inputs.stream().filter(input->!input.is(Items.PAPER)).toList());
         for(var input:inputs)if(input.is(Items.PAPER)&&IngredientProvenance.sources(input)!=null){
-            var sources=stack.getTag().getList(IngredientProvenance.KEY,8);
+            var sources=com.chi__you.cuisinejournal.data.StackData.read(stack).getList(IngredientProvenance.KEY,8);
             for(String source:IngredientProvenance.sources(input)){var value=StringTag.valueOf(source);if(!sources.contains(value)&&sources.size()<128)sources.add(value);}
+            com.chi__you.cuisinejournal.data.StackData.put(stack,IngredientProvenance.KEY,sources);
         }
     }
     private static void produce(Frame frame,ItemStack result,Set<UUID> owners,String method,List<ItemStack> inputs){
@@ -74,8 +75,9 @@ public final class LetsDoWorldWork {
         if(!DelightPlacedFoods.is(frame.before.getBlock(),"net.satisfy.meadow.core.block.FondueBlock")
                 ||!BuiltInRegistries.ITEM.getKey(output.getItem()).toString().equals("meadow:cheese_stick")||!frame.delivered.add(output))return;
         var sources=List.of(frame.stored,frame.held);IngredientProvenance.sources(output,sources.stream().filter(input->!input.is(Items.PAPER)).toList());
-        var storedSources=IngredientProvenance.sources(frame.stored);if(storedSources!=null){var rows=output.getTag().getList(IngredientProvenance.KEY,8);
-            for(String source:storedSources){var value=StringTag.valueOf(source);if(!rows.contains(value)&&rows.size()<128)rows.add(value);}}
+        var storedSources=IngredientProvenance.sources(frame.stored);if(storedSources!=null){var rows=com.chi__you.cuisinejournal.data.StackData.read(output).getList(IngredientProvenance.KEY,8);
+            for(String source:storedSources){var value=StringTag.valueOf(source);if(!rows.contains(value)&&rows.size()<128)rows.add(value);}
+            com.chi__you.cuisinejournal.data.StackData.put(output,IngredientProvenance.KEY,rows);}
         var owners=owners(frame.stored);owners.add(frame.player.getUUID());produce(frame,output,owners,"meadow:fondue",sources);
     }
     public static void clear(){FRAMES.remove();}

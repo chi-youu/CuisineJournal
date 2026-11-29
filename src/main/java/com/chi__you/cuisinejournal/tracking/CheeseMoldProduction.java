@@ -21,18 +21,18 @@ public final class CheeseMoldProduction extends SavedData {
     private record Frame(ServerLevel level,BlockPos pos,Entry entry){}
     private final Map<Long,Entry> entries=new HashMap<>();
     public static void queueRemoval(ServerLevel level,BlockPos pos){
-        var data=level.getDataStorage().get(CheeseMoldProduction::load,"cuisinejournal_cheese_molds");
+        var data=level.getDataStorage().get(new net.minecraft.world.level.saveddata.SavedData.Factory<>(CheeseMoldProduction::new, CheeseMoldProduction::load),"cuisinejournal_cheese_molds");
         if(data!=null)PlacedDataCleanup.defer(data.entries,pos.asLong(),data);
     }
     private static final ProductionFrames<Frame> OUTPUTS=ProductionFrames.value();
-    private static CheeseMoldProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(CheeseMoldProduction::load,CheeseMoldProduction::new,"cuisinejournal_cheese_molds");}
-    private static CheeseMoldProduction load(CompoundTag tag){
+    private static CheeseMoldProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(CheeseMoldProduction::new, CheeseMoldProduction::load),"cuisinejournal_cheese_molds");}
+    private static CheeseMoldProduction load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
         var data=new CheeseMoldProduction();
-        for(Tag raw:tag.getList("molds",Tag.TAG_COMPOUND)){var row=(CompoundTag)raw;data.entries.put(row.getLong("pos"),new Entry(row.getInt("count"),ProductionLedger.load(row.getCompound("ledger")),ItemStack.of(row.getCompound("stored"))));}
+        for(Tag raw:tag.getList("molds",Tag.TAG_COMPOUND)){var row=(CompoundTag)raw;data.entries.put(row.getLong("pos"),new Entry(row.getInt("count"),ProductionLedger.load(row.getCompound("ledger")),ItemStack.parseOptional(registries,row.getCompound("stored"))));}
         return data;
     }
-    @Override public CompoundTag save(CompoundTag tag){
-        ListTag list=new ListTag();entries.forEach((pos,entry)->{var row=new CompoundTag();row.putLong("pos",pos);row.putInt("count",entry.count);row.put("ledger",entry.ledger.save());row.put("stored",entry.stored.save(new CompoundTag()));list.add(row);});tag.put("molds",list);return tag;
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
+        ListTag list=new ListTag();entries.forEach((pos,entry)->{var row=new CompoundTag();row.putLong("pos",pos);row.putInt("count",entry.count);row.put("ledger",entry.ledger.save());row.put("stored",entry.stored.save(registries));list.add(row);});tag.put("molds",list);return tag;
     }
     public static InteractionResult use(Level level,BlockPos pos,BlockState state,Player player,ItemStack held,Supplier<InteractionResult> host){
         if(!(level instanceof ServerLevel server))return host.get();
@@ -56,7 +56,7 @@ public final class CheeseMoldProduction extends SavedData {
     public static void output(ItemEntity entity){
         var frame=OUTPUTS.get();if(frame==null||frame.entry==null||entity.level()!=frame.level)return;
         var stack=entity.getItem();if(!net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("vintagedelight:cheese_wheel"))return;
-        if(!frame.entry.stored.isEmpty()){stack.setTag(frame.entry.stored.getTag()==null?null:frame.entry.stored.getTag().copy());return;}
+        if(!frame.entry.stored.isEmpty()){com.chi__you.cuisinejournal.data.StackData.replace(stack,com.chi__you.cuisinejournal.data.StackData.read(frame.entry.stored)==null?null:com.chi__you.cuisinejournal.data.StackData.read(frame.entry.stored).copy());return;}
         if(frame.entry.count==4)ProductionTracker.pending(stack,frame.entry.ledger.produce(Map.of(0,4),"vintagedelight:cheese_wheel",1,"vintagedelight:cheese_mold"));
     }
     public static void forget(Level level,BlockPos pos){if(level instanceof ServerLevel server){var data=get(server);if(data.entries.remove(pos.asLong())!=null)data.setDirty();}}

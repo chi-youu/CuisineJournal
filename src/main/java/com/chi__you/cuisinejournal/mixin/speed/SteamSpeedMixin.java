@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 @Pseudo
 @Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.steamer.RackItemData", remap=false)
 public abstract class SteamSpeedMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
     @Shadow public double progress;
     @Redirect(method="tick", at=@At(value="FIELD", target="Ldev/xkmc/youkaishomecoming/content/pot/steamer/RackItemData;progress:D", opcode=181), remap=false)
     private void cuisinejournal$progress(@Coerce Object owner, double value, @Coerce Object be, Level level, double heat) {

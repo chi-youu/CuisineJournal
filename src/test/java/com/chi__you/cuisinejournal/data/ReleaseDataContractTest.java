@@ -51,10 +51,10 @@ public final class ReleaseDataContractTest {
         var restored = CulinaryProfile.load(player, profile.save());
         check(restored.selectedBadge().equals(id("home_cook")), "single badge identity persists");
         check(!profile.save().contains("title") && !profile.save().contains("honorsMigrated"), "no retired title storage");
-        check(Files.readString(Path.of("src/main/resources/META-INF/services/com.chi__you.cuisinejournal.platform.IPlatformHelper"))
+        check(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/META-INF/services/com.chi__you.cuisinejournal.platform.IPlatformHelper"))
                 .trim().equals("com.chi__you.cuisinejournal.forge.ForgePlatformHelper"), "service registration matches implementation");
         for (String language : List.of("en_us", "zh_cn")) {
-            var json = JsonParser.parseString(Files.readString(Path.of(
+            var json = JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of(
                     "src/main/resources/assets/cuisinejournal/lang/" + language + ".json"))).getAsJsonObject();
             check(json.has("cuisinejournal.journal.title"), "journal title: " + language);
             check(json.has("cuisinejournal.method.minecraft.crafting"), "dynamic method name: " + language);
@@ -74,25 +74,22 @@ public final class ReleaseDataContractTest {
 
     private static void itemDataRoundTrips(UUID player) throws Exception {
         net.minecraft.SharedConstants.tryDetectVersion();
-        var bootstrap = net.minecraft.server.Bootstrap.class.getDeclaredField("isBootstrapped");
-        bootstrap.setAccessible(true);
-        bootstrap.setBoolean(null, true);
-        BuiltInRegistries.bootStrap();
+        net.minecraft.server.Bootstrap.bootStrap();
         var stack = new ItemStack(Items.APPLE);
-        stack.getOrCreateTag().putString("host:test", "preserved");
+        com.chi__you.cuisinejournal.data.StackData.putString(stack,"host:test", "preserved");
         var stamp = new MealStamp(3, true, 5, player, "Chef");
         stamp.write(stack);
-        check(MealStamp.ROOT.equals("cuisinejournal:quality") && stack.getTag().contains(MealStamp.ROOT, 10), "namespaced quality compound");
-        check(stamp.equals(MealStamp.read(ItemStack.of(stack.save(new CompoundTag())))), "quality/cook survive stack NBT round trip");
-        check(stack.getTag().getString("host:test").equals("preserved"), "quality leaves host data untouched");
+        check(MealStamp.ROOT.equals("cuisinejournal:quality") && com.chi__you.cuisinejournal.data.StackData.read(stack).contains(MealStamp.ROOT, 10), "namespaced quality compound");
+        check(stamp.equals(MealStamp.read(ItemStack.parse(com.chi__you.cuisinejournal.PortTestRegistries.current(),stack.save(com.chi__you.cuisinejournal.PortTestRegistries.current())).orElseThrow())), "quality/cook survive stack NBT round trip");
+        check(com.chi__you.cuisinejournal.data.StackData.read(stack).getString("host:test").equals("preserved"), "quality leaves host data untouched");
         var sources = new net.minecraft.nbt.ListTag();
         sources.add(net.minecraft.nbt.StringTag.valueOf("minecraft:apple"));
-        stack.getOrCreateTag().put(IngredientProvenance.KEY, sources);
+        com.chi__you.cuisinejournal.data.StackData.put(stack,IngredientProvenance.KEY, sources);
         var batch = new ProductionLedger.Batch("minecraft:apple", 1, Set.of(player), Set.of("minecraft:apple"), "minecraft:crafting");
         ProductionTracker.pending(stack, batch);
-        var restored = ItemStack.of(stack.save(new CompoundTag()));
+        var restored = ItemStack.parse(com.chi__you.cuisinejournal.PortTestRegistries.current(),stack.save(com.chi__you.cuisinejournal.PortTestRegistries.current())).orElseThrow();
         check(IngredientProvenance.sources(restored).equals(List.of("minecraft:apple")), "actual sources have an independent shared key");
-        var pending = ProductionLedger.readBatch(restored.getTag().getCompound(ProductionTracker.PENDING));
+        var pending = ProductionLedger.readBatch(com.chi__you.cuisinejournal.data.StackData.read(restored).getCompound(ProductionTracker.PENDING));
         check(pending.count() == 1 && pending.contributors().equals(batch.contributors())
                 && pending.ingredients().equals(batch.ingredients()) && pending.method().equals(batch.method()),
                 "pending production persists independently");

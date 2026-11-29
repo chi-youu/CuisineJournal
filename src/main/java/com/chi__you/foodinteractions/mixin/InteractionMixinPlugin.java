@@ -10,9 +10,8 @@ import java.util.Set;
 /** Select the same owner for early mixins as for the later Forge event registration. */
 public final class InteractionMixinPlugin implements IMixinConfigPlugin {
     @Override public boolean shouldApplyMixin(String target,String mixin) {
-        var mods=net.minecraftforge.fml.loading.LoadingModList.get();
+        var mods=net.neoforged.fml.loading.LoadingModList.get();
         if(mods==null||mods.getModFileById("lychee")==null)return false;
-        if(mixin.endsWith("LycheeJeiBlockClickMixin")&&mods.getModFileById("jei")==null)return false;
         return getClass().getName().contains("foodinteractionsstandalone")
                 ||mods.getModFileById("food_interaction_recipes")==null;
     }

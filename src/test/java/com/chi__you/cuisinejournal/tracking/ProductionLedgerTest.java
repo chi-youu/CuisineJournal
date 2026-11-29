@@ -1,9 +1,15 @@
 package com.chi__you.cuisinejournal.tracking;
 import java.util.*;
+import net.minecraft.nbt.CompoundTag;
 public final class ProductionLedgerTest {
     private static int checks;
     private static final UUID A=new UUID(0,1),B=new UUID(0,2),C=new UUID(0,3);
     public static void main(String[] args){
+        if(args.length==1&&args[0].equals("pickup")){
+            checkPickupBatchCount();
+            System.out.println("ProductionLedgerTest pickup: "+checks+" checks passed");
+            return;
+        }
         iceBucketPersistence();
         ProductionLedger l=new ProductionLedger();
         l.syncInput(0,"meat",2,A);l.syncInput(1,"carrot",2,B);
@@ -34,6 +40,7 @@ public final class ProductionLedgerTest {
         check(l.peek(2).belongsTo(A)&&l.peek(2).belongsTo(B),"output additions preserve shared stack contributors");
         l.syncOutput(2,"other",1,"cooking");check(l.peek(2).identity().equals("other")&&l.peek(2).contributors().isEmpty(),"replaced output cannot inherit old maker");
         check(ProductionLedger.readBatch(ProductionLedger.writeBatch(batch)).equals(batch),"drop provenance serialization");
+        checkPickupBatchCount();
         check(l.take(2,0).isEmpty()&&l.peek(2).count()==1,"failed extraction commits no batch");
         l=new ProductionLedger();l.syncInput(0,"meat",1,A);l.syncInput(7,"custom_container",1,B);
         l.append(6,l.produce(Map.of(0,1),"soup",3,"cooking"));
@@ -47,12 +54,42 @@ public final class ProductionLedgerTest {
         checkTwentyStack();
         checkFluidAndCopper();
         checkLastInserter();
+        checkBufferIdentityUpdate();
         checkEtheriumInventories();
         check(HotSpringSource.contributors(List.of(A,A)).equals(Set.of(A)),"single thrower across multiple inputs stays uniquely attributed");
         check(HotSpringSource.contributors(List.of(A,B)).equals(Set.of(A,B)),"shared hot spring inputs stay multiplayer claimable");
         check(HotSpringSource.contributors(Arrays.asList(A,null)).isEmpty(),"one untraceable consumed input makes hot spring output unowned");
         check(HotSpringSource.contributors(Collections.singletonList(null)).isEmpty(),"ambiguous merged input never guesses a thrower");
         System.out.println("ProductionLedgerTest: "+checks+" checks passed");
+    }
+    private static void checkPickupBatchCount(){
+        var batch=new ProductionLedger.Batch("food",3,Set.of(A),Set.of("ingredient"),"cooking");
+        var data=new CompoundTag();data.put(ProductionTracker.PENDING,ProductionLedger.writeBatch(batch));
+        int fallback=ProductionTracker.batchCountForPickup(data,batch);
+        check(fallback==3,"pending pickup falls back to the batch quantity before removing its marker");
+        data.remove(ProductionTracker.PENDING);
+        check(data.isEmpty()&&fallback==3,"captured fallback remains available after the last marker is removed");
+        data.put(ProductionTracker.PENDING,ProductionLedger.writeBatch(batch));
+        data.putInt(com.chi__you.cuisinejournal.food.FoodVariantIdentity.BATCH_COUNT,5);
+        int explicit=ProductionTracker.batchCountForPickup(data,batch);
+        check(explicit==5,"pending pickup preserves an explicit batch quantity");
+        data.remove(ProductionTracker.PENDING);
+        data.remove(com.chi__you.cuisinejournal.food.FoodVariantIdentity.BATCH_COUNT);
+        check(data.isEmpty()&&explicit==5,"captured explicit quantity remains available after all markers are removed");
+    }
+    private static void checkBufferIdentityUpdate(){
+        var ledger=new ProductionLedger();
+        ledger.append(5,new ProductionLedger.Batch("food|first-sources",2,Set.of(A),Set.of("first"),"cooking"));
+        ledger.reidentifyOutput(5,"unexpected","unrelated");
+        check(ledger.peek(5).identity().equals("food|first-sources")&&ledger.peek(5).count()==2,"buffer metadata update must match the prior proven identity");
+        ledger.reidentifyOutput(5,"food|first-sources","food|combined-sources");
+        check(ledger.peek(5).count()==2&&ledger.peek(5).contributors().equals(Set.of(A)),"updating only buffer metadata preserves existing portions and owners");
+        ledger.append(5,new ProductionLedger.Batch("food|combined-sources",1,Set.of(B),Set.of("second"),"cooking"));
+        check(ledger.peek(5).count()==3&&ledger.peek(5).contributors().equals(Set.of(A,B)),"new source metadata cannot discard earlier buffered contributor quantities");
+        check(ledger.peek(5).ingredients().equals(Set.of("first","second")),"both consumed source batches remain represented");
+        var restored=ProductionLedger.load(ledger.save());
+        check(restored.peek(5).equals(ledger.peek(5)),"updated buffer identity and shared sources survive save/load");
+        check(restored.take(5,3).getFirst().count()==3&&restored.peek(5)==null,"combined buffered production can be claimed only once");
     }
     private static void checkEtheriumInventories() {
         ProductionLedger ledger=new ProductionLedger();
@@ -143,10 +180,10 @@ public final class ProductionLedgerTest {
         entry.putString("frozen","trailandtales_delight:bucket_rice_ice_cream");
         entry.putInt("remaining",3);
         entries.add(entry); root.put("pours",entries);
-        var result=IceBucketPours.load(root).save(new net.minecraft.nbt.CompoundTag());
+        var result=IceBucketPours.load(root).save(new net.minecraft.nbt.CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current());
         check(result.equals(root),"frozen serving batch retains pourer, source, block and remaining count across save");
         entry.remove("frozen"); entry.remove("remaining");
-        var old=IceBucketPours.load(root).save(new net.minecraft.nbt.CompoundTag()).getList("pours",10).getCompound(0);
+        var old=IceBucketPours.load(root).save(new net.minecraft.nbt.CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current()).getList("pours",10).getCompound(0);
         check(old.getString("frozen").isEmpty()&&old.getInt("remaining")==0,"legacy unfinished pour cannot fabricate frozen servings");
         check(old.getUUID("player").equals(A)&&old.getString("mix").endsWith("rice_ice_cream_mix"),"legacy pour keeps its input provenance");
     }

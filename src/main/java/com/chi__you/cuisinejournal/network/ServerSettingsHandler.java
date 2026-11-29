@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.network;
 
+import com.chi__you.cuisinejournal.data.CatalogueObservers;
 import com.chi__you.cuisinejournal.CuisineJournalLog;
 import com.chi__you.cuisinejournal.CuisineJournalServer;
 import com.chi__you.cuisinejournal.config.ConfigEnums;
@@ -8,7 +9,7 @@ import com.chi__you.cuisinejournal.config.ServerConfig;
 import com.chi__you.cuisinejournal.compat.KaleidoscopeUnificationCompat;
 import com.chi__you.cuisinejournal.food.CuisineFoodRuntime;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 /**
  * The server half of the settings screen's "服务器" tab: a summary of the rules it shows, and
@@ -90,10 +91,7 @@ public final class ServerSettingsHandler {
                     if (!value.equals("valheim") && !value.equals("vanilla")) throw new IllegalArgumentException(value);
                     if (ModList.get().isLoaded("sol_valheim") && value.equals("valheim")) throw new IllegalStateException("sol_valheim");
                     if (value.equals(valheim ? "valheim" : "vanilla")) { send(player); return; }
-                    // setFoodSystem rebuilds; the rebuild applies the new mode's defaults once.
                     CuisineJournalServer.setFoodSystem(value);
-                    broadcast(player);
-                    return;
                 }
                 case FLAVORS -> { config.flavors.enabled = Boolean.parseBoolean(value); rebuild = true; }
                 case POTIONS -> {
@@ -134,6 +132,7 @@ public final class ServerSettingsHandler {
             send(player);
             return;
         }
+        if (request.key() == Packets.SetServerSetting.Key.FOOD_MODE) { broadcast(player); return; }
         if (!ConfigManager.saveServerChecked(config)) {
             restoreNative(previousNative,null);
             var failure=new IllegalStateException("Cannot save settings");
@@ -222,12 +221,11 @@ public final class ServerSettingsHandler {
 
     /** Everyone gets the new rules (and, after a rebuild, the rest follows from it). */
     private static void broadcast(ServerPlayer source) {
-        for (ServerPlayer player : source.server.getPlayerList().getPlayers()) {
+        CatalogueObservers.forEach("settings broadcast", source.server.getPlayerList().getPlayers(), player -> {
             ServerPacketHandler.sendRules(player);
             com.chi__you.cuisinejournal.food.CuisineFoodSync.send(player);
             send(player);
-            if (player != source) continue;
-            ServerPacketHandler.sendEverything(player);
-        }
+            if (player == source) ServerPacketHandler.sendEverything(player);
+        });
     }
 }

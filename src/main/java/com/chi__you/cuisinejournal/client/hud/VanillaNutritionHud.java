@@ -9,7 +9,7 @@ import com.chi__you.cuisinejournal.food.CuisineGameplayRules;
 import com.chi__you.cuisinejournal.skills.VanillaSkillNutrition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
+import net.minecraft.client.gui.Gui;
 
 /** Overflow sprites share the vanilla bar; no duplicate numeric reserves. */
 public final class VanillaNutritionHud {
@@ -24,7 +24,7 @@ public final class VanillaNutritionHud {
                 && (client.player.getVehicle() == null || !client.player.getVehicle().showVehicleHealth());
     }
 
-    public static void render(ForgeGui gui, GuiGraphics graphics) {
+    public static void render(Gui gui, GuiGraphics graphics) {
         var client=Minecraft.getInstance();var skills=ClientJournalState.skills();
         if(!replacesTwilightOverlay())return;
         var player = client.player;
@@ -32,7 +32,7 @@ public final class VanillaNutritionHud {
         int hunger = food.getFoodLevel();
         float saturation = food.getSaturationLevel();
         int right=graphics.guiWidth()/2+91, barY=graphics.guiHeight()-gui.rightHeight+10;
-        boolean hungry = player.hasEffect(MobEffects.HUNGER);
+        boolean hungry = com.chi__you.cuisinejournal.food.EffectAccess.has(player,MobEffects.HUNGER.value());
         boolean showSaturation = CuisineGameplayRules.nutritionDisplayEnabled() && NutritionHudCompat.saturationVisible();
         var preview = CuisineGameplayRules.nutritionDisplayEnabled() ? NutritionHudCompat.preview(player) : null;
         int nextHunger = preview == null ? hunger : Math.min(VanillaSkillNutrition.hungerCap(player), hunger + preview.hunger());

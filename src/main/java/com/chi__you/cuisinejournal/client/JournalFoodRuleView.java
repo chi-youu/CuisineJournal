@@ -6,6 +6,18 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Reads the current packet on each query; reconnects never retain a previous world's rules. */
 public final class JournalFoodRuleView implements ClientFoodRuleView {
+    public long gameTime() {
+        var level=net.minecraft.client.Minecraft.getInstance().level;
+        return level==null?Long.MIN_VALUE:level.getGameTime();
+    }
+    public net.minecraft.core.RegistryAccess registries() {
+        var level=net.minecraft.client.Minecraft.getInstance().level;
+        return level==null?null:level.registryAccess();
+    }
+    public net.minecraft.world.item.crafting.Recipe<?> recipe(ResourceLocation id) {
+        var level=net.minecraft.client.Minecraft.getInstance().level;
+        return level==null?null:level.getRecipeManager().byKey(id).map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null);
+    }
     public com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills() { return ClientJournalState.skills(); }
     public boolean flavors() { var value=ClientJournalState.rules();return value==null||value.flavorsEnabled(); }
     public boolean nutrition() { var value=ClientJournalState.rules();return value==null||value.nutritionDisplayEnabled(); }

@@ -90,6 +90,12 @@ public final class ProductionLedger {
     public Batch peek(int slot) {
         var list = outputs.get(slot); return list == null || list.isEmpty() ? null : list.get(0);
     }
+    /** A proven journal-only metadata update does not replace the physical buffered portions. */
+    void reidentifyOutput(int slot,String expected,String updated){
+        var list=outputs.get(slot);
+        if(list==null||list.stream().anyMatch(batch->!batch.identity.equals(expected)))return;
+        outputs.put(slot,new ArrayList<>(list.stream().map(batch->new Batch(updated,batch.count,batch.contributors,batch.ingredients,batch.method)).toList()));
+    }
     public List<Batch> take(int slot,int amount) {
         List<Batch> list = outputs.computeIfAbsent(slot,k -> new ArrayList<>()), taken = new ArrayList<>();
         while (amount > 0 && !list.isEmpty()) {

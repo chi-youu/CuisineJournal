@@ -10,6 +10,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -59,6 +60,7 @@ public final class CulinaryRegistry {
 
     private final Map<ResourceLocation, MealEntry> byTarget;
     private Map<ResourceLocation,ResourceLocation> portionOrigins=Map.of();
+    private final Set<IngredientStorageCycles.Route> storageRoutes;
     private Map<ResourceLocation,MealEntry> preparationOnly=Map.of();
     public ResourceLocation preparationTarget(ResourceLocation item) {
         return portionOrigins.getOrDefault(item,item);
@@ -136,6 +138,7 @@ public final class CulinaryRegistry {
         this.audit = audit;
         this.processingParents = Map.copyOf(processingParents);
         this.aliases = Map.copyOf(aliases);
+        this.storageRoutes = IngredientStorageCycles.routes(productions);
         List<IngredientJournalIndex.Input> ingredientInputs = new ArrayList<>();
         for (MealEntry entry : ordered) for (RecipeEntry recipe : entry.recipes())
             for (int slot = 0; slot < recipe.ingredients().size(); slot++)
@@ -378,6 +381,15 @@ public final class CulinaryRegistry {
                 || portion.equals(dishIdentity(output));
     }
 
+    /** Uses one input item per occupied crafting slot and the complete result of one recipe. */
+    public boolean isRepacking(ResourceLocation output, int outputCount, List<ResourceLocation> slots) {
+        Set<ResourceLocation> inputs = Set.copyOf(slots);
+        if (inputs.size() == 1 && storageRoutes.contains(new IngredientStorageCycles.Route(
+                slots.get(0), slots.size(), output, outputCount))) return true;
+        return isRepacking(output, inputs);
+    }
+
+    /** A credit's distinct ingredients prove portion reassembly, but carry no storage quantities. */
     public boolean isRepacking(ResourceLocation whole, Set<ResourceLocation> inputs) {
         return !inputs.isEmpty() && inputs.stream().allMatch(item -> !item.equals(whole)
                 && preparationTarget(item).equals(whole));
@@ -393,7 +405,7 @@ public final class CulinaryRegistry {
      * @param rules          eligibility configuration
      * @param dishCategories category definitions, most specific first
      */
-    public static CulinaryRegistry build(Collection<? extends Recipe<?>> recipes,
+    public static CulinaryRegistry build(Collection<? extends RecipeHolder<?>> recipes,
                                          RegistryAccess registryAccess,
                                          EligibilityRules rules,
                                          List<FoodCategory> dishCategories) {
@@ -417,7 +429,7 @@ public final class CulinaryRegistry {
         Set<ResourceLocation> unreadableProductions = new LinkedHashSet<>();
         int failed = 0;
 
-        for (Recipe<?> recipe : recipes) {
+        for (RecipeHolder<?> recipe : recipes) {
             if (!com.chi__you.foodinteractions.LycheeDisplayAccess.generated(recipe)) {
                 List<ItemStack> outputs;
                 try { outputs = RecipeClassifier.outputs(recipe,registryAccess); }
@@ -425,7 +437,7 @@ public final class CulinaryRegistry {
                 for (ItemStack output : outputs) {
                     ResourceLocation target = BuiltInRegistries.ITEM.getKey(output.getItem());
                     try {
-                        boolean crafting = recipe.getType() == net.minecraft.world.item.crafting.RecipeType.CRAFTING;
+                        boolean crafting = recipe.value().getType() == net.minecraft.world.item.crafting.RecipeType.CRAFTING;
                         ingredientProductions.computeIfAbsent(target, unused -> new ArrayList<>()).add(
                                 new IngredientStorageCycles.Production(crafting, output.getCount(), RecipeClassifier.readIngredients(recipe)));
                     } catch (RuntimeException | LinkageError failure) { unreadableProductions.add(target); }
@@ -593,7 +605,7 @@ public final class CulinaryRegistry {
             }
 
             ItemStack stack = new ItemStack(item);
-            FoodProperties food = item.getFoodProperties();
+            FoodProperties food = item.getDefaultInstance().getFoodProperties(null);
 
             FoodCategory category = GlobalCategoryStore.resolve(
                     id -> byIdFor(id, dishCategories), dishCategories, stack);
@@ -613,8 +625,8 @@ public final class CulinaryRegistry {
                     methods,
                     ingredients,
                     category,
-                    food == null ? 0 : food.getNutrition(),
-                    food == null ? 0.0F : food.getSaturationModifier()));
+                    food == null ? 0 : food.nutrition(),
+                    food == null ? 0.0F : com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(food)));
         });
 
         // Alphabetical by id keeps the journal, the audit and the exported

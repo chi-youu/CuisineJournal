@@ -1,0 +1,104 @@
+// Independent display artifact; all behavior still requires target-version verification.
+// Keep the two artifacts' Java identities disjoint.
+def interactionSources = layout.buildDirectory.dir('generated/food-interactions/java')
+tasks.register('generateStandaloneInteractionSources') {
+    inputs.files(fileTree('src/main/java/com/chi__you/foodinteractions') { include '**/*.java' })
+    inputs.files(fileTree('src/standalone/java') { include '**/*.java' })
+    outputs.dir interactionSources
+    doLast {
+        def root = interactionSources.get().asFile
+        delete root
+        [file('src/main/java'), file('src/standalone/java')].each { source ->
+            fileTree(new File(source, 'com/chi__you/foodinteractions')).matching { include '**/*.java' }.each { input ->
+                def relative = source.toPath().relativize(input.toPath()).toString().replace('foodinteractions', 'foodinteractionsstandalone')
+                def target = new File(root, relative)
+                target.parentFile.mkdirs()
+                target.setText(input.getText('UTF-8').replace('com.chi__you.foodinteractions', 'com.chi__you.foodinteractionsstandalone'), 'UTF-8')
+            }
+        }
+    }
+}
+sourceSets {
+    standalone {
+        java.setSrcDirs([interactionSources])
+        resources.setSrcDirs(['src/standalone/resources'])
+        compileClasspath = sourceSets.main.compileClasspath
+        def journalOnlySkills = configurations.runtimeClasspath.incoming.artifactView {
+            componentFilter { id -> id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                    && id.group == 'maven.modrinth' && id.module == 'hqQqvaa4' }
+        }.files
+        runtimeClasspath = output + (sourceSets.main.runtimeClasspath - sourceSets.main.output - journalOnlySkills)
+    }
+    interactionSmoke {
+        java.setSrcDirs(['src/interactionSmoke/java'])
+        resources.setSrcDirs(['src/interactionSmoke/resources'])
+        compileClasspath = sourceSets.main.compileClasspath
+        runtimeClasspath = output + compileClasspath
+    }
+}
+
+neoForge {
+    mods {
+        food_interaction_recipes { sourceSet sourceSets.standalone }
+        cuisinejournal_interactionsmoke { sourceSet sourceSets.interactionSmoke }
+    }
+    runs {
+        interactionStandalone {
+            server()
+            sourceSet = sourceSets.standalone
+            gameDirectory = file('run/interaction-standalone')
+            loadedMods = [mods.food_interaction_recipes,mods.cuisinejournal_interactionsmoke]
+            programArgument '--nogui'
+            systemProperty 'cuisinejournal.interactionSmokeMode','standalone'
+            systemProperty 'cuisinejournal.interactionSmokeOutput',layout.buildDirectory.file('port-preparation/interaction-standalone.json').get().asFile.absolutePath
+        }
+        interactionDual {
+            server()
+            sourceSet = sourceSets.main
+            gameDirectory = file('run/interaction-dual')
+            loadedMods = [mods.cuisinejournal,mods.food_interaction_recipes,mods.cuisinejournal_interactionsmoke]
+            programArgument '--nogui'
+            systemProperty 'cuisinejournal.interactionSmokeMode','dual'
+            systemProperty 'cuisinejournal.interactionSmokeOutput',layout.buildDirectory.file('port-preparation/interaction-dual.json').get().asFile.absolutePath
+        }
+    }
+}
+['Standalone','Dual'].each { mode ->
+    tasks.named('runInteraction'+mode,JavaExec).configure {
+        dependsOn 'standaloneClasses','interactionSmokeClasses'
+        def report=layout.buildDirectory.file('port-preparation/interaction-'+mode.toLowerCase()+'.json')
+        doFirst { report.get().asFile.delete() }
+        doLast {
+            if(!report.get().asFile.isFile()||!new groovy.json.JsonSlurper().parse(report.get().asFile).success)
+                throw new GradleException('Interaction '+mode+' smoke failed; inspect '+report.get().asFile)
+        }
+    }
+}
+tasks.named('compileStandaloneJava').configure { dependsOn 'generateStandaloneInteractionSources' }
+tasks.register('standaloneJar', Jar) {
+    dependsOn 'standaloneClasses'
+    archiveBaseName = 'food-interaction-recipes'
+    archiveVersion = project.version
+    from sourceSets.standalone.output
+    from('src/main/resources') { include 'assets/food_interaction_recipes/**' }
+    from(files('LICENSE.md', 'THIRD_PARTY_NOTICES.md')) { into 'META-INF' }
+}
+tasks.register('verifyInteractionArtifacts') {
+    dependsOn 'jar', 'standaloneJar'
+    doLast {
+        def main = new java.util.zip.ZipFile(tasks.jar.archiveFile.get().asFile)
+        def standalone = new java.util.zip.ZipFile(tasks.standaloneJar.archiveFile.get().asFile)
+        try {
+            def shared = main.entries().toList().findAll { it.name.endsWith('.class') }*.name.toSet()
+            def independent = standalone.entries().toList().findAll { it.name.endsWith('.class') }*.name.toSet()
+            if (!shared.intersect(independent).isEmpty()) throw new GradleException('Duplicate interaction artifact classes')
+            if (independent.any { it.contains('/cuisinejournal/') || it.startsWith('com/chi__you/foodinteractions/') })
+                throw new GradleException('Standalone includes journal or unrelocated classes')
+            ['META-INF/neoforge.mods.toml', 'mixins.food_interaction_recipes_standalone.json',
+             'com/chi__you/foodinteractionsstandalone/bootstrap/FoodInteractionMod.class'].each {
+                if (standalone.getEntry(it) == null) throw new GradleException('Standalone missing ' + it)
+            }
+        } finally { main.close(); standalone.close() }
+    }
+}
+tasks.named('build').configure { dependsOn 'standaloneJar', 'verifyInteractionArtifacts' }

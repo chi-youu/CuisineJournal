@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:flour",
+      "required": false
+    },
+    {
+      "id": "#kaleidoscope_cookery:oil",
+      "required": false
+    }
+  ]
+}

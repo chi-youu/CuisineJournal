@@ -74,7 +74,7 @@ public final class ChallengeRewards {
     }
 
     static void grantAdvancement(ServerPlayer player, ResourceLocation id) {
-        Advancement advancement = player.server.getAdvancements().getAdvancement(id);
+        var advancement = player.server.getAdvancements().get(id);
         if (advancement == null) {
             CuisineJournalLog.LOGGER.warn("Challenge reward names an unknown advancement: {}", id);
             return;
@@ -104,7 +104,7 @@ public final class ChallengeRewards {
         }
         int remaining=reward.count();
         while(remaining>0){
-            int amount=Math.min(remaining,Math.max(1,item.getMaxStackSize()));
+            int amount=Math.min(remaining,Math.max(1,item.getDefaultInstance().getMaxStackSize()));
             ItemStack stack = new ItemStack(item, amount);
             if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false);
             remaining-=amount;

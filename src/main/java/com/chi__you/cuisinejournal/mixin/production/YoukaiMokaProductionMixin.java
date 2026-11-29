@@ -11,6 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.base.BasePotBlockEntity",remap=false)
 public abstract class YoukaiMokaProductionMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
+    // Pending verification against the user's replacement full-edition host.
+    // Kettle and moka now share this native item-production base.
     @Inject(method="processCooking",at=@At("HEAD"),remap=false)
     private void cuisinejournal$begin(CallbackInfoReturnable<Boolean> cir){ProductionTracker.beginCooking((BlockEntity)(Object)this);}
     @Inject(method="processCooking",at=@At("RETURN"),remap=false)

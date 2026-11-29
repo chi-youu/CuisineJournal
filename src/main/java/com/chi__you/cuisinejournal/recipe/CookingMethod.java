@@ -31,7 +31,7 @@ public record CookingMethod(ResourceLocation id) {
     }
 
     public static CookingMethod of(String namespace, String path) {
-        return new CookingMethod(new ResourceLocation(namespace, path));
+        return new CookingMethod(ResourceLocation.fromNamespaceAndPath(namespace, path));
     }
 
     public static CookingMethod of(ResourceLocation id) {
@@ -43,6 +43,8 @@ public record CookingMethod(ResourceLocation id) {
      * players think of "crafting", not of "shaped versus shapeless".
      */
     public static CookingMethod fromRecipeType(ResourceLocation recipeTypeId) {
+        if(recipeTypeId.equals(ResourceLocation.parse("youkaishomecoming:simple_fermentation")))
+            return of("youkaishomecoming","fermentation");
         if ("minecraft".equals(recipeTypeId.getNamespace())
                 && recipeTypeId.getPath().startsWith("crafting")) {
             return CRAFTING;

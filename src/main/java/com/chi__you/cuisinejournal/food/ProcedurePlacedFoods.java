@@ -46,7 +46,7 @@ public final class ProcedurePlacedFoods {
     }
     public static boolean procedure(ItemStack food) {
         return BuiltInRegistries.ITEM.getKey(food.getItem()).toString().equals("dumplings_delight:dumpling_medley")
-                || food.hasTag() && food.getTag().getBoolean("cuisinejournal:procedure_serving");
+                || com.chi__you.cuisinejournal.data.StackData.has(food) && com.chi__you.cuisinejournal.data.StackData.read(food).getBoolean("cuisinejournal:procedure_serving");
     }
     public static int remaining(BlockState state) {
         var rule = rule(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
@@ -65,18 +65,18 @@ public final class ProcedurePlacedFoods {
         int nutrition = rule.nutrition();float saturation = rule.saturation();
         if (rule.whole().getNamespace().equals("dumplings_delight")) {
             boolean garlic=player != null && player.getActiveEffects().stream().anyMatch(effect ->
-                    ResourceLocation.parse("dumplings_delight:garlic").equals(BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect())));
-            var food=dumplingNutrition(remaining(state),garlic);nutrition=food.getNutrition();saturation=food.getSaturationModifier();
+                    ResourceLocation.parse("dumplings_delight:garlic").equals(com.chi__you.cuisinejournal.food.EffectAccess.id(effect.getEffect().value())));
+            var food=dumplingNutrition(remaining(state),garlic);nutrition=food.nutrition();saturation=com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(food);
         }
         var values = new net.minecraft.nbt.CompoundTag();values.putInt("nutrition", nutrition);values.putFloat("saturation", saturation);
-        stack.getOrCreateTag().put(CakeFoodCompat.SERVING, values);
-        stack.getOrCreateTag().putBoolean("cuisinejournal:procedure_serving", true);
+        com.chi__you.cuisinejournal.data.StackData.put(stack,CakeFoodCompat.SERVING, values);
+        com.chi__you.cuisinejournal.data.StackData.putBoolean(stack,"cuisinejournal:procedure_serving", true);
         return stack;
     }
     public static FoodProperties dumplingNutrition(int left,boolean garlic){
         int nutrition=left>=6?5:left>=3?6:8;float gain=left>=6?7F:left>=3?8.4F:14.4F;
         if(garlic)nutrition++;
-        return new FoodProperties.Builder().nutrition(nutrition).saturationMod(gain/(2*nutrition)).build();
+        return new FoodProperties.Builder().nutrition(nutrition).saturationModifier(gain/(2*nutrition)).build();
     }
     public static int nutritionIncrement(int current,int cap,int proposed){
         int observed=current<cap?Math.min(19,current):Math.max(20,current);
@@ -104,15 +104,15 @@ public final class ProcedurePlacedFoods {
                 && source.equals(BuiltInRegistries.ITEM.getKey(output.getItem()));
     }
     public static FoodProperties properties(ItemStack stack, FoodProperties original) {
-        if (stack.hasTag() && stack.getTag().contains(CakeFoodCompat.SERVING, 10) && procedure(stack)) {
-            var data = stack.getTag().getCompound(CakeFoodCompat.SERVING);
-            var builder = new FoodProperties.Builder().nutrition(data.getInt("nutrition")).saturationMod(data.getFloat("saturation"));
-            if (original != null) for (var effect : original.getEffects()) builder.effect(effect::getFirst, effect.getSecond());
+        if (com.chi__you.cuisinejournal.data.StackData.has(stack) && com.chi__you.cuisinejournal.data.StackData.read(stack).contains(CakeFoodCompat.SERVING, 10) && procedure(stack)) {
+            var data = com.chi__you.cuisinejournal.data.StackData.read(stack).getCompound(CakeFoodCompat.SERVING);
+            var builder = new FoodProperties.Builder().nutrition(data.getInt("nutrition")).saturationModifier(data.getFloat("saturation"));
+            if (original != null) for (var effect : com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(original)) builder.effect(effect::getFirst, effect.getSecond());
             return builder.build();
         }
         if (original == null && stack.getItem() instanceof BlockItem placed && known(placed.getBlock())) {
             var rule = rule(BuiltInRegistries.BLOCK.getKey(placed.getBlock()));
-            if (rule.direct()) return new FoodProperties.Builder().nutrition(rule.nutrition()).saturationMod(rule.saturation()).build();
+            if (rule.direct()) return new FoodProperties.Builder().nutrition(rule.nutrition()).saturationModifier(rule.saturation()).build();
         }
         return original;
     }

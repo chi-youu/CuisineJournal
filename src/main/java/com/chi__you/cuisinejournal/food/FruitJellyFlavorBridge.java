@@ -14,13 +14,18 @@ import java.util.*;
 public final class FruitJellyFlavorBridge {
     public static final String KEY = "JellyEffectRoot";
     private static final class HostTags {
-        private static final TagKey<Item> ALLOWED = TagKey.create(Registries.ITEM, ResourceLocation.parse("fruitsdelight:allow_jelly"));
+        private static final TagKey<Item> ALLOWED = TagKey.create(Registries.ITEM, ResourceLocation.parse("fruitsdelight:allow_jam"));
     }
     private FruitJellyFlavorBridge() {}
 
     public static List<String> fruits(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().contains(KEY, Tag.TAG_LIST) && stack.is(HostTags.ALLOWED)
-                ? fruits(stack.getTag()) : List.of();
+        if(stack.isEmpty()||!stack.is(HostTags.ALLOWED))return List.of();
+        var component=BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse("fruitsdelight:fruits"));
+        if(component==null||!(stack.get(component) instanceof List<?> values))return List.of();
+        var result=new TreeSet<String>();
+        for(Object value:values.subList(0,Math.min(22,values.size())))
+            if(value instanceof Enum<?> fruit&&fruit.name().matches("[A-Z_]{1,32}"))result.add(fruit.name());
+        return List.copyOf(result);
     }
 
     public static List<String> fruits(CompoundTag tag) {
@@ -40,7 +45,7 @@ public final class FruitJellyFlavorBridge {
             Class<?> type = Class.forName("dev.xkmc.fruitsdelight.init.food.FruitType");
             List<ResourceLocation> result = new ArrayList<>();
             for (Object fruit : type.getEnumConstants()) if (fruits.contains(((Enum<?>) fruit).name())) {
-                Object item = type.getMethod("getJelly").invoke(fruit);
+                Object item = type.getMethod("getJam").invoke(fruit);
                 if (item instanceof Item jelly) result.add(BuiltInRegistries.ITEM.getKey(jelly));
             }
             return List.copyOf(result);

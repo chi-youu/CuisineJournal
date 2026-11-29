@@ -1,6 +1,7 @@
 package com.chi__you.cuisinejournal.compat;
 
-import com.chi__you.cuisinejournal.config.ConfigManager;
+import com.chi__you.cuisinejournal.food.CuisineFoodQuality;
+import com.chi__you.cuisinejournal.food.CuisineStarBonuses;
 import com.chi__you.cuisinejournal.culinary.MealStamp;
 import com.chi__you.cuisinejournal.recipe.CulinaryRegistries;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,7 +46,7 @@ public final class VillagerFoodTrades {
             }
             int wanted = 4 + random.nextInt(5);
             // 1.21 replaced this constructor's raw stacks with ItemCost.
-            return new MerchantOffer(new ItemStack(item, wanted),
+            return new MerchantOffer(new net.minecraft.world.item.trading.ItemCost(item, wanted),
                     new ItemStack(Items.EMERALD, 1),
                     8, 3, 0.05F);
         };
@@ -57,7 +58,7 @@ public final class VillagerFoodTrades {
      * @return additional emeralds, or zero when the stack carries no quality
      */
     public static int qualityBonus(ItemStack stack) {
-        if (!ConfigManager.server().mastery.bonuses.enabled) {
+        if (!CuisineStarBonuses.enabled() || !CuisineFoodQuality.rated(stack)) {
             return 0;
         }
         MealStamp stamp = MealStamp.read(stack);

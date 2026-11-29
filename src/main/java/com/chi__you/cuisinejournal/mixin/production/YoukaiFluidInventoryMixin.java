@@ -14,6 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** The host fluid helper is an interface; observe its inventory delivery through a class target. */
 @Mixin(Inventory.class)
 public abstract class YoukaiFluidInventoryMixin {
+    // Target baseline: user-selected NeoForge Youkai's Homecoming 4.2.16 port.
+    // Pending verification against the user's replacement full-edition host.
+    // Only an active fluid transaction may credit this delivery.
     @Shadow @Final public net.minecraft.world.entity.player.Player player;
 
     @Inject(method="placeItemBackInInventory(Lnet/minecraft/world/item/ItemStack;)V",at=@At("HEAD"))

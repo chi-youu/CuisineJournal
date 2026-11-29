@@ -28,12 +28,12 @@ public final class WorkstationDisplayTest {
             if(directory!=null&&hostPresent)check(candidates.stream().anyMatch(item->item.getNamespace().equals("minecraft")||installed.contains(item.toString())),"installed icon model available "+method);
         }
         var optional=id("test:unknown_station");check(WorkstationDisplay.candidates(optional).equals(List.of(optional)),"unknown method retains same-id fallback without loading a host");
-        try(var files=Files.list(Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations"))){
+        try(var files=Files.list(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations"))){
             for(var file:files.filter(p->p.toString().endsWith(".json")).toList())for(var row:json(file.toString()).getAsJsonArray("workstations")){
                 var value=row.getAsJsonObject();if(value.has("method"))check(mapping.has(value.get("method").getAsString()),"all bundled workstation method declarations covered "+value.get("method"));
             }
         }
-        var corrections=json("src/main/resources/data/cuisinejournal/tags/items/food_slot_overrides.json");
+        var corrections=json("src/main/resources/data/cuisinejournal/tags/item/food_slot_overrides.json");
         var ids=new HashSet<String>();for(var row:corrections.getAsJsonArray("values")){
             var item=row.getAsJsonObject();check(!item.get("required").getAsBoolean(),"optional food override tolerates absent host");ids.add(item.get("id").getAsString());
         }

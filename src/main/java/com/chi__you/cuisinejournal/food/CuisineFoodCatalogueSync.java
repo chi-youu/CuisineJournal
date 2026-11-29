@@ -32,7 +32,7 @@ public final class CuisineFoodCatalogueSync {
             java.util.Map<net.minecraft.resources.ResourceLocation,CuisineFoodInfoPackets.Effect> effects=new java.util.LinkedHashMap<>();
             for(var setting:CuisineFoodEffectSource.forStack(stack))effects.put(setting.id(),new CuisineFoodInfoPackets.Effect(setting.id(),setting.level(),setting.activeTicks(definition.durationTicks())));
             var food=new CuisineFoodInfoPackets.Response(request.item(),definition.drink(),definition.healthPoints(),CuisineFoodStats.displayedRegen(definition),
-                    definition.durationTicks(),definition.slotCost(),definition.repeatable(),stack.getUseDuration(),definition.drink()?CuisineFoodStats.drinkBonus(stack,null):0,
+                    definition.durationTicks(),definition.slotCost(),definition.repeatable(),stack.getUseDuration(null),definition.drink()?CuisineFoodStats.drinkBonus(stack,null):0,
                     List.copyOf(effects.values()),CuisineFoodQuality.stars(stack),CuisineFlavorEffects.resolveStack(stack,definition.drink()).effectLevelBonuses());
             Network.toPlayer(player,new CuisineFoodInfoPackets.HostResponse(request.item(),request.variant(),food));return;
         }
@@ -45,7 +45,7 @@ public final class CuisineFoodCatalogueSync {
         ItemStack stack = new ItemStack(item);
         var list = new net.minecraft.nbt.ListTag();
         request.fruits().forEach(value -> list.add(net.minecraft.nbt.StringTag.valueOf(value)));
-        stack.getOrCreateTag().put(FruitJellyFlavorBridge.KEY, list);
+        com.chi__you.cuisinejournal.data.StackData.put(stack,FruitJellyFlavorBridge.KEY, list);
         List<String> fruits = FruitJellyFlavorBridge.fruits(stack);
         if (fruits.isEmpty() || FruitJellyFlavorBridge.jellies(fruits).size() != fruits.size()) return;
         CuisineFoodQuality.markQualitySample(stack,request.stars(),false,null,"");
@@ -56,7 +56,7 @@ public final class CuisineFoodCatalogueSync {
         Network.toPlayer(player, new CuisineFoodInfoPackets.FruitResponse(fruits,
                 new CuisineFoodInfoPackets.Response(request.item(), definition.drink(), definition.healthPoints(),
                         CuisineFoodStats.displayedRegen(definition), definition.durationTicks(), definition.slotCost(), definition.repeatable(),
-                        item.getUseDuration(stack), definition.drink() ? CuisineFoodStats.drinkBonus(stack, null) : 0, effects, request.stars(),
+                        item.getUseDuration(stack, null), definition.drink() ? CuisineFoodStats.drinkBonus(stack, null) : 0, effects, request.stars(),
                         CuisineFlavorEffects.resolveStack(stack, definition.drink()).effectLevelBonuses())));
     }
 
@@ -87,7 +87,7 @@ public final class CuisineFoodCatalogueSync {
                             effect.id(), effect.level(), effect.activeTicks(duration))).toList();
             page.add(new CuisineFoodInfoPackets.Response(id, definition.drink(),
                     definition.healthPoints(), CuisineFoodStats.displayedRegen(definition), definition.durationTicks(),
-                    definition.slotCost(), definition.repeatable(), stack.getItem().getUseDuration(stack),
+                    definition.slotCost(), definition.repeatable(), stack.getItem().getUseDuration(stack, null),
                     definition.drink() ? CuisineFoodStats.drinkBonus(stack, null) : 0.0F, effects, stars,
                     CuisineFlavorEffects.resolveStack(stack, definition.drink()).effectLevelBonuses()));
             if (page.size() == PAGE_SIZE) {

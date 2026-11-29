@@ -134,7 +134,7 @@ public final class OverviewPage extends BasePage {
         int[] stars = ClientJournalState.starSummary();
         cursor = row(g, columnX, right, cursor, tr("discovered_dishes"), fraction(discovered, total));
         cursor = row(g, columnX, right, cursor, tr("discovered_ingredients"), fraction(ingredients, ingredientTotal));
-        cursor = row(g, columnX, right, cursor, tr("stars_earned"), fraction(stars[0], stars[1]));
+        if (stars[1] > 0) cursor = row(g, columnX, right, cursor, tr("stars_earned"), fraction(stars[0], stars[1]));
         cursor = row(g, columnX, right, cursor, tr("prepared"), plain(ClientJournalState.mealsPrepared()));
         cursor = row(g, columnX, right, cursor, tr("eaten"), plain(ClientJournalState.mealsEaten()));
 
@@ -142,7 +142,8 @@ public final class OverviewPage extends BasePage {
         cursor = labelledBar(g, columnX, right, cursor, tr("dish_discovery"), total <= 0 ? 0F : (float) discovered / total);
         cursor = labelledBar(g, columnX, right, cursor, tr("ingredient_discovery"),
                 ingredientTotal <= 0 ? 0F : (float) ingredients / ingredientTotal);
-        cursor = labelledBar(g, columnX, right, cursor, tr("stars"), stars[1] <= 0 ? 0F : (float) stars[0] / stars[1]);
+        if (stars[1] == 0) return;
+        cursor = labelledBar(g, columnX, right, cursor, tr("stars"), (float) stars[0] / stars[1]);
         // "满星小类 0 / 62 个" — or, with per-dish stars, "精通料理 0 / 1,144 道".
         int groups = stars[1] / Math.max(1, MasteryRank.highestIndex());
         boolean perDish = ClientJournalState.perDishMastery();
@@ -374,9 +375,10 @@ public final class OverviewPage extends BasePage {
             Packets.ActivityView entry = item.entry();
             ActivityEntry.Type type = ActivityEntry.Type.byId(entry.type());
             ItemStack icon = activityIcon(type, entry.subject());
-            MealStamp stamp = ActivityPresentation.stampFor(entry);
+            MealStamp stamp = ClientJournalState.ratedDish(entry.subject()) ? ActivityPresentation.stampFor(entry) : null;
+            boolean perfect = stamp != null && stamp.perfect();
             if (stamp != null && !icon.isEmpty()) stamp.write(icon);
-            int color = entry.perfect() ? ActivityPresentation.PERFECT_COLOR
+            int color = perfect ? ActivityPresentation.PERFECT_COLOR
                     : important(type) ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
             int iconX = left;
             boolean linked = entry.subject() != null && isDish(type);
@@ -394,10 +396,10 @@ public final class OverviewPage extends BasePage {
             if (item.count() > 1) {
                 Component times = Component.literal("×" + item.count());
                 JournalTheme.value(g, font(), times, rightEdge, cursor,
-                        entry.perfect() ? ActivityPresentation.PERFECT_COLOR : JournalTheme.TEXT_ACCENT);
+                        perfect ? ActivityPresentation.PERFECT_COLOR : JournalTheme.TEXT_ACCENT);
                 rightEdge -= font().width(times) + 4;
             }
-            Component line = Component.translatable(entry.perfect() && ActivityPresentation.preparation(entry)
+            Component line = Component.translatable(perfect
                     ? "cuisinejournal.activity.meal_prepared_perfect" : "cuisinejournal.activity." + entry.type(), argumentsFor(entry));
             int textX = iconX + 14;
             String text = line.getString();

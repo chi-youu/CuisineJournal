@@ -10,8 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import java.util.*;
 
 /** Real manual tub additions and drains retain their sources; ready drinks poured back are storage. */
@@ -35,10 +35,10 @@ public final class CosmopolitanTubProduction {
         var saved=owner.getPersistentData().getCompound(KEY).copy();
         if(!saved.getString("fluid").equals(id(frame.before)))saved=new CompoundTag();
         Set<UUID> owners=owners(saved);if(frame.player instanceof ServerPlayer)owners.add(frame.player.getUUID());
-        List<ItemStack> inputs=inputs(saved);inputs.add(frame.copy.copyWithCount(1));
-        ItemStack original=ItemStack.of(saved.getCompound("original"));
+        List<ItemStack> inputs=inputs(saved,owner.getLevel().registryAccess());inputs.add(frame.copy.copyWithCount(1));
+        ItemStack original=ItemStack.parseOptional(owner.getLevel().registryAccess(),saved.getCompound("original"));
         if(frame.before.isEmpty())original=frame.copy.copyWithCount(1);
-        else if(!ItemStack.isSameItemSameTags(original,frame.copy))original=ItemStack.EMPTY;
+        else if(!ItemStack.isSameItemSameComponents(original,frame.copy))original=ItemStack.EMPTY;
         write(owner,after,saved.getBoolean("production"),owners,inputs,original);
     }
     public static void transformed(BlockEntity owner){
@@ -50,7 +50,7 @@ public final class CosmopolitanTubProduction {
         if(after.isEmpty()||frame.before.isFluidEqual(after))return;
         var saved=owner.getPersistentData().getCompound(KEY);
         if(!saved.getString("fluid").equals(id(frame.before)))saved=new CompoundTag();
-        var sources=inputs(saved);sources.addAll(extra);
+        var sources=inputs(saved,owner.getLevel().registryAccess());sources.addAll(extra);
         write(owner,after,true,owners(saved),sources,ItemStack.EMPTY);
     }
     public static ItemStack extraction(ItemStack raw){
@@ -59,9 +59,9 @@ public final class CosmopolitanTubProduction {
         int used=frame.before.getAmount()-(frame.before.isFluidEqual(after)?after.getAmount():0);if(used<=0)return raw;
         ItemStack result=raw.copy();var saved=frame.owner.getPersistentData().getCompound(KEY);
         if(!saved.getString("fluid").equals(id(frame.before)))return result;
-        List<ItemStack> inputs=inputs(saved);IngredientProvenance.sources(result,inputs);
-        ItemStack original=ItemStack.of(saved.getCompound("original"));
-        if(!saved.getBoolean("production")&&ItemStack.isSameItem(original,result))result.setTag(original.getTag()==null?null:original.getTag().copy());
+        List<ItemStack> inputs=inputs(saved,frame.owner.getLevel().registryAccess());IngredientProvenance.sources(result,inputs);
+        ItemStack original=ItemStack.parseOptional(frame.owner.getLevel().registryAccess(),saved.getCompound("original"));
+        if(!saved.getBoolean("production")&&ItemStack.isSameItem(original,result))com.chi__you.cuisinejournal.data.StackData.replace(result,com.chi__you.cuisinejournal.data.StackData.read(original)==null?null:com.chi__you.cuisinejournal.data.StackData.read(original).copy());
         else if(saved.getBoolean("production")){Set<String> ingredients=new HashSet<>();for(var input:inputs)ingredients.add(BuiltInRegistries.ITEM.getKey(input.getItem()).toString());
             var batch=new ProductionLedger.Batch(BuiltInRegistries.ITEM.getKey(result.getItem()).toString(),result.getCount(),owners(saved),ingredients,"cosmopolitan:tub_extracting");
             if(frame.player instanceof ServerPlayer player)ProductionTracker.claimBatch(player,result,batch,CulinaryCredit.Source.INTERACTION);
@@ -70,11 +70,11 @@ public final class CosmopolitanTubProduction {
     }
     public static void end(BlockEntity owner){var frames=FRAMES.get();FrameStacks.finish(frames,value->value.owner==owner);if(frames.isEmpty())FRAMES.remove();}
     private static Set<UUID> owners(CompoundTag saved){Set<UUID> result=new HashSet<>();for(var row:saved.getList("owners",10))if(((CompoundTag)row).hasUUID("id"))result.add(((CompoundTag)row).getUUID("id"));return result;}
-    private static List<ItemStack> inputs(CompoundTag saved){List<ItemStack> result=new ArrayList<>();for(var row:saved.getList("inputs",10)){var item=ItemStack.of((CompoundTag)row);if(!item.isEmpty())result.add(item);}return result;}
+    private static List<ItemStack> inputs(CompoundTag saved,net.minecraft.core.HolderLookup.Provider registries){List<ItemStack> result=new ArrayList<>();for(var row:saved.getList("inputs",10)){var item=ItemStack.parseOptional(registries,(CompoundTag)row);if(!item.isEmpty())result.add(item);}return result;}
     private static void write(BlockEntity owner,FluidStack fluid,boolean production,Set<UUID> owners,List<ItemStack> inputs,ItemStack original){
         var saved=new CompoundTag();saved.putString("fluid",id(fluid));saved.putBoolean("production",production);var people=new ListTag();
         owners.stream().sorted().forEach(id->{var row=new CompoundTag();row.putUUID("id",id);people.add(row);});saved.put("owners",people);
-        var items=new ListTag();inputs.stream().limit(64).forEach(item->items.add(item.save(new CompoundTag())));saved.put("inputs",items);
-        if(!original.isEmpty())saved.put("original",original.save(new CompoundTag()));owner.getPersistentData().put(KEY,saved);owner.setChanged();
+        var items=new ListTag();inputs.stream().limit(64).forEach(item->items.add(item.saveOptional(owner.getLevel().registryAccess())));saved.put("inputs",items);
+        if(!original.isEmpty())saved.put("original",original.save(owner.getLevel().registryAccess()));owner.getPersistentData().put(KEY,saved);owner.setChanged();
     }
 }

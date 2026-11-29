@@ -13,14 +13,14 @@ import java.util.jar.JarFile;
 public final class YoukaiWorkstationsTest {
     private static int checks;
     public static void main(String[] args) throws Exception {
-        var file=Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/youkaisfeasts.json");
+        var file=com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/youkaisfeasts.json");
         var json=json(file);
         var input=new WorkstationDefinitions.RuleFile(id("cuisinejournal:youkaisfeasts"),"test",json);
         check(WorkstationDefinitions.resolve(List.of(input),mod->false).isEmpty(),"absent edition installs no phantom devices");
         var defs=WorkstationDefinitions.resolve(List.of(input),mod->mod.equals("youkaisfeasts"));
         check(defs.size()==10,"ten verified block identities declared");
-        var zh=json(Path.of("src/main/resources/assets/cuisinejournal/lang/zh_cn.json"));
-        var en=json(Path.of("src/main/resources/assets/cuisinejournal/lang/en_us.json"));
+        var zh=json(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/assets/cuisinejournal/lang/zh_cn.json"));
+        var en=json(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/assets/cuisinejournal/lang/en_us.json"));
         var paths=List.of("cuisine","drying_rack","pot_cooking","soup_base","steaming","kettle","basin","fermentation");
         for(String path:paths){
             var method=id("youkaisfeasts:"+path);

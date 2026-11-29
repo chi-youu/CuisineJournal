@@ -39,7 +39,7 @@ public final class NutritionOverflowTest {
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         graphics.drawImage(hunger,0,0,360,72,null);graphics.drawImage(saturation,0,72,288,72,null);
         graphics.dispose();
-        Path report=Path.of("build/reports/nutrition-overflow-sprites.png");Files.createDirectories(report.getParent());
+        Path report=com.chi__you.cuisinejournal.PortTestPaths.of("build/reports/nutrition-overflow-sprites.png");Files.createDirectories(report.getParent());
         ImageIO.write(canvas,"png",report.toFile());
         String mods=System.getenv("CUISINEJOURNAL_COMPAT_MODS");
         if(mods!=null)try(var files=Files.list(Path.of(mods))) {
@@ -49,25 +49,26 @@ public final class NutritionOverflowTest {
                 method(jar,"xy177/twilightsparksdelight/client/TSDExtraFoodHud","render",
                         "(Lnet/minecraft/client/gui/GuiGraphics;)V");
                 method(jar,"xy177/twilightsparksdelight/integration/appleskin/TSDAppleSkinCompat","afterOverlay",
-                        "(Lnet/minecraftforge/client/event/RenderGuiOverlayEvent$Post;)V");
+                        "(Lnet/neoforged/neoforge/client/event/RenderGuiLayerEvent$Post;)V");
             }
         }
         String apple=System.getenv("CUISINEJOURNAL_APPLESKIN_JAR");
         if(apple!=null)try(var jar=new JarFile(apple)) {
-            method(jar,"squeek/appleskin/helpers/FoodHelper","canConsume",
-                    "(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z");
-            method(jar,"squeek/appleskin/helpers/FoodHelper","getModifiedFoodValues",
-                    "(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Lsqueek/appleskin/api/food/FoodValues;");
-            method(jar,"squeek/appleskin/api/food/FoodValues","getSaturationIncrement","()F");
+            String player = "Lnet/minecraft/world/entity/player/Player;";
+            String properties = "Lnet/minecraft/world/food/FoodProperties;";
+            String result = "Lsqueek/appleskin/helpers/FoodHelper$QueriedFoodResult;";
+            method(jar,"squeek/appleskin/helpers/FoodHelper","query","(Lnet/minecraft/world/item/ItemStack;"+player+")"+result);
+            method(jar,"squeek/appleskin/helpers/FoodHelper","canConsume","("+player+properties+")Z");
+            method(jar,"squeek/appleskin/client/HUDOverlayHandler$HeldFoodCache","result","(I"+player+")"+result);
         }
-        var renderer=Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/client/hud/VanillaNutritionHud.java"));
+        var renderer=Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/client/hud/VanillaNutritionHud.java"));
         check(!renderer.contains("hungerCap()+")&&!renderer.contains("skills.saturationCap()"),
                 "old numeric reserve HUD removed");
         check(renderer.contains("nutritionDisplayEnabled()"), "saturation and preview follow nutrition display toggle");
         System.out.println("NutritionOverflowTest: "+checks+" checks passed");
     }
     private static BufferedImage read(String name,int width) throws Exception {
-        var image=ImageIO.read(Path.of("src/main/resources/assets/cuisinejournal/textures/gui/"+name).toFile());
+        var image=ImageIO.read(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/assets/cuisinejournal/textures/gui/"+name).toFile());
         check(image.getWidth()==width&&image.getHeight()==9, "native nine-pixel atlas dimensions");
         for(int frame=0;frame<width/9;frame++) {
             int filled=0;

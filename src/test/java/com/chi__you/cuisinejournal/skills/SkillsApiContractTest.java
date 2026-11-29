@@ -7,26 +7,25 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.jar.JarFile;
 
-/** Checks every production reference against both mapped hosts, including lambda handles. */
+/** Checks every production reference against the target NeoForge Skills host, including lambda handles. */
 public final class SkillsApiContractTest {
     private static final String HOST = "net/puffish/skillsmod/";
     private static int checks;
 
     public static void main(String[] args) throws Exception {
-        var metadata = Files.readString(Path.of("src/main/resources/META-INF/mods.toml"));
+        var metadata = Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/META-INF/neoforge.mods.toml"));
         var block = metadata.substring(metadata.indexOf("modId=\"puffish_skills\""));
         var matcher = java.util.regex.Pattern.compile("versionRange=\"([^\"]+)\"").matcher(block);
         check(matcher.find(), "Skills dependency range is explicit");
         var range = org.apache.maven.artifact.versioning.VersionRange.createFromVersionSpec(matcher.group(1));
-        for (String version : List.of("0.18.3", "0.19.0", "0.19.2"))
+        for (String version : List.of("0.19.2"))
             check(range.containsVersion(new org.apache.maven.artifact.versioning.DefaultArtifactVersion(version)), "verified line admitted: " + version);
-        for (String version : List.of("0.18.2", "0.20", "0.20.1"))
+        for (String version : List.of("0.18.2", "0.18.3", "0.19.0", "0.20", "0.20.1"))
             check(!range.containsVersion(new org.apache.maven.artifact.versioning.DefaultArtifactVersion(version)), "unverified line excluded: " + version);
         Path current = Path.of(SkillsAPI.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        Path legacy = Path.of(Objects.requireNonNull(System.getProperty("cuisinejournal.skillsLegacyJar")));
-        for (Path path : List.of(legacy, current)) try (var jar = new JarFile(path.toFile())) {
+        for (Path path : List.of(current)) try (var jar = new JarFile(path.toFile())) {
             int before = checks;
-            try (var files = Files.walk(Path.of("build/classes/java/main/com/chi__you/cuisinejournal"))) {
+            try (var files = Files.walk(com.chi__you.cuisinejournal.PortTestPaths.of("build/classes/java/main/com/chi__you/cuisinejournal"))) {
                 for (var file : files.filter(p -> p.toString().endsWith(".class")).toList()) {
                     var type = new ClassNode();
                     new ClassReader(Files.readAllBytes(file)).accept(type, 0);

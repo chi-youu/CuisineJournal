@@ -7,5 +7,5 @@ import org.spongepowered.asm.mixin.injection.*;
 @Mixin(targets="net.satisfy.vinery.core.block.entity.FermentationBarrelBlockEntity",remap=false)
 public abstract class LetsDoWineSpeedMixin {
     @Redirect(method="tick",at=@At(value="FIELD",target="Lnet/satisfy/vinery/core/block/entity/FermentationBarrelBlockEntity;fermentationTime:I",opcode=181),remap=false)
-    private static void cuisinejournal$progress(@Coerce Object owner,int value){LetsDoSpeed.write((BlockEntity)owner,"fermentationTime",value,2147483647);}
+    private static void cuisinejournal$progress(@Coerce Object owner,int value){LetsDoSpeed.write((BlockEntity)owner,"fermentationTime",value,LetsDoSpeed.wineDuration());}
 }

@@ -14,8 +14,12 @@ public final class LetsDoRecipes {
     public static List<Ingredient> inputs(Recipe<?> recipe){
         var result=new ArrayList<>(recipe.getIngredients());
         if(recipe.getClass().getName().equals("net.satisfy.vinery.core.recipe.FermentationBarrelRecipe")){
-            Object type=HostReflection.invoke(recipe,"getJuiceType");List<ItemStack> juice=new ArrayList<>();
-            java.lang.reflect.Method query=null;try{query=Class.forName("net.satisfy.vinery.core.util.JuiceUtil").getMethod("getJuiceType",ItemStack.class);}
+            Object data=HostReflection.invoke(recipe,"getJuiceData");
+            Object type=HostReflection.invoke(data,"type");
+            Object amount=HostReflection.invoke(data,"amount");
+            if(!(amount instanceof Number required)||required.intValue()<=0)return List.copyOf(result);
+            List<ItemStack> juice=new ArrayList<>();
+            java.lang.reflect.Method query=null;try{query=Class.forName("net.satisfy.vinery.core.wine.JuiceUtil").getMethod("getJuiceType",ItemStack.class);}
             catch(ReflectiveOperationException|LinkageError ignored){}
             if(type instanceof String wanted&&query!=null)for(Item item:BuiltInRegistries.ITEM){
                 ItemStack stack=new ItemStack(item);

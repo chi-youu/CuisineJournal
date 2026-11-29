@@ -2,7 +2,7 @@ package com.chi__you.cuisinejournal.recipe;
 
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.inventory.RecipeHolder;
+import net.minecraft.world.inventory.RecipeCraftingHolder;
 
 /** Dynamic raw processing has no single truthful static yield and never earns cooking credit. */
 public final class DynamicIngredientRecipes {
@@ -24,6 +24,6 @@ public final class DynamicIngredientRecipes {
         return java.util.List.of(potato,potato,net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.world.item.Items.WHEAT),water);
     }
     public static boolean rawProcessing(Slot slot){
-        return slot.container instanceof RecipeHolder holder&&rawProcessing(holder.getRecipeUsed());
+        return slot.container instanceof RecipeCraftingHolder holder&&holder.getRecipeUsed()!=null&&rawProcessing(holder.getRecipeUsed().value());
     }
 }

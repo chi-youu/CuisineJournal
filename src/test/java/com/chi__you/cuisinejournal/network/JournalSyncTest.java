@@ -13,7 +13,7 @@ public final class JournalSyncTest {
     private static int checks;
     private static final ResourceLocation ITEM = id("ingredient"), ROOT = id("category");
     public static void main(String[] args) throws Exception {
-        fragments(); largeDirectory(); progress(); directoryCache(); earlyExtras(); contracts();
+        fragments(); largeDirectory(); progress(); challengeProgress(); directoryCache(); earlyExtras(); contracts();
         System.out.println("JournalSyncTest: " + checks + " checks passed");
     }
     private static void fragments() {
@@ -186,6 +186,31 @@ public final class JournalSyncTest {
         ClientJournalState.clear();
         check(!ClientJournalState.directoryReady() && ClientJournalState.ingredients().isEmpty(), "disconnect clears catalogue progress");
     }
+    private static void challengeProgress() {
+        ClientJournalState.clear();
+        ClientJournalState.acceptDirectory(directory(1));
+        var challenge = ResourceLocation.parse("cuisinejournal:iron_chef");
+        for (int count = 1; count <= 10; count++) {
+            var view = new Packets.ChallengeView(challenge, "iron.title", "iron.description", count == 10,
+                    count, 10, "PERMANENT", false, true, false, false, -1,
+                    List.of(new Packets.ChallengeView.ObjectiveView("UNIQUE_RECIPES_IN_ONE_DAY", "", count, 10)),
+                    200, challenge);
+            var packet = new JournalSyncPackets.Progress(1, count, count == 1,
+                    List.of(), List.of(), List.of(view), List.of(), List.of());
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                packet.write(buffer);
+                ClientJournalState.acceptProgress((JournalSyncPackets.Progress) Network.decode(packet.id(), buffer));
+                check(!buffer.isReadable(), "challenge progress consumes the complete packet");
+            } finally { buffer.release(); }
+            var received = ClientJournalState.challenges().get(0);
+            check(received.progress() == count && received.objectives().get(0).progress() == count
+                    && received.completed() == (count == 10), "client retains Iron Chef count " + count);
+        }
+        ClientJournalState.acceptProgress(progress(1, 1, false, 0));
+        check(ClientJournalState.challenges().get(0).progress() == 10, "stale packet cannot revert completed challenge");
+        ClientJournalState.clear();
+    }
     private static void earlyExtras() throws Exception {
         JournalSyncServer.clear(); ClientJournalState.clear();
         var registry = com.chi__you.cuisinejournal.recipe.CulinaryRegistries.current();
@@ -244,13 +269,13 @@ public final class JournalSyncTest {
         }
     }
     private static void contracts() throws Exception {
-        String transport = Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/forge/ForgeNetwork.java"));
-        check(transport.contains("PacketFragments.split") && transport.contains("Optional.of(NetworkDirection.PLAY_TO_CLIENT)"),
+        String transport = Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/forge/ForgeNetwork.java"));
+        check(transport.contains("PacketFragments.split") && transport.contains("registrar.playToClient(Fragment.TYPE, Fragment.CODEC, ForgeNetwork::receiveFragment)"),
                 "all server packets use bounded client-only fragments");
-        String handler = Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/network/ServerPacketHandler.java"));
+        String handler = Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/network/ServerPacketHandler.java"));
         check(handler.contains("JournalSyncServer.directory(registry, () ->") && handler.contains("JournalSyncServer.send("),
                 "production path caches graph and sends progress separately");
-        String server = Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/network/JournalSyncServer.java"));
+        String server = Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/network/JournalSyncServer.java"));
         check(server.contains("registry != current") && server.contains("ServerPacketHandler.sendCatalogue(player)")
                         && server.contains("Network.toPlayer(player, graph)"),
                 "directory sent only for first connection or changed graph");
@@ -259,7 +284,7 @@ public final class JournalSyncTest {
         check(server.contains("forget(player); ServerPacketHandler.sendExtras(player)")
                         && !handler.contains("if (directoryChanged) sendCatalogue(player)"),
                 "resync and early extras share the single complete-directory sender");
-        String screen = Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/client/journal/JournalScreen.java"));
+        String screen = Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/client/journal/JournalScreen.java"));
         check(screen.contains("ClientJournalState.directoryFailed()") && screen.contains("cuisinejournal.sync.failed"),
                 "base catalogue loading gate exposes exhausted recovery instead of hiding failure");
     }

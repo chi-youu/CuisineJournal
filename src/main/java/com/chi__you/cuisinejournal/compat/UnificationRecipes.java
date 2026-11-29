@@ -8,6 +8,7 @@ import static com.chi__you.cuisinejournal.compat.UnificationContent.id;
 /** Edits only exact members of configured groups, after the selected packs and recipe repairs. */
 public final class UnificationRecipes {
     private static final Set<String> OUTPUTS = Set.of("result", "results", "output", "secondaryOutput", "secondary_output");
+    private static final Set<String> OPAQUE = Set.of("nbt","components","conditions","neoforge:conditions");
     private UnificationRecipes() {}
     public static int apply(Map<ResourceLocation, JsonElement> recipes, UnificationContent.Plan plan) {
         if (!plan.enabled()) return 0;
@@ -162,32 +163,39 @@ public final class UnificationRecipes {
             var value = recipe.get(field);
             if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
                 var parsed = ResourceLocation.tryParse(value.getAsString()); if (parsed != null) result.add(parsed);
-            } else itemIds(value, result);
+            } else itemIds(value, result, true);
         }
         return result;
     }
     private static void itemIds(JsonElement value, Set<ResourceLocation> result) {
-        if (value.isJsonArray()) value.getAsJsonArray().forEach(v -> itemIds(v, result));
+        itemIds(value,result,false);
+    }
+    private static void itemIds(JsonElement value, Set<ResourceLocation> result,boolean stack) {
+        if (value.isJsonArray()) value.getAsJsonArray().forEach(v -> itemIds(v, result,stack));
         else if (value.isJsonObject()) {
             var obj = value.getAsJsonObject();
             for (var e : obj.entrySet()) {
-                if (e.getKey().equals("item") && e.getValue().isJsonPrimitive()) {
+                if ((e.getKey().equals("item")||stack&&e.getKey().equals("id")) && e.getValue().isJsonPrimitive()
+                        &&e.getValue().getAsJsonPrimitive().isString()) {
                     var parsed = ResourceLocation.tryParse(e.getValue().getAsString()); if (parsed != null) result.add(parsed);
-                } else if (!Set.of("nbt", "conditions").contains(e.getKey())) itemIds(e.getValue(), result);
+                } else if (!OPAQUE.contains(e.getKey())) itemIds(e.getValue(), result,stack);
             }
         }
     }
     private static void replaceItems(JsonElement value, UnificationContent.Plan plan) {
-        if (value.isJsonArray()) value.getAsJsonArray().forEach(v -> replaceItems(v, plan));
+        replaceItems(value,plan,false);
+    }
+    private static void replaceItems(JsonElement value, UnificationContent.Plan plan,boolean stack) {
+        if (value.isJsonArray()) value.getAsJsonArray().forEach(v -> replaceItems(v, plan,stack));
         else if (value.isJsonObject()) {
             var obj = value.getAsJsonObject();
             for (var e : List.copyOf(obj.entrySet())) {
-                if (Set.of("nbt", "conditions").contains(e.getKey())) continue;
-                if ((e.getKey().equals("item") || e.getKey().equals("result")) && e.getValue().isJsonPrimitive()
+                if (OPAQUE.contains(e.getKey())) continue;
+                if ((e.getKey().equals("item") || e.getKey().equals("result")||stack&&e.getKey().equals("id")) && e.getValue().isJsonPrimitive()
                         && e.getValue().getAsJsonPrimitive().isString()) {
                     var item = ResourceLocation.tryParse(e.getValue().getAsString());
                     if (item != null) obj.addProperty(e.getKey(), plan.replace(item).toString());
-                } else replaceItems(e.getValue(), plan);
+                } else replaceItems(e.getValue(), plan,stack||OUTPUTS.contains(e.getKey()));
             }
         }
     }

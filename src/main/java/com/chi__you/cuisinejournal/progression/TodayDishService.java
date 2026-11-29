@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.progression;
 
+import com.chi__you.cuisinejournal.data.CatalogueObservers;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.food.CuisineFoodDefinitions;
 import com.chi__you.cuisinejournal.recipe.CulinaryRegistries;
@@ -9,8 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class TodayDishService {
     private TodayDishService(){}
-    public static TodayDishState state(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(
-            TodayDishState::load,TodayDishState::new,"cuisinejournal_today_dish");}
+    public static TodayDishState state(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(TodayDishState::new, (tag, registries) -> TodayDishState.load(tag)),"cuisinejournal_today_dish");}
     public static void visit(ServerPlayer player){state(player.server).visit(player.level().dimension().location());}
     public static void sync(ServerPlayer player){
         com.chi__you.cuisinejournal.network.Network.toPlayer(player,new com.chi__you.cuisinejournal.network.Packets.SyncTodayDish(
@@ -44,6 +44,6 @@ public final class TodayDishService {
             return;
         }
         state.select(day,TodayDishSelection.choose(day,server.overworld().getSeed(),ConfigManager.server().todayDish,candidates,state.visited()));
-        for(var player:server.getPlayerList().getPlayers())sync(player);
+        CatalogueObservers.forEach("today dish sync", server.getPlayerList().getPlayers(), TodayDishService::sync);
     }
 }

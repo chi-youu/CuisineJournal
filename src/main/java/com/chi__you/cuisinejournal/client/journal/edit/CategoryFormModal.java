@@ -307,8 +307,7 @@ public final class CategoryFormModal extends JournalModal {
 
     @Override
     protected void onTick() {
-        name.editBox().tick();
-        if (isCreate()) id.editBox().tick();
+        // 1.21 EditBox renders its cursor using wall-clock time, without tick().
         iconPicker.tick();
     }
 

@@ -31,28 +31,32 @@ public final class KaleidoscopeCocktails {
         data.put("owners",rows);be.getPersistentData().put(KEY,data);be.setChanged();
     }
     public static void portable(BlockEntity be,ItemStack shaker){
-        var data=be.getPersistentData().getCompound(KEY);if(!data.isEmpty())shaker.getOrCreateTag().put(KEY,data.copy());
+        var data=be.getPersistentData().getCompound(KEY);if(!data.isEmpty())com.chi__you.cuisinejournal.data.StackData.put(shaker,KEY,data.copy());
     }
     public static void placed(BlockEntity be,ItemStack shaker){
-        if(shaker.hasTag()&&shaker.getTag().contains(KEY,10)){be.getPersistentData().put(KEY,shaker.getTag().getCompound(KEY).copy());be.setChanged();}
+        if(com.chi__you.cuisinejournal.data.StackData.has(shaker)&&com.chi__you.cuisinejournal.data.StackData.read(shaker).contains(KEY,10)){be.getPersistentData().put(KEY,com.chi__you.cuisinejournal.data.StackData.read(shaker).getCompound(KEY).copy());be.setChanged();}
     }
     public static void pour(Level level,BlockPos pos,ItemStack shaker,ItemStack result){
-        if(level.isClientSide||result.isEmpty())return;
+        if(level.isClientSide||!CuisineFoodQuality.food(result))return;
         Object raw=HostReflection.invoke(shaker.getItem(),"getStorage",shaker);
-        if(!(raw instanceof net.minecraftforge.items.IItemHandler inventory))return;
+        if(!(raw instanceof net.neoforged.neoforge.items.IItemHandler inventory))return;
         List<ItemStack> ingredients=new ArrayList<>();List<Integer> stars=new ArrayList<>();Set<String> ids=new HashSet<>();
         for(int i=0;i<inventory.getSlots();i++){
             ItemStack item=inventory.getStackInSlot(i);if(item.isEmpty())continue;ingredients.add(item);
             ids.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item.getItem()).toString());
-            if(!item.is(net.minecraft.world.item.Items.POTION))stars.add(CuisineFoodQuality.stars(item));
+            if (!item.is(net.minecraft.world.item.Items.POTION)) {
+                int quality = CuisineFoodQuality.stars(item);
+                if (quality >= 0) stars.add(quality);
+            }
         }
         String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(result.getItem()).toString();
         boolean mystery=id.equals("kaleidoscope_tavern:mystery_cocktail");
         if(!mystery)IngredientProvenance.sources(result,ingredients);
-        else result.getOrCreateTag().put(IngredientProvenance.KEY,new net.minecraft.nbt.ListTag());
-        result.getOrCreateTag().putInt(KaleidoscopeFood.INHERITED_STARS,mystery?0:KaleidoscopeFood.minimumStars(stars));
+        else com.chi__you.cuisinejournal.data.StackData.put(result,IngredientProvenance.KEY,new net.minecraft.nbt.ListTag());
+        if (CuisineFoodQuality.rated(result))
+            com.chi__you.cuisinejournal.data.StackData.putInt(result,KaleidoscopeFood.INHERITED_STARS,mystery?0:KaleidoscopeFood.minimumStars(stars));
         Set<UUID> owners=new HashSet<>();
-        if(shaker.hasTag())for(var value:shaker.getTag().getCompound(KEY).getList("owners",10))if(((CompoundTag)value).hasUUID("id"))owners.add(((CompoundTag)value).getUUID("id"));
+        if(com.chi__you.cuisinejournal.data.StackData.has(shaker))for(var value:com.chi__you.cuisinejournal.data.StackData.read(shaker).getCompound(KEY).getList("owners",10))if(((CompoundTag)value).hasUUID("id"))owners.add(((CompoundTag)value).getUUID("id"));
         var batch=new ProductionLedger.Batch(id,1,owners,ids,"kaleidoscope_tavern:shaker");ProductionTracker.pending(result,batch);
         PlacedFoodVariants.store(level,pos,result);
     }

@@ -5,14 +5,15 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.OnDatapackSyncEvent;
-import net.minecraftforge.event.TagsUpdatedEvent;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,9 +36,9 @@ public final class FoodInteractionRecipes {
         if(registered||!ModList.get().isLoaded("lychee"))return;
         if(!standalone&&ModList.get().isLoaded(InteractionDisplay.NAMESPACE))return;
         registered=true;
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST,FoodInteractionRecipes::starting);
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST,FoodInteractionRecipes::tags);
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST,FoodInteractionRecipes::sync);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST,FoodInteractionRecipes::starting);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST,FoodInteractionRecipes::tags);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST,FoodInteractionRecipes::sync);
     }
     private static void starting(ServerAboutToStartEvent event){rebuild(event.getServer(),true);}
     private static void tags(TagsUpdatedEvent event) {
@@ -52,19 +53,19 @@ public final class FoodInteractionRecipes {
         var manager=server.getRecipeManager();
         Object marker=manager.getRecipes().stream().filter(LycheeDisplayAccess::generated).findFirst().orElse(null);
         if(!force&&manager==lastManager&&marker==lastRecipeSnapshot)return;
-        List<Recipe<?>> recipes=new ArrayList<>(manager.getRecipes());
+        List<RecipeHolder<?>> recipes=new ArrayList<>(manager.getRecipes());
         recipes.removeIf(LycheeDisplayAccess::generated);
         Set<ResourceLocation> existing=new HashSet<>(); List<String> report=new ArrayList<>();
-        for(Recipe<?> recipe:recipes) {
+        for(RecipeHolder<?> recipe:recipes) {
             try {
-                List<ItemStack> outputs=new ArrayList<>();outputs.add(recipe.getResultItem(server.registryAccess()));
+                List<ItemStack> outputs=new ArrayList<>();outputs.add(recipe.value().getResultItem(server.registryAccess()));
                 outputs.addAll(LycheeDisplayAccess.outputs(recipe));
                 try {
-                    Object raw=recipe.getClass().getMethod("getResults").invoke(recipe);
+                    Object raw=recipe.value().getClass().getMethod("getResults").invoke(recipe.value());
                     if(raw instanceof List<?> list)for(Object value:list)if(value instanceof ItemStack stack)outputs.add(stack);
                 }catch(NoSuchMethodException ignored){}
                 for(ItemStack output:outputs)if(output!=null&&!output.isEmpty())existing.add(BuiltInRegistries.ITEM.getKey(output.getItem()));
-            }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){report.add(recipe.getId()+"\tunreadable_existing_recipe\t"+failure.getMessage());}
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){report.add(recipe.id()+"\tunreadable_existing_recipe\t"+failure.getMessage());}
         }
         var rules=InteractionRules.load(server.getResourceManager());
         var scan=FoodInteractionScanner.scan(rules);report.addAll(scan.report());
@@ -74,8 +75,8 @@ public final class FoodInteractionRecipes {
                 report.add(entry.recipeId()+"\tskipped_existing_recipe\t"+entry.output());continue;
             }
             try {
-                Recipe<?> recipe=net.minecraft.world.item.crafting.RecipeManager.fromJson(entry.recipeId(),entry.json());
-                recipes.add(recipe);added++;
+                Recipe<?> recipe=Recipe.CODEC.parse(server.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE),entry.json()).getOrThrow();
+                recipes.add(new RecipeHolder<>(entry.recipeId(),recipe));added++;
                 report.add(entry.recipeId()+"\tgenerated\t"+entry.output()+"\t"+entry.evidence());
             }catch(RuntimeException|LinkageError failure){report.add(entry.recipeId()+"\tfailed_generation\t"+failure.getMessage());}
         }

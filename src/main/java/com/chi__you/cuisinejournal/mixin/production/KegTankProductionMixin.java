@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
-@Mixin(targets="net.minecraftforge.fluids.capability.templates.FluidTank",remap=false)
+@Mixin(targets="net.neoforged.neoforge.fluids.capability.templates.FluidTank",remap=false)
 public abstract class KegTankProductionMixin {
     @Inject(method={"fill","drain"},at=@At("HEAD"),remap=false)
     private void cuisinejournal$begin(CallbackInfoReturnable<?> cir){FluidProductionTracker.beginTank(this);}

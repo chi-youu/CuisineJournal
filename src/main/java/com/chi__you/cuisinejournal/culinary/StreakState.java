@@ -112,12 +112,18 @@ public final class StreakState {
 
     /** @return the number of distinct dishes prepared today after this preparation */
     public int recordDailyMeal(long day, ResourceLocation meal) {
+        return recordDailyMeal(day, meal, 1);
+    }
+
+    /** Counts physical portions while keeping the distinct-dish count independent of batch size. */
+    public int recordDailyMeal(long day, ResourceLocation meal, int amount) {
+        if (amount <= 0) return uniqueMealsToday.size();
         if (uniqueDay != day) {
             uniqueDay = day;
             uniqueMealsToday.clear();
             mealsToday = 0;
         }
-        mealsToday++;
+        mealsToday = (int) Math.min(Integer.MAX_VALUE, (long) mealsToday + amount);
         if (meal != null) {
             uniqueMealsToday.add(meal);
         }

@@ -12,6 +12,9 @@ public interface ClientFoodRuleView {
     boolean craftable(ResourceLocation item);
     ServerConfig.Bonuses vanillaBonuses();
     default com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills() { return null; }
+    default net.minecraft.world.item.crafting.Recipe<?> recipe(ResourceLocation id) { return null; }
+    default net.minecraft.core.RegistryAccess registries() { return null; }
+    default long gameTime() { return Long.MIN_VALUE; }
 
     static ClientFoodRuleView current() { return Holder.current; }
     static void install(ClientFoodRuleView view) { Holder.current = java.util.Objects.requireNonNull(view); }

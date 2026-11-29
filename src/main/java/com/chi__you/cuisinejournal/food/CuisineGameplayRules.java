@@ -32,6 +32,8 @@ public final class CuisineGameplayRules {
     }
 
     public static boolean nativeEffectsEnabled() {
+        // Registration-time food queries must retain the host's original properties.
+        if (!CuisineFoodConfig.SPEC.isLoaded()) return true;
         if (CuisineFoodRuntime.isClientThread()) {
             return nativeEffectsEnabled(effectsEnabled(), CuisineFoodClientState.active(),
                     CuisineFoodClientState.preserveNativeEffects());

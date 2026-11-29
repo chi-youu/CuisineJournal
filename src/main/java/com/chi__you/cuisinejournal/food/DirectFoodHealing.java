@@ -28,7 +28,7 @@ public final class DirectFoodHealing {
             if(heal instanceof Number n)return positive(n.floatValue());
         }
         if(com.chi__you.cuisinejournal.compat.HostClasses.matches(item,"com.mao.barbequesdelight.content.item.BBQSkewerItem")
-                &&stack.hasTag()&&stack.getTag().getString("seasoning").equals("CUMIN"))return 2;
+                &&com.chi__you.cuisinejournal.data.StackData.has(stack)&&com.chi__you.cuisinejournal.data.StackData.read(stack).getString("seasoning").equals("CUMIN"))return 2;
         if (AbnormalsPlacedFoods.is(item,
                 "com.teamabnormals.neapolitan.common.item.HealingItem",
                 "com.teamabnormals.neapolitan.common.item.HealingDrinkItem",
@@ -58,21 +58,21 @@ public final class DirectFoodHealing {
         List<CuisineFoodInfoPackets.Effect> effects = new java.util.ArrayList<>();
         if (CuisineGameplayRules.nativeEffectsEnabled()) {
             var food = stack.getFoodProperties(null);
-            if (food != null) for (var pair : food.getEffects()) {
+            if (food != null) for (var pair : com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(food)) {
                 var effect = pair.getFirst();
                 if (effect == null || pair.getSecond() < 1F) continue;
-                var id = BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect());
+                var id = com.chi__you.cuisinejournal.food.EffectAccess.id(effect.getEffect().value());
                 if (id != null && id.toString().equals("minecraft:instant_health")) {
                     effects.add(new CuisineFoodInfoPackets.Effect(id, effect.getAmplifier() + 1, 1));
                 }
             }
             for(var effect:ModFoodCompat.previewEffects(stack)){
-                var id=BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect());
+                var id=com.chi__you.cuisinejournal.food.EffectAccess.id(effect.getEffect().value());
                 if(id!=null&&id.toString().equals("minecraft:instant_health"))
                     effects.add(new CuisineFoodInfoPackets.Effect(id,effect.getAmplifier()+1,1));
             }
         }
-        boolean linear=net.minecraftforge.fml.ModList.get().isLoaded("cys_effectpack");
+        boolean linear=net.neoforged.fml.ModList.get().isLoaded("cys_effectpack");
         return total(total(points(stack),effects,linear),data==null?List.of():data.effects(),linear);
     }
 

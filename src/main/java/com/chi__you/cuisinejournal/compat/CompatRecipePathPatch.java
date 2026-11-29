@@ -3,7 +3,7 @@ package com.chi__you.cuisinejournal.compat;
 import com.google.gson.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.function.Predicate;

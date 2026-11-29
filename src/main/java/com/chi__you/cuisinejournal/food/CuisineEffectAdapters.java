@@ -113,14 +113,14 @@ public final class CuisineEffectAdapters {
 
     public static void applyOneShot(LivingEntity target, net.minecraft.world.effect.MobEffect effect, int amplifier) {
         if(effect.isInstantenous())effect.applyInstantenousEffect(null,null,target,amplifier,1);
-        else if(oneShotTick(BuiltInRegistries.MOB_EFFECT.getKey(effect)))effect.applyEffectTick(target,amplifier);
+        else if(oneShotTick(com.chi__you.cuisinejournal.food.EffectAccess.id(effect)))effect.applyEffectTick(target,amplifier);
     }
 
     public static boolean digesting(LivingEntity player) {
         if(player==null||!CuisineFoodRuntime.activeForCurrentThread())return false;
         for(var entry:ADAPTERS.entrySet())if(entry.getValue().digesting()) {
             var effect=BuiltInRegistries.MOB_EFFECT.getOptional(entry.getKey()).orElse(null);
-            if(effect!=null&&player.hasEffect(effect))return true;
+            if(effect!=null&&com.chi__you.cuisinejournal.food.EffectAccess.has(player,effect))return true;
         }
         return false;
     }
@@ -133,7 +133,7 @@ public final class CuisineEffectAdapters {
         if (player == null || !CuisineFoodRuntime.activeForCurrentThread()) return null;
         for (var entry : ADAPTERS.entrySet()) {
             var effect = BuiltInRegistries.MOB_EFFECT.getOptional(entry.getKey()).orElse(null);
-            if (effect != null && player.hasEffect(effect) && entry.getValue().temporaryFood() != null)
+            if (effect != null && com.chi__you.cuisinejournal.food.EffectAccess.has(player,effect) && entry.getValue().temporaryFood() != null)
                 return entry.getValue().temporaryFood();
         }
         return null;
@@ -143,7 +143,7 @@ public final class CuisineEffectAdapters {
         if (player == null || !CuisineFoodRuntime.activeForCurrentThread()) return null;
         for (var entry : ADAPTERS.entrySet()) if (entry.getValue().recovery() != null) {
             var effect = BuiltInRegistries.MOB_EFFECT.getOptional(entry.getKey()).orElse(null);
-            if (effect != null && player.hasEffect(effect)) return entry.getValue().recovery();
+            if (effect != null && com.chi__you.cuisinejournal.food.EffectAccess.has(player,effect)) return entry.getValue().recovery();
         }
         return null;
     }
@@ -151,7 +151,7 @@ public final class CuisineEffectAdapters {
     public static boolean warmHeart(LivingEntity player) {
         if (player == null || !CuisineFoodRuntime.activeForCurrentThread()) return false;
         var effect = BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse("brewinandchewin:sweet_heart")).orElse(null);
-        return effect != null && player.hasEffect(effect);
+        return effect != null && com.chi__you.cuisinejournal.food.EffectAccess.has(player,effect);
     }
 
     public static boolean applySaturation(LivingEntity target) {

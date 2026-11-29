@@ -15,8 +15,8 @@ public abstract class ProductionHopperMixin {
     private static ItemStack cuisinejournal$unowned(Container from,Container to,ItemStack stack,Direction side){
         ItemStack original=stack.copy();ProductionTracker.machinePickup(stack);
         ItemStack remainder=HopperBlockEntity.addItem(from,to,stack,side);
-        if(!remainder.isEmpty()&&original.hasTag()&&original.getTag().contains(ProductionTracker.PENDING))
-            remainder.setTag(original.getTag().copy());
+        if(!remainder.isEmpty()&&com.chi__you.cuisinejournal.data.StackData.has(original)&&com.chi__you.cuisinejournal.data.StackData.read(original).contains(ProductionTracker.PENDING))
+            com.chi__you.cuisinejournal.data.StackData.replace(remainder,com.chi__you.cuisinejournal.data.StackData.read(original).copy());
         com.chi__you.cuisinejournal.tracking.HotSpringSource.restoreSource(remainder,original);
         return remainder;
     }

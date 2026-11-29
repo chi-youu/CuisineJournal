@@ -36,7 +36,7 @@ public record InteractionDisplay(ResourceLocation block, ResourceLocation source
         }
         json.add("block_in",predicate);
         JsonObject result = new JsonObject(); result.addProperty("type","drop_item");
-        result.addProperty("item",output.toString()); result.addProperty("count",count);
+        result.addProperty("id",output.toString()); result.addProperty("count",count);
         JsonArray post = new JsonArray(); post.add(result); json.add("post",post);
         // Metadata is ignored by Lychee, but describes this display without treating a tool as an ingredient.
         JsonObject metadata = new JsonObject(); metadata.addProperty("kind",kind);

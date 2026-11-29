@@ -8,7 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 /** One native use fills vacant ordinary/drink capacity; rejected entries remain in their original slots. */
 public final class KaleidoscopeLunchBag {
@@ -47,7 +47,7 @@ public final class KaleidoscopeLunchBag {
                 if(!remainder.isEmpty()){
                     // A remaining bite stays in the bag; only a finished item's container leaves it.
                     if(ItemStack.isSameItem(original,remainder))remainder=inventory.insertItem(slot,remainder,false);
-                    if(!remainder.isEmpty())net.minecraftforge.items.ItemHandlerHelper.giveItemToPlayer(player,remainder);
+                    if(!remainder.isEmpty())net.neoforged.neoforge.items.ItemHandlerHelper.giveItemToPlayer(player,remainder);
                 }
                 if(!potion&&CuisineFoodService.consume(player,original)){
                     CulinaryHooks.onItemEaten(player,original);CuisineFoodEffects.onConsumed(player);

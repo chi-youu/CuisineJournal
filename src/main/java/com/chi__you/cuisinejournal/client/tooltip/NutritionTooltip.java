@@ -19,8 +19,8 @@ public final class NutritionTooltip {
         if (stack.isEmpty() || !useOwnTooltip(CuisineGameplayRules.nutritionDisplayEnabled(),
                 Services.PLATFORM.isModLoaded("obscure_api"))) return null;
         var properties = stack.getFoodProperties(Minecraft.getInstance().player);
-        if (properties == null || !hasValues(properties.getNutrition(), properties.getSaturationModifier())) return null;
-        return new FoodTooltipComponent.NutritionRow(properties.getNutrition(), properties.getSaturationModifier());
+        if (properties == null || !hasValues(properties.nutrition(), com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties))) return null;
+        return new FoodTooltipComponent.NutritionRow(properties.nutrition(), com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties));
     }
 
     public static boolean useOwnTooltip(boolean enabled, boolean obscureInstalled) {
@@ -29,10 +29,7 @@ public final class NutritionTooltip {
 
     public static void append(ItemStack stack, List<Component> lines) {
         if (row(stack) == null) return;
-        int index = Math.min(1, lines.size());
-        if (MasteryTooltip.showsHeader(stack) || com.chi__you.cuisinejournal.food.CuisineFoodTooltip.hasPanel(stack))
-            index = Math.min(lines.size(), index + (MasteryTooltip.obscureTooltips() ? 1 : 2));
-        lines.add(index, Component.empty().withStyle(style -> style.withInsertion(MARKER)));
+        lines.add(MasteryTooltip.afterHeader(lines), Component.empty().withStyle(style -> style.withInsertion(MARKER)));
     }
 
     public static String saturationText(float modifier) {

@@ -9,7 +9,7 @@ import java.util.List;
 /** Static graph and compact player deltas share a directory generation, not a large combined packet. */
 public final class JournalSyncPackets {
     private JournalSyncPackets() {}
-    private static ResourceLocation id(String path) { return new ResourceLocation(Constants.MOD_ID, path); }
+    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path); }
     private static int count(FriendlyByteBuf buffer) {
         return PacketSafety.count(buffer,100_000);
     }

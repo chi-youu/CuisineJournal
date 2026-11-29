@@ -1,12 +1,11 @@
 package com.chi__you.cuisinejournal.api;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.eventbus.api.Cancelable;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.bus.api.Event;
 
 /** Server-side food regeneration pulse, independent of other healing sources. */
-@Cancelable
-public final class FoodRegenerationEvent extends Event {
+public final class FoodRegenerationEvent extends Event implements ICancellableEvent {
     private final ServerPlayer player;
     private float amount;
     private boolean allowed;

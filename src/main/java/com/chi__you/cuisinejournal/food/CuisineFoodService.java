@@ -22,15 +22,15 @@ public final class CuisineFoodService {
         return STATES.computeIfAbsent(player, current -> {
             CompoundTag root = current.getPersistentData();
             if (root.contains(CuisineFoodState.ROOT, 10)) {
-                return CuisineFoodState.read(root.getCompound(CuisineFoodState.ROOT));
+                return CuisineFoodState.read(root.getCompound(CuisineFoodState.ROOT), current.registryAccess());
             }
             if (root.contains(CuisineFoodState.ROOT)) {
                 return CuisineFoodState.unsupported();
             }
             CompoundTag legacy = CuisineSolMigration.pendingLegacy(root);
             CuisineFoodState migrated = legacy != null && !legacy.isEmpty()
-                    ? CuisineSolMigration.importLegacy(legacy) : new CuisineFoodState();
-            root.put(CuisineFoodState.ROOT, migrated.save());
+                    ? CuisineSolMigration.importLegacy(legacy, current.registryAccess()) : new CuisineFoodState();
+            root.put(CuisineFoodState.ROOT, migrated.save(current.registryAccess()));
             if (legacy != null) {
                 root.putBoolean(CuisineSolMigration.IMPORTED, true);
             }
@@ -40,7 +40,7 @@ public final class CuisineFoodService {
 
     public static void save(ServerPlayer player, CuisineFoodState state) {
         if (!state.isReadOnly()) {
-            player.getPersistentData().put(CuisineFoodState.ROOT, state.save());
+            player.getPersistentData().put(CuisineFoodState.ROOT, state.save(player.registryAccess()));
         }
     }
 
@@ -189,7 +189,7 @@ public final class CuisineFoodService {
             return;
         }
         state.tick();
-        if (player.hasEffect(net.minecraft.world.effect.MobEffects.HUNGER)
+        if (com.chi__you.cuisinejournal.food.EffectAccess.has(player,net.minecraft.world.effect.MobEffects.HUNGER.value())
                 || hasGrowingHunger(player)) {
             state.advanceOrdinary(1);
         }
@@ -208,8 +208,8 @@ public final class CuisineFoodService {
 
     private static boolean hasGrowingHunger(ServerPlayer player) {
         var effect = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getOptional(
-                new net.minecraft.resources.ResourceLocation("enigmaticlegacy", "growing_hunger")).orElse(null);
-        return effect != null && player.hasEffect(effect);
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("enigmaticlegacy", "growing_hunger")).orElse(null);
+        return effect != null && com.chi__you.cuisinejournal.food.EffectAccess.has(player,effect);
     }
 
     public static void clear(ServerPlayer player) {

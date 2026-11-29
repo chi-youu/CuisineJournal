@@ -1,6 +1,5 @@
 package com.chi__you.cuisinejournal.milestone;
 
-import com.chi__you.cuisinejournal.CuisineJournalLog;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.config.ServerConfig;
 import com.chi__you.cuisinejournal.culinary.ActivityEntry;
@@ -48,12 +47,16 @@ public final class MilestoneTracker {
     }
 
     public static void replace(Collection<Milestone> definitions) {
+        prepare(definitions).run();
+    }
+
+    public static Runnable prepare(Collection<Milestone> definitions) {
         List<Milestone> combined = new ArrayList<>(definitions);
         if (combined.isEmpty()) {
             combined.addAll(Milestone.builtIns());
         }
-        milestones = List.copyOf(combined);
-        CuisineJournalLog.LOGGER.info("Loaded {} milestone(s)", milestones.size());
+        var prepared = List.copyOf(combined);
+        return () -> milestones = prepared;
     }
 
     public static List<Milestone> all() {

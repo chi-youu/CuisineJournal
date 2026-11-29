@@ -7,7 +7,7 @@ import java.util.Set;
 /** Only verified pot implementations may reuse the pot production and serving hooks. */
 public final class CookingPotCompatibility {
     private static final Map<String, CookingMethod> METHODS = Map.of(
-            "net.yirmiri.dungeonsdelight.common.block.entity.MonsterPotBlockEntity",
+            "net.yirmiri.dungeonsdelight.common.block.monster_pot.MonsterPotBlockEntity",
             CookingMethod.of("dungeonsdelight", "monster_cooking"),
             "io.github.rcneg.bossesdelight.blocks.entity.SoulCookingPotBlockEntity",
             CookingMethod.of("bosses_delight", "soul_cooking"),
@@ -15,7 +15,7 @@ public final class CookingPotCompatibility {
             CookingMethod.of("farmers_spell", "alchemist_cooking"));
     private static final Set<String> RESULT_SLOTS = Set.of(
             "vectorwing.farmersdelight.common.block.entity.container.CookingPotResultSlot",
-            "net.yirmiri.dungeonsdelight.common.block.entity.container.MonsterPotResultSlot",
+            "net.yirmiri.dungeonsdelight.common.block.monster_pot.MonsterPotResultSlot",
             "io.github.rcneg.bossesdelight.blocks.entity.container.SoulCookingPotResultSlot",
             "com.chenjdy.farmers_spell.block.entity.container.AlchemistPotResultSlot",
             "dev.xkmc.youkaishomecoming.content.pot.base.BasePotResultSlot",

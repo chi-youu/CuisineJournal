@@ -69,13 +69,13 @@ public final class FoodModeDefaultsTest {
                         "server setting preserves unified mode and optional mod presence");
             } finally { buffer.release(); }
         }
-        if(Files.isRegularFile(Path.of("build/kaleidoscope-compat-2.6.5-patch2-audit.jar")))
+        if(Files.isRegularFile(com.chi__you.cuisinejournal.PortTestPaths.of("build/kaleidoscope-compat-2.6.5-patch2-audit.jar")))
         try(var jar=new JarFile("build/kaleidoscope-compat-2.6.5-patch2-audit.jar")) {
             var node=new ClassNode();
             try(var input=jar.getInputStream(Objects.requireNonNull(jar.getJarEntry(
                     "com/bmt/kaleidoscope_compat/config/ForgeConfig.class")))) { new ClassReader(input).accept(node,0); }
             check(node.fields.stream().anyMatch(field->field.name.equals("DATAPACK_MODE")
-                    &&field.desc.equals("Lnet/minecraftforge/common/ForgeConfigSpec$ConfigValue;")),
+                    &&field.desc.equals("Lnet/neoforged/neoforge/common/ForgeConfigSpec$ConfigValue;")),
                     "audited Compat exposes the optional mode bridge");
         }
         buffer=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
@@ -88,9 +88,9 @@ public final class FoodModeDefaultsTest {
         if(apple!=null)try(var jar=new JarFile(apple)) {
             method(jar,"squeek/appleskin/client/TooltipOverlayHandler","shouldShowTooltip",
                     "(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z");
-            method(jar,"squeek/appleskin/client/HUDOverlayHandler","shouldRenderAnyOverlays","()Z");
-            method(jar,"squeek/appleskin/client/HUDOverlayHandler","renderExhaustion",
-                    "(Lnet/minecraftforge/client/gui/overlay/ForgeGui;Lnet/minecraft/client/gui/GuiGraphics;FII)V");
+            for(String overlay:List.of("ExhaustionOverlay","HungerOverlay","SaturationOverlay","HealthOverlay"))
+                method(jar,"squeek/appleskin/client/HUDOverlayHandler$"+overlay,"shouldRenderOverlay",
+                        "(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/gui/GuiGraphics;I)Z");
         }
         String mods=System.getenv("CUISINEJOURNAL_COMPAT_MODS");
         if(mods!=null)try(var paths=Files.list(Path.of(mods))) {

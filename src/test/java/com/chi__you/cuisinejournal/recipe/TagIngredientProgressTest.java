@@ -78,12 +78,12 @@ public final class TagIngredientProgressTest {
         return TagIngredientProgress.collect(dishes,dish->dish,profile::peekMeal);
     }
     private static void contracts() throws Exception {
-        var server=Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/network/ServerPacketHandler.java"));
-        var sync=Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/network/JournalSyncServer.java"));
+        var server=Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/network/ServerPacketHandler.java"));
+        var sync=Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/network/JournalSyncServer.java"));
         check(server.contains("TagIngredientProgress.collect(registry, tag.key(), profile::peekMeal)")
                 &&sync.contains("TagIngredientProgress.collect(registry, template.item(), profile::peekMeal)"),
                 "initial catalogue and delta sync share the same tag policy");
-        var client=Files.readString(Path.of("src/main/java/com/chi__you/cuisinejournal/client/journal/page/IngredientsPage.java"));
+        var client=Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/client/journal/page/IngredientsPage.java"));
         int start=client.indexOf("private static long usedTimes");
         var helper=client.substring(start,client.indexOf("private void stars",start));
         check(helper.contains("return value.timesUsed();")&&!helper.contains("members()"),"client no longer sums member use counts");

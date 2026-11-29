@@ -13,6 +13,9 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.chi__you.cuisinejournal.skills.VanillaSkillNutrition;
+import com.chi__you.cuisinejournal.skills.SaturatedHealingScope;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -72,6 +75,8 @@ public abstract class FoodDataMixin implements VanillaSkillNutrition.NutritionOw
             ci.cancel();
         } else if (!com.chi__you.cuisinejournal.food.CuisineVanillaBonuses.applyingItem()) {
             ItemStack serving=com.chi__you.cuisinejournal.food.PlacedFoodConsumption.vanillaServing((FoodData)(Object)this);
+            if(serving.isEmpty()&&com.chi__you.cuisinejournal.food.CuisineEffectAdapters.nativeFoodUse(cuisinejournal$player))
+                serving=com.chi__you.cuisinejournal.food.FoodUseContext.current();
             if(!serving.isEmpty()) {
                 var adjusted=com.chi__you.cuisinejournal.food.CuisineVanillaBonuses.calculate(nutrition,saturation,serving);
                 foodLevel=Math.min(VanillaSkillNutrition.hungerCap(cuisinejournal$player),foodLevel+adjusted.nutrition());
@@ -81,26 +86,20 @@ public abstract class FoodDataMixin implements VanillaSkillNutrition.NutritionOw
         }
     }
 
-    @Redirect(method="eat(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V",
-            at=@At(value="INVOKE",target="Lnet/minecraft/world/item/ItemStack;getFoodProperties(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/food/FoodProperties;",remap=false),remap=false)
-    private net.minecraft.world.food.FoodProperties cuisinejournal$itemProperties(ItemStack stack,net.minecraft.world.entity.LivingEntity entity) {
-        if(entity instanceof Player player)cuisinejournal$player=player;
-        return com.chi__you.cuisinejournal.food.CuisineVanillaBonuses.itemProperties(stack,entity);
-    }
-
-    @Redirect(method="eat(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V",
-            at=@At(value="INVOKE",target="Lnet/minecraft/world/food/FoodData;eat(IF)V",remap=true),remap=false)
-    private void cuisinejournal$itemNutrition(FoodData data,int nutrition,float saturation) {
-        com.chi__you.cuisinejournal.food.CuisineVanillaBonuses.itemApplication(()->data.eat(nutrition,saturation));
-    }
-
-    @Inject(method = "eat(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;)V",
-            at = @At("HEAD"), cancellable = true)
-    private void cuisinejournal$ignoreVanillaFoodItem(Item item, ItemStack stack, CallbackInfo ci) {
-        com.chi__you.cuisinejournal.food.PlacedFoodConsumption.foodApplied(
-                (FoodData) (Object) this, stack, item);
-        if (CuisineFoodRuntime.activeForCurrentThread()) {
-            ci.cancel();
+    @Inject(method = "eat(Lnet/minecraft/world/food/FoodProperties;)V", at = @At("HEAD"), cancellable = true)
+    private void cuisinejournal$consumeFoodComponent(net.minecraft.world.food.FoodProperties properties, CallbackInfo ci) {
+        com.chi__you.cuisinejournal.food.PlacedFoodConsumption.foodApplied((FoodData)(Object)this);
+        if (CuisineFoodRuntime.activeForCurrentThread()) ci.cancel();
+        else if(!com.chi__you.cuisinejournal.food.CuisineVanillaBonuses.applyingItem()){
+            ItemStack serving=com.chi__you.cuisinejournal.food.PlacedFoodConsumption.vanillaServing((FoodData)(Object)this);
+            if(!serving.isEmpty()){
+                var adjusted=com.chi__you.cuisinejournal.food.CuisineVanillaBonuses.calculate(properties.nutrition(),
+                        com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties),serving);
+                foodLevel=Math.min(VanillaSkillNutrition.hungerCap(cuisinejournal$player),foodLevel+adjusted.nutrition());
+                saturationLevel=Math.min(Math.min(foodLevel,VanillaSkillNutrition.saturationCap(cuisinejournal$player)),
+                        saturationLevel+adjusted.nutrition()*adjusted.saturationModifier()*2);
+                ci.cancel();
+            }
         }
     }
 
@@ -114,12 +113,14 @@ public abstract class FoodDataMixin implements VanillaSkillNutrition.NutritionOw
         }
     }
 
-    @ModifyArg(method="eat(IF)V",at=@At(value="INVOKE",target="Ljava/lang/Math;min(II)I"),index=1)
-    private int cuisinejournal$hungerCap(int original) { return Math.max(original,VanillaSkillNutrition.hungerCap(cuisinejournal$player)); }
+    @ModifyArg(method="add",at=@At(value="INVOKE",target="Lnet/minecraft/util/Mth;clamp(III)I"),index=2)
+    private int cuisinejournal$hungerCap(int original) {
+        return VanillaSkillNutrition.hungerCap(cuisinejournal$player);
+    }
 
-    @Redirect(method="eat(IF)V",at=@At(value="INVOKE",target="Ljava/lang/Math;min(FF)F"))
-    private float cuisinejournal$saturationCap(float amount,float food) {
-        return Math.min(amount,Math.min(food,VanillaSkillNutrition.saturationCap(cuisinejournal$player)));
+    @ModifyArg(method="add",at=@At(value="INVOKE",target="Lnet/minecraft/util/Mth;clamp(FFF)F"),index=2)
+    private float cuisinejournal$saturationCap(float food) {
+        return Math.min(food,VanillaSkillNutrition.saturationCap(cuisinejournal$player));
     }
 
     @Inject(method="needsFood",at=@At("HEAD"),cancellable=true)
@@ -134,8 +135,13 @@ public abstract class FoodDataMixin implements VanillaSkillNutrition.NutritionOw
     @ModifyConstant(method="tick",constant=@Constant(intValue=20))
     private int cuisinejournal$fullFood(int original) { return VanillaSkillNutrition.hungerCap(cuisinejournal$player); }
 
-    @ModifyArg(method="tick",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Player;heal(F)V",ordinal=0),index=0)
-    private float cuisinejournal$saturatedHealing(float amount) {
-        return amount*VanillaSkillNutrition.recovery(cuisinejournal$player);
+    @WrapMethod(method="tick")
+    private void cuisinejournal$healingScope(Player player, Operation<Void> original) {
+        SaturatedHealingScope.during(player, () -> original.call(player));
+    }
+
+    @Inject(method="tick",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Player;heal(F)V",ordinal=0))
+    private void cuisinejournal$markSaturatedHealing(Player player, CallbackInfo ci) {
+        SaturatedHealingScope.mark(player);
     }
 }

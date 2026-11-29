@@ -41,7 +41,7 @@ public final class TodayDishTest {
         check(Toml.read(Toml.write(config,List.of()),ServerConfig.class).todayDish.groups.isEmpty(),
                 "empty whitelist survives save and reload instead of restoring defaults");
         var state=new TodayDishState();state.visit(nether);state.select(4,high);
-        var restored=TodayDishState.load(state.save(new CompoundTag()));
+        var restored=TodayDishState.load(state.save(new CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current()));
         check(restored.day()==4&&restored.dish().equals(high)&&restored.visited().contains(nether),"selection and visits survive restart");
         check(ProductionQuality.stars(4,true)==5&&ProductionQuality.stars(5,true)==5&&ProductionQuality.stars(0,true)==1,
                 "today adds a star and respects five-star ceiling");

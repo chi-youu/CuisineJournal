@@ -16,7 +16,7 @@ public final class YoukaiCookingProduction {
     private record Completion(BlockEntity owner, ProductionLedger.Batch batch) {}
     private static final ProductionFrames<Deque<Completion>> COMPLETIONS=ProductionFrames.stack();
     private YoukaiCookingProduction() {}
-    private static String identity(ItemStack stack){return stack.isEmpty()?"":BuiltInRegistries.ITEM.getKey(stack.getItem())+"|"+Objects.toString(stack.getTag(),"");}
+    private static String identity(ItemStack stack){return stack.isEmpty()?"":BuiltInRegistries.ITEM.getKey(stack.getItem())+"|"+Objects.toString(com.chi__you.cuisinejournal.data.StackData.read(stack),"");}
     private static ProductionLedger ledger(BlockEntity be){return ProductionLedger.load(be.getPersistentData().getCompound(KEY));}
     private static void save(BlockEntity be,ProductionLedger ledger){be.getPersistentData().put(KEY,ledger.save());be.setChanged();}
     public static void inputBefore(BlockEntity be) {

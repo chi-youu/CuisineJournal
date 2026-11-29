@@ -39,6 +39,9 @@
 !/docs/BUILDING.md
 !/docs/REPOSITORY_PREPARATION.md
 !/docs/UNIFICATION.md
+!/docs/NEOFORGE_MIGRATION.md
+!/docs/DEFERRED_COMPAT.json
+!/docs/NEOFORGE_TEST_INVENTORY.json
 !/docs/third-party/
 
 **/build/

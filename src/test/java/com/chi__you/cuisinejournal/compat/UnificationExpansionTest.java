@@ -9,7 +9,7 @@ import static com.chi__you.cuisinejournal.compat.UnificationContent.id;
 public final class UnificationExpansionTest {
     private static int checks;
     public static void main(String[] args)throws Exception{
-        var rules=JsonParser.parseString(Files.readString(Path.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
+        var rules=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
         Set<ResourceLocation> all=new HashSet<>();
         for(var row:rules.entrySet())row.getValue().getAsJsonObject().getAsJsonArray("items").forEach(v->all.add(id(v.getAsString())));
         all.addAll(Set.of(id("crockpot:onion_seeds"),id("crockpot:garlic_seeds"),id("jellyfishing:pineapple_seeds"),id("pineapple_delight:pineapple_crop")));
@@ -76,7 +76,7 @@ public final class UnificationExpansionTest {
                             var p=name.split("/",5);var item=ResourceLocation.tryParse(p[1]+":"+p[4].substring(0,p[4].length()-5));
                             if(item!=null)items.add(item);
                         }
-                        if(!name.matches("data/[^/]+/recipes/.+[.]json"))continue;
+                        if(!name.matches("data/[^/]+/recipe/.+[.]json"))continue;
                         try(var input=jar.getInputStream(entry)){
                             var p=name.split("/",4);var key=ResourceLocation.tryParse(p[1]+":"+p[3].substring(0,p[3].length()-5));
                             if(key!=null)recipes.put(key,JsonParser.parseReader(new java.io.InputStreamReader(input,java.nio.charset.StandardCharsets.UTF_8)));
@@ -92,11 +92,13 @@ public final class UnificationExpansionTest {
                 "cosmopolitan:tub_injecting/condensed_milk_bottle","cosmopolitan:general/condensed_milk_bucket_from_bottle",
                 "kitchenkarrot:acorn","minecraft:acorn_from_oak_sapling_stonecutting","onion_onion:cutting/onion"))
             if(originals.containsKey(id(key)))check(recipes.containsKey(id(key)),"installed retained production/serving channel "+key);
-        for(String key:List.of("ubesdelight:minecraft/crafting/garlic_from_garlic_chop","veggiesdelight:recipes/compat/ubesdelight/garlic_convert"))
+        for(String key:List.of("ubesdelight:minecraft/crafting/garlic_from_garlic_chop","veggiesdelight:recipe/compat/ubesdelight/garlic_convert"))
             if(originals.containsKey(id(key)))check(!recipes.containsKey(id(key)),"installed garlic reverse/self loop gone "+key);
         if(originals.containsKey(id("veggiesdelight:cutting/garlic_clove_from_cutting")))
             check(originals.get(id("veggiesdelight:cutting/garlic_clove_from_cutting")).equals(recipes.get(id("veggiesdelight:cutting/garlic_clove_from_cutting"))),"selected garlic cutting preserves three cloves and original tool");
-        check(plan.replace(id("environmental:cherries")).equals(id("vinery:cherry")),"actual plural cherry item selected");
+        if(items.contains(id("environmental:cherries"))&&items.contains(id("vinery:cherry")))
+            check(plan.replace(id("environmental:cherries")).equals(id("vinery:cherry")),"actual plural cherry item selected");
+        else check(!plan.replacements().containsKey(id("environmental:cherries")),"absent cherry member is never invented by installed-host unification");
         check(plan.replace(id("youkaishomecoming:ice_cube")).equals(id("youkaishomecoming:ice_cube")),"actual singular ice cube selected");
     }
     private static void put(Map<ResourceLocation,JsonElement> recipes,String key,String json){recipes.put(id(key),JsonParser.parseString(json));}

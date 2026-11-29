@@ -1,0 +1,7 @@
+{
+  "required_mods":["kaleidoscope_tavern"],"priority":-100,
+  "workstations":[
+    {"block":"kaleidoscope_tavern:barrel","adapter":"auto","method":"kaleidoscope_tavern:barrel","recipe_types":["kaleidoscope_tavern:barrel"],"capabilities":["item_input","fluid_input","item_output","timed_processing","right_click_take","direct_interaction"]},
+    {"block":"kaleidoscope_tavern:pressing_tub","adapter":"auto","method":"kaleidoscope_tavern:pressing_tub","recipe_types":["kaleidoscope_tavern:pressing_tub"],"capabilities":["item_input","fluid_input","fluid_output","direct_interaction"]}
+  ]
+}

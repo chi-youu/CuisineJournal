@@ -19,10 +19,10 @@ public abstract class JeedEffectDescriptionMixin {
     @Shadow @Final protected MobEffectInstance effect;
     @Inject(method="getDescription()Ljava/util/List;",at=@At("HEAD"),cancellable=true,remap=false)
     private void cuisinejournal$description(CallbackInfoReturnable<List<FormattedText>> cir) {
-        var id=BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect());
+        var id=com.chi__you.cuisinejournal.food.EffectAccess.id(effect.getEffect().value());
         String key=CuisineEffectAdapters.descriptionKey(id,true);
         if(key!=null)cir.setReturnValue(Minecraft.getInstance().font.getSplitter().splitLines(
-                Component.translatable(CuisineFoodClientState.active() ? key : effect.getEffect().getDescriptionId()+".description"),
+                Component.translatable(CuisineFoodClientState.active() ? key : effect.getEffect().value().getDescriptionId()+".description"),
                 140,net.minecraft.network.chat.Style.EMPTY));
     }
 }

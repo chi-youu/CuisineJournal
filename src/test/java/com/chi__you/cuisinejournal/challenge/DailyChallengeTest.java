@@ -41,7 +41,7 @@ public final class DailyChallengeTest {
                     &&d.rewards().cookingXp()==40),"each generated daily challenge adds configured items alongside cooking XP");
             config.challenges.dailyRewardItems.clear();
             var rewardHistory=new DailyChallengeHistory();rewardHistory.select(12,rewarded);
-            check(DailyChallengeHistory.load(rewardHistory.save(new CompoundTag())).tasks().equals(rewarded),
+            check(DailyChallengeHistory.load(rewardHistory.save(new CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current())).tasks().equals(rewarded),
                     "daily item rewards freeze with the day's definitions and survive restart and config changes");
             check(ChallengeReward.parseItem("minecraft:bread 0")==null&&ChallengeReward.parseItem("minecraft:bread -1")==null
                     &&ChallengeReward.parseItem("minecraft:bread nope")==null&&ChallengeReward.parseItem("minecraft:bread 2 extra")==null,
@@ -72,7 +72,7 @@ public final class DailyChallengeTest {
             check(true,"food consumption goal remains inclusive 25..40");
             var profile=new CulinaryProfile(new UUID(1,2));profile.method(used).recordPreparation(1,3,today);
             var history=new DailyChallengeHistory();history.include(profile);history.select(12,full);
-            var saved=DailyChallengeHistory.load(history.save(new CompoundTag()));
+            var saved=DailyChallengeHistory.load(history.save(new CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current()));
             check(saved.day()==12&&saved.tasks().equals(full)&&saved.methods().equals(Set.of(used.id())),"daily definitions and used method history survive save/restart");
             saved.record(unused);check(saved.tasks().equals(full),"new method cannot reroll frozen tasks");
             var state=new ChallengeState(1);state.start(0,0);

@@ -19,11 +19,11 @@ public final class CompatibilityArchitectureTest {
         check(!HostClasses.matches(null,Base.class.getName()),"null optional host is absent");
         check(!HostClasses.matches(new Base(),"missing.optional.mod.Class"),"absent host matching never loads that class");
         check(!HostClasses.matches(new Base(),Child.class.getName()),"base class does not masquerade as derived host");
-        try(var files=Files.walk(Path.of("src/main/java/"+ROOT))){
+        try(var files=Files.walk(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/"+ROOT))){
             for(var file:files.filter(p->p.toString().endsWith(".java")).toList())
                 check(!file.getFileName().toString().matches("B[0-9]{3}.*"),"runtime source named by domain, not installation batch: "+file);
         }
-        var config=JsonParser.parseString(Files.readString(Path.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
+        var config=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
         check(config.get("plugin").getAsString().equals("com.chi__you.cuisinejournal.compat.CuisineMixinPlugin"),
                 "optional adapter contract gate is registered");
         check(!calls("food/CuisineGameplayRules","client/ClientJournalState","rules")
@@ -41,13 +41,33 @@ public final class CompatibilityArchitectureTest {
             counts.merge(domain,1,Integer::sum);
             check(names.add(name),"unique Mixin registration: "+name);
             String path=name.replace('.','/');
-            check(Files.isRegularFile(Path.of("src/main/java/"+ROOT+"mixin/"+path+".java")),"registered source exists: "+name);
+            check(Files.isRegularFile(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/"+ROOT+"mixin/"+path+".java")),"registered source exists: "+name);
             check(own("mixin/"+path).name.equals(ROOT+"mixin/"+path),"registered compiled class exists: "+name);
         }
-        check(names.size()==231,"original identities, notification bridges and verified food-host adapters registered");
-        try(var files=Files.walk(Path.of("src/main/java/"+ROOT+"mixin"))){
+        var retained=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("docs/DEFERRED_COMPAT.json"))).getAsJsonArray();
+        Set<String> accounted=new HashSet<>(names);
+        for(var raw:retained){
+            var row=raw.getAsJsonObject();String name=row.get("mixin").getAsString();
+            check(names.contains(name)==row.get("status").getAsString().startsWith("registered-"),"adapter registration agrees with migration inventory: "+name);
+            boolean removed=row.get("status").getAsString().equals("removed-absent-host-user-approved");
+            check(Files.isRegularFile(com.chi__you.cuisinejournal.PortTestPaths.of(row.get("source").getAsString()))!=removed,"original adapter source retained or explicitly removed with user approval: "+name);
+            if(removed)check(!names.contains(name)&&row.has("absentTargets")&&row.has("removalReason"),"removed adapters retain explicit absent-host evidence: "+name);
+            accounted.add(name);
+        }
+        Set<String> platformAdditions=Set.of("food.BlockInteractionAccess","food.SaturatedHealingMixin","production.FluidCapabilityOwnershipMixin",
+                "production.LetsDoJamProductionMixin","production.LetsDoCheeseProductionMixin","production.LetsDoCauldronProductionMixin",
+                "production.YoukaiKettleProductionMixin","speed.YoukaiCookingSpeedMixin","speed.YoukaiKettleSpeedMixin","production.LetsDoMincerProductionMixin",
+                "production.LetsDoFondueInsertionMixin","production.LetsDoFondueServingMixin",
+                "production.FarmStoveGrillProductionMixin","production.FarmStoveGrillDeliveryMixin",
+                "production.HerbalTeaCupStorageMixin","production.LetsDoBeerDeliveryMixin","production.CampingGrillRemovalMixin","production.CopperPotDeliveryMixin",
+                "production.KaleidoscopeSteamerProductionMixin","speed.KaleidoscopePotSpeedMixin",
+                "food.HerbalLastDrinkMixin","food.KarrotLastDrinkMixin","production.SiloRetrievalRepairMixin");
+        check(names.containsAll(platformAdditions),"new platform and rewritten host bridges are registered");
+        accounted.removeAll(platformAdditions);
+        check(accounted.size()==231,"every original identity accounted for, including explicit pending host migrations");
+        try(var files=Files.walk(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/"+ROOT+"mixin"))){
             for(var file:files.filter(path->path.toString().endsWith(".java")).toList()){
-                String registered=Path.of("src/main/java/"+ROOT+"mixin").relativize(file).toString()
+                String registered=com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/"+ROOT+"mixin").relativize(file).toString()
                         .replace('\\','.').replace('/','.').replace(".java","");
                 check(names.contains(registered),"every migrated Mixin is registered: "+file);
             }

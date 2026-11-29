@@ -14,7 +14,7 @@ import java.util.List;
 @Pseudo
 @Mixin(targets="com.jkvin114.displaydelight.block.AbstractItemBlock",remap=false)
 public abstract class DisplayFoodDropsMixin {
-    @Inject(method="m_49635_",at=@At("RETURN"),cancellable=true,remap=false)
+    @Inject(method="getDrops",at=@At("RETURN"),cancellable=true,remap=false)
     private void cuisinejournal$inherit(BlockState state,LootParams.Builder params,CallbackInfoReturnable<List<ItemStack>> cir){
         var origin=params.getOptionalParameter(LootContextParams.ORIGIN);if(origin==null)return;
         cir.setReturnValue(DisplayFoodStorage.drops(params.getLevel(),BlockPos.containing(origin),state,cir.getReturnValue()));

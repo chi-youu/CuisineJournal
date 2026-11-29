@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="com.github.L_Ender.cataclysm.blockentities.AltarOfAmethyst_Block_Entity",remap=false)
 public abstract class AmethystProductionMixin {
-    @Inject(method="cookTick",at=@At("HEAD"),remap=false)
+    @Inject(method="cookingTick",at=@At("HEAD"),remap=false)
     private static void cuisinejournal$begin(Level level,BlockPos pos,BlockState state,@Coerce Object be,CallbackInfo ci){ProductionTracker.beginCooking((net.minecraft.world.level.block.entity.BlockEntity)be);}
-    @Inject(method="cookTick",at=@At("RETURN"),remap=false)
+    @Inject(method="cookingTick",at=@At("RETURN"),remap=false)
     private static void cuisinejournal$end(Level level,BlockPos pos,BlockState state,@Coerce Object be,CallbackInfo ci){ProductionTracker.endCooking((net.minecraft.world.level.block.entity.BlockEntity)be);}
 }

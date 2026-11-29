@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(ItemStack.class)
 public abstract class AquaItemStackMixin {
+    // Native custom food use shares the same balanced consumption/effect scopes as placed food.
     @Redirect(method = "finishUsingItem", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/item/Item;finishUsingItem(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack cuisinejournal$wrapAquaFinish(Item item, ItemStack stack, Level level,
@@ -37,9 +38,9 @@ public abstract class AquaItemStackMixin {
                 ItemStack result=item.finishUsingItem(stack, level, consumer);
                 com.chi__you.cuisinejournal.food.GrillingFoodCompat.finishHot(before,consumer);
                 if(com.chi__you.cuisinejournal.food.LetsDoFood.kitchenStage(before)&&consumer instanceof Player player){
-                    int oldStage=before.hasTag()?before.getTag().getInt("CustomModelData"):0;
+                    int oldStage=com.chi__you.cuisinejournal.food.LetsDoFood.kitchenStageIndex(before);
                     for(int i=0;i<player.getInventory().getContainerSize();i++){var next=player.getInventory().getItem(i);
-                        if(ItemStack.isSameItem(next,before)&&next.hasTag()&&next.getTag().getInt("CustomModelData")==oldStage+1
+                        if(ItemStack.isSameItem(next,before)&&com.chi__you.cuisinejournal.food.LetsDoFood.kitchenStageIndex(next)==oldStage+1
                                 &&i<oldSlots.size()&&next!=oldSlots.get(i)
                                 &&com.chi__you.cuisinejournal.culinary.MealStamp.read(next)==null)
                             player.getInventory().setItem(i,com.chi__you.cuisinejournal.food.LetsDoFood.preserveStage(before,next));

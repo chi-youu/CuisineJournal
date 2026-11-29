@@ -51,9 +51,7 @@ public final class CuisineEffectsTest {
     }
     private static void nativeFoodClassificationTests() throws Exception {
         net.minecraft.SharedConstants.tryDetectVersion();
-        var bootstrap=net.minecraft.server.Bootstrap.class.getDeclaredField("isBootstrapped");
-        bootstrap.setAccessible(true);bootstrap.setBoolean(null,true);
-        net.minecraft.core.registries.BuiltInRegistries.bootStrap();
+        net.minecraft.server.Bootstrap.bootStrap();
         for(var item:List.of(net.minecraft.world.item.Items.POTION,net.minecraft.world.item.Items.SPLASH_POTION,
                 net.minecraft.world.item.Items.LINGERING_POTION,net.minecraft.world.item.Items.MILK_BUCKET))
             check(!CuisineEffectAdapters.isNativeFood(new net.minecraft.world.item.ItemStack(item),null),"non-food use stays outside food effect suppression: "+item);
@@ -70,13 +68,13 @@ public final class CuisineEffectsTest {
         serving.effectReserves().put(nativeId,new FoodEffectReserve(1,400));
         serving.effectReserves().put(flavorId,new FoodEffectReserve(0,300));
         serving.markOwned(nativeId);serving.markTriggered(flavorId);serving.initializeEffects();
-        var saved=serving.save();
+        var saved=serving.save(com.chi__you.cuisinejournal.PortTestRegistries.current());
         check(!saved.contains("effect_scope"),"all reserves are flavor-only without a legacy source-mode marker");
-        var current=CuisineFoodEntry.read(saved);
+        var current=CuisineFoodEntry.read(saved,com.chi__you.cuisinejournal.PortTestRegistries.current());
         check(current.effectReserves().size()==2&&current.effectsInitialized(),"flavor reserves persist without reinitializing");
         check(current.ownsEffect(nativeId)&&current.wasTriggered(flavorId),"effect ownership and one-shot history persist");
         check(current.remainingTicks()==600&&current.slotCost()==1,"persistence retains lifetime and capacity");
-        check(current.save().equals(saved),"flavor reserve serialization is stable on repeated round trips");
+        check(current.save(com.chi__you.cuisinejournal.PortTestRegistries.current()).equals(saved),"flavor reserve serialization is stable on repeated round trips");
     }
     private static void combatTimingTests() throws Exception {
         var timing = new FoodCombatTiming();
@@ -109,10 +107,10 @@ public final class CuisineEffectsTest {
         check(calls(events,"enteredCombat","enter")&&calls(events,"tick","ready")&&calls(events,"tick","warmHeart"),
                 "combat entry and regeneration share the grace timer and warm heart check");
         var saturation=compiled("mixin/food/SaturationCombatMixin");
-        check(calls(saturation,"cuisinejournal$saturation","applySaturation")&&calls(saturation,"cuisinejournal$saturation","cancel"),
+        check(calls(saturation,"cuisinejournal$saturation","applySaturation")&&calls(saturation,"cuisinejournal$saturation","setReturnValue"),
                 "saturation replaces native hunger restoration only when adapted");
         var warmth=compiled("mixin/food/BrewinWarmHeartMixin");
-        check(calls(warmth,"cuisinejournal$warmHeart","activeForCurrentThread")&&calls(warmth,"cuisinejournal$warmHeart","cancel"),
+        check(calls(warmth,"cuisinejournal$warmHeart","activeForCurrentThread")&&calls(warmth,"cuisinejournal$warmHeart","setReturnValue"),
                 "warm heart suppresses native saturation healing in Valheim only");
         var saturationId=ResourceLocation.parse("minecraft:saturation");
         var warmId=ResourceLocation.parse("brewinandchewin:sweet_heart");
@@ -129,7 +127,7 @@ public final class CuisineEffectsTest {
             if(jar!=null)try(var archive=new java.util.jar.JarFile(jar.toFile());
                     var input=archive.getInputStream(archive.getJarEntry("umpaz/brewinandchewin/common/effect/SweetHeartEffect.class"))) {
                 var target=new ClassNode();new ClassReader(input).accept(target,0);
-                check(target.methods.stream().anyMatch(m->m.name.equals("m_6742_")&&m.desc.equals("(Lnet/minecraft/world/entity/LivingEntity;I)V")),
+                check(target.methods.stream().anyMatch(m->m.name.equals("applyEffectTick")&&m.desc.equals("(Lnet/minecraft/world/entity/LivingEntity;I)Z")),
                         "optional warm heart mixin matches installed host method descriptor");
             }
         }

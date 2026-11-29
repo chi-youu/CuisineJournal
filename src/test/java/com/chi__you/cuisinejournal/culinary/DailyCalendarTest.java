@@ -25,7 +25,7 @@ public final class DailyCalendarTest {
         check(calendar.observe(21999,false,99).day()==8,"upgrade preserves existing daily period even if legacy game time differs");
         check(calendar.observe(24000,false,99).day()==9,"sleep skipping 4 AM advances daily period once");
         check(calendar.observe(24100,false,99).day()==9,"same morning does not refresh twice");
-        var reloaded=DailyCalendar.load(calendar.save(new CompoundTag()));
+        var reloaded=DailyCalendar.load(calendar.save(new CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current()));
         check(reloaded.observe(24200,false,99).day()==9,"restart keeps calendar period and high-water mark");
         check(reloaded.observe(13000,false,99).day()==9&&reloaded.observe(24000,false,99).day()==9,
                 "backward time edits cannot recreate already completed day rewards");
@@ -75,7 +75,7 @@ public final class DailyCalendarTest {
         check(after==before+1&&profile.experimentationXpOn(after)==0&&profile.meal(dish).preparedOnDay(after)==0
                 &&profile.claimSocialReward(after,dish,config).multiplier()==1,"sleep resets all three budgets on one shared day");
         var saved=CulinaryProfile.load(profile.playerId(),profile.save());
-        var restored=DailyCalendar.load(calendar.save(new CompoundTag()));
+        var restored=DailyCalendar.load(calendar.save(new CompoundTag(), com.chi__you.cuisinejournal.PortTestRegistries.current()));
         check(restored.observe(24001,false,1200).day()==after&&saved.claimSocialReward(after,dish,config).multiplier()==1,
                 "restart preserves shared calendar and social usage");
         var slow=new DailyCalendar();slow.observe(1000,false,0);

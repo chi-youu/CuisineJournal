@@ -1,6 +1,7 @@
 // Regression entry points stay explicit so existing task names remain stable.
 def regressionTests = [
     verifyFoodMath: 'com.chi__you.cuisinejournal.food.CuisineFoodMathTest',
+    verifyFoodQualityBonuses: 'com.chi__you.cuisinejournal.food.FoodQualityBonusesTest',
     verifySolMigration: 'com.chi__you.cuisinejournal.food.CuisineSolMigrationTest',
     verifyJournalBrowser: 'com.chi__you.cuisinejournal.network.JournalBrowserTest',
     verifyDishExclusionRules: 'com.chi__you.cuisinejournal.recipe.DishExclusionRuleTest',

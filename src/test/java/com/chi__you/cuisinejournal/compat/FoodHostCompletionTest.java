@@ -31,8 +31,8 @@ public final class FoodHostCompletionTest {
         for(boolean garlic:List.of(false,true))for(int remaining=1;remaining<=7;remaining++){
             var food=ProcedurePlacedFoods.dumplingNutrition(remaining,garlic);
             int raw=remaining>=6?5:remaining>=3?6:8;float gain=remaining>=6?7F:remaining>=3?8.4F:14.4F;
-            check(food.getNutrition()==raw+(garlic?1:0),"native dumpling nutrition for remaining "+remaining);
-            check(Math.abs(food.getNutrition()*food.getSaturationModifier()*2-gain)<.0001,"garlic raises hunger only, not saturation");
+            check(food.nutrition()==raw+(garlic?1:0),"native dumpling nutrition for remaining "+remaining);
+            check(Math.abs(food.nutrition()*com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(food)*2-gain)<.0001,"garlic raises hunger only, not saturation");
         }
         ledgerTransfers();
         check(ProcedurePlacedFoods.nutritionIncrement(22,24,24)==5,"native hunger read below extended cap is bounded to 19");
@@ -50,9 +50,14 @@ public final class FoodHostCompletionTest {
             var rule=ProcedurePlacedFoods.rule(id("festive_delight:festive_chicken_stage_"+stage));
             check(rule!=null&&rule.remaining()==4-stage&&!rule.direct(),"festive chicken serves four bowls through an event");
         }
-        var declarations=JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/cookingforblockheads.json"))).getAsJsonObject();
+        var declarations=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/cookingforblockheads.json"))).getAsJsonObject();
         var defs=WorkstationDefinitions.resolve(List.of(new WorkstationDefinitions.RuleFile(id("test:kitchen"),"test",declarations)),mod->true);
-        check(!defs.get(id("cookingforblockheads:oven")).capabilities().contains(WorkstationDefinitions.Capability.TIMED_PROCESSING),"oven explicitly has no speed support");
+        for(var color:net.minecraft.world.item.DyeColor.values()){
+            check(!defs.get(id("cookingforblockheads:"+color.getSerializedName()+"_oven")).capabilities().contains(WorkstationDefinitions.Capability.TIMED_PROCESSING),"each native dyed oven explicitly has no speed support");
+            var table=defs.get(id("cookingforblockheads:"+color.getSerializedName()+"_cooking_table"));
+            check(table!=null&&table.method().equals(id("minecraft:crafting"))&&table.acceptsRecipe(id("minecraft:crafting"))&&table.capabilities().containsAll(Set.of(WorkstationDefinitions.Capability.ITEM_INPUT,WorkstationDefinitions.Capability.ITEM_OUTPUT,WorkstationDefinitions.Capability.MENU_TAKE)),"each native dyed cooking table has explicit crafting capabilities");
+        }
+        check(!defs.containsKey(id("cookingforblockheads:oven")),"removed uncolored oven does not install a phantom workstation");
         check(defs.get(id("cookingforblockheads:toaster")).capabilities().contains(WorkstationDefinitions.Capability.TIMED_PROCESSING),"toaster native wait participates in speed");
         check(WorkstationDefinitions.resolve(List.of(new WorkstationDefinitions.RuleFile(id("test:kitchen"),"test",declarations)),mod->false).isEmpty(),"absent kitchen does not install phantom workstations");
         var recipes=own("com/chi__you/cuisinejournal/recipe/DynamicIngredientRecipes");
@@ -60,6 +65,12 @@ public final class FoodHostCompletionTest {
         var tracker=own("com/chi__you/cuisinejournal/tracking/ProductionTracker");
         check(calls(tracker,"prepare","rawProcessing"),"actual raw fish extraction cannot earn cooking credit");
         check(literals(tracker).contains("net.firemuffin303.thaidelight.common.menu.MortarMenu")&&literals(tracker).contains("mortar"),"mortar keeps native result slot but records its real method");
+        var drops=own("com/chi__you/cuisinejournal/tracking/PlacedFoodDrops");
+        for(var method:drops.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call)
+            check(!call.owner.endsWith("/CookingRewards")&&!call.owner.endsWith("/ProgressionService")
+                    &&!call.name.equals("claimBatch"),"destruction inheritance has no quality roll or cooking reward side effect");
+        check(calls(own("com/chi__you/cuisinejournal/food/PlacedFoodConsumption"),"itemEntitySpawned","spawned"),"real spawn observer connects native direct drops to stamp scope");
+        check(calls(own("com/chi__you/cuisinejournal/forge/ForgeEventBridge"),"onFoodBlockBroken","supports"),"break event retains supported stamps until actual removal, including canceled breaks");
         installed(System.getenv("CUISINEJOURNAL_COMPAT_MODS"));
         System.out.println("FoodHostCompletionTest: "+checks+" checks passed");
     }
@@ -80,68 +91,45 @@ public final class FoodHostCompletionTest {
     private static void installed(String directory)throws Exception{
         if(directory==null){System.out.println("SKIPPED: installed food host bytecode contracts");return;}
         var classes=new HashMap<String,ClassNode>();
-        var wanted=Set.of("cookingforblockheads","dumplings_delight","undergardendelight","muffins_thaidelight","aquaculture","aetherdelight","abnormals_delight","displaydelight","jellyfishingdelight","slime_delight","festive_delight","vanillacookbook","natures_delight","veggiesdelight");
-        var snapshot=JsonParser.parseString(Files.readString(Path.of("docs/compatibility/installed.json"))).getAsJsonObject();
-        for(var raw:snapshot.getAsJsonArray("jars")){var row=raw.getAsJsonObject();boolean read=false;
-            for(var mod:row.getAsJsonArray("mods"))if(wanted.contains(mod.getAsJsonObject().get("id").getAsString()))read=true;
-            if(!read)continue;Path file=Path.of(directory,row.get("file").getAsString());
-            try(var jar=new JarFile(file.toFile())){for(var entry:Collections.list(jar.entries()))if(entry.getName().endsWith(".class"))
-                try(var input=jar.getInputStream(entry)){var type=new ClassNode();new ClassReader(input).accept(type,0);classes.put(type.name,type);}}
+        var markers=List.of("net/blay09/mods/cookingforblockheads/block/entity/OvenBlockEntity", "com/jkvin114/displaydelight/events/InterationManager",
+                "net/toopa/festivedelight/procedures/ChickenEatProcedure", "net/mcreator/undergardendelight/procedures/BlisterberryPieOnBlockRightClickedProcedure",
+                "com/teamabnormals/abnormals_delight/common/item/CakeSliceItem", "com/morallenplay/vanillacookbook/block/BrownieTrayBlock", "net/hibiscus/naturesdelight/ManakishBlock");
+        try(var paths=Files.list(Path.of(directory))){
+            for(var file:paths.filter(path->path.toString().endsWith(".jar")).sorted().toList())try(var jar=new JarFile(file.toFile())){
+                for(var legacy:List.of("club/someoneice/jellyfishingdelight/block/KrabbyPatty", "net/mcreator/slimedelight/block/GrassBlockCake1Block",
+                        "net/firemuffin303/thaidelight/common/menu/MortarMenu$MortarResultSlot", "com/tyxcnjiu/main/dumplingsdelight/block/DumplingMedleyBlock"))
+                    if(jar.getJarEntry(legacy+".class")!=null)throw new AssertionError("Additional food host needs a reviewed Neo ABI: "+legacy+" in "+file);
+                if(markers.stream().noneMatch(name->jar.getJarEntry(name+".class")!=null))continue;
+                for(var entry:Collections.list(jar.entries()))if(entry.getName().endsWith(".class"))
+                    try(var input=jar.getInputStream(entry)){var type=new ClassNode();new ClassReader(input).accept(type,0);classes.put(type.name,type);}
+            }
         }
-        for(var pair:Map.of("BlockheadsCraftProductionMixin","menu/inventory/InventoryCraftBook",
-                "BlockheadsOvenProductionMixin","tile/OvenBlockEntity","BlockheadsToasterProductionMixin","tile/ToasterBlockEntity").entrySet()){
+        for(var name:markers)check(classes.containsKey(name),"missing required Neo host class: "+name);
+        for(var pair:Map.of("BlockheadsCraftProductionMixin","crafting/AbstractKitchenCraftingRecipeHandler",
+                "BlockheadsOvenProductionMixin","block/entity/OvenBlockEntity","BlockheadsToasterProductionMixin","block/entity/ToasterBlockEntity").entrySet()){
             var adapter=own("com/chi__you/cuisinejournal/mixin/production/"+pair.getKey());
             var target=classes.get("net/blay09/mods/cookingforblockheads/"+pair.getValue());
             check(target!=null&&OptionalMixinContracts.incompatibility(adapter,target,classes::get)==null,"actual kitchen hooks/fields/arguments match "+pair.getKey());
         }
-        var mortar=classes.get("net/firemuffin303/thaidelight/common/menu/MortarMenu$MortarResultSlot");
-        var breakAdapter=own("com/chi__you/cuisinejournal/mixin/production/PlacedFoodBreakDropsMixin");
-        var burger=classes.get("club/someoneice/jellyfishingdelight/block/KrabbyPatty");
-        check(OptionalMixinContracts.incompatibility(breakAdapter,burger,classes::get)==null,"native burger destruction scope matches real callback");
-        check(calls(burger,"onDestroyedByPlayer","m_7967_"),"burger really emits directly rather than through loot tables");
-        for(int stage=1;stage<=7;stage++){
-            var block=classes.get("net/mcreator/slimedelight/block/GrassBlockCake"+stage+"Block");
-            check(OptionalMixinContracts.incompatibility(breakAdapter,block,classes::get)==null,"native cake destruction callback: "+stage);
-            var procedure=classes.get("net/mcreator/slimedelight/procedures/GrassBlockCake"+stage+"DangFangKuaiBeiWanJiaPoPiShiProcedure");
-            int emissions=0;for(var method:procedure.methods)for(var instruction:method.instructions)
-                if(instruction instanceof MethodInsnNode call&&call.name.equals("m_7967_"))emissions++;
-            check(emissions==8-stage,"native cake destruction emits exactly remaining slices: "+stage);
-        }
-        var drops=own("com/chi__you/cuisinejournal/tracking/PlacedFoodDrops");
-        for(var method:drops.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call)
-            check(!call.owner.endsWith("/CookingRewards")&&!call.owner.endsWith("/ProgressionService")
-                    &&!call.name.equals("claimBatch"),"destruction inheritance has no quality roll or cooking reward side effect");
-        check(calls(own("com/chi__you/cuisinejournal/food/PlacedFoodConsumption"),"itemEntitySpawned","spawned"),"real spawn observer connects native direct drops to stamp scope");
-        check(calls(own("com/chi__you/cuisinejournal/forge/ForgeEventBridge"),"onFoodBlockBroken","supports"),"break event retains supported stamps until actual removal, including canceled breaks");
         for(var pair:Map.of("DisplayInteractionStorageMixin","com/jkvin114/displaydelight/events/InterationManager",
                 "DisplayFoodDropsMixin","com/jkvin114/displaydelight/block/AbstractItemBlock",
-                "JellyfishGrillProductionMixin","club/someoneice/jellyfishingdelight/block/GrillTile",
                 "FestiveChickenServingMixin","net/toopa/festivedelight/procedures/ChickenEatProcedure",
                 "FestiveChickenPlacementMixin","net/toopa/festivedelight/procedures/FestiveChickenPlaceProcedure").entrySet()){
             var adapter=own("com/chi__you/cuisinejournal/mixin/production/"+pair.getKey());
             check(OptionalMixinContracts.incompatibility(adapter,Objects.requireNonNull(classes.get(pair.getValue())),classes::get)==null,"real storage/grill contracts: "+pair.getKey());
         }
-        for(var pair:Map.of("JellyfishBurgerBoundsMixin","KrabbyPatty","JellyfishPlatterBoundsMixin","ColorfulKrabbyPattys").entrySet()){
-            var adapter=own("com/chi__you/cuisinejournal/mixin/food/"+pair.getKey());
-            check(OptionalMixinContracts.incompatibility(adapter,classes.get("club/someoneice/jellyfishingdelight/block/"+pair.getValue()),classes::get)==null,"native bounds repair contract: "+pair.getKey());
-        }
-        check(mortar!=null&&mortar.superName.equals("net/minecraft/world/inventory/ResultSlot"),"real mortar output inherits common extraction hooks");
-        check(mortar.methods.stream().anyMatch(m->m.name.equals("m_142406_")),"real mortar retains native consumption callback");
-        var dumplings=classes.get("com/tyxcnjiu/main/dumplingsdelight/block/DumplingMedleyBlock");
-        check(dumplings!=null&&literals(dumplings).contains(7),"actual platter has seven servings");
-        check(calls(dumplings,"takeServing","m_38705_")&&calls(dumplings,"takeServing","m_38717_"),"actual platter direct nutrition setters explain the bridge");
         for(String name:List.of("BlisterberryPie","DroopfruitPie","GloomgourdPie")){
             var procedure=classes.get("net/mcreator/undergardendelight/procedures/"+name+"OnBlockRightClickedProcedure");
-            check(procedure!=null&&calls(procedure,"execute","m_7731_")&&calls(procedure,"execute","m_38705_"),"native independent block transition/direct bite: "+name);
+            check(procedure!=null&&calls(procedure,"execute","setBlock")&&calls(procedure,"execute","setFoodLevel"),"native independent block transition/direct bite: "+name);
         }
         var nativeSlice=classes.get("com/teamabnormals/abnormals_delight/common/item/CakeSliceItem");
-        check(nativeSlice!=null&&calls(nativeSlice,"applyHealing","m_5634_"),"native slice healing stays host-owned; tooltip only adds its amount");
+        check(nativeSlice!=null&&calls(nativeSlice,"applyHealing","heal"),"native slice healing stays host-owned; tooltip only adds its amount");
         for(String block:List.of("BrownieTrayBlock","PancakeStackBlock"))
-            check(calls(classes.get("com/morallenplay/vanillacookbook/block/"+block),"eatCake","m_38707_"),"cookbook independent food uses ordinary nutrition overload: "+block);
+            check(calls(classes.get("com/morallenplay/vanillacookbook/block/"+block),"eatCake","eat"),"cookbook independent food uses ordinary nutrition overload: "+block);
         var manakish=classes.get("net/hibiscus/naturesdelight/ManakishBlock");
         check(manakish!=null&&manakish.methods.stream().anyMatch(m->m.name.equals("getMaxBites")),"native pie override must determine portion count");
         var remainder=classes.get("com/morallenplay/vanillacookbook/setup/SetRemainderRecipe");
-        check(remainder!=null&&remainder.interfaces.contains("net/minecraft/world/item/crafting/CraftingRecipe")&&remainder.methods.stream().anyMatch(m->m.name.equals("m_7527_")),"custom remainder recipe exposes actual ingredients through standard crafting contract");
+        check(remainder!=null&&remainder.interfaces.contains("net/minecraft/world/item/crafting/CraftingRecipe")&&remainder.methods.stream().anyMatch(m->m.name.equals("getIngredients")),"custom remainder recipe exposes actual ingredients through standard crafting contract");
     }
     private static Set<Object> literals(ClassNode node){var result=new HashSet<Object>();for(var method:node.methods)for(var instruction:method.instructions){
         if(instruction instanceof LdcInsnNode literal)result.add(literal.cst);if(instruction instanceof IntInsnNode value)result.add(value.operand);}return result;}

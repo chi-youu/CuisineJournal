@@ -24,16 +24,16 @@ public final class HotSpringSource {
     public static void mark(ItemEntity entity) {
         ItemStack stack=entity.getItem();if(stack.isEmpty()||marked(stack))return;
         ItemStack copy=stack.copy();CompoundTag source=new CompoundTag();UUID owner=thrower(entity);
-        if(owner!=null)source.putUUID("thrower",owner);copy.getOrCreateTag().put(KEY,source);entity.setItem(copy);
+        if(owner!=null)source.putUUID("thrower",owner);com.chi__you.cuisinejournal.data.StackData.put(copy,KEY,source);entity.setItem(copy);
     }
-    public static boolean marked(ItemStack stack){return stack.hasTag()&&stack.getTag().contains(KEY,10);}
-    public static UUID owner(ItemStack stack){return marked(stack)&&stack.getTag().getCompound(KEY).hasUUID("thrower")?stack.getTag().getCompound(KEY).getUUID("thrower"):null;}
-    public static void clean(ItemStack stack){if(marked(stack))stack.removeTagKey(KEY);}
+    public static boolean marked(ItemStack stack){return com.chi__you.cuisinejournal.data.StackData.has(stack)&&com.chi__you.cuisinejournal.data.StackData.read(stack).contains(KEY,10);}
+    public static UUID owner(ItemStack stack){return marked(stack)&&com.chi__you.cuisinejournal.data.StackData.read(stack).getCompound(KEY).hasUUID("thrower")?com.chi__you.cuisinejournal.data.StackData.read(stack).getCompound(KEY).getUUID("thrower"):null;}
+    public static void clean(ItemStack stack){if(marked(stack))com.chi__you.cuisinejournal.data.StackData.remove(stack,KEY);}
     public static java.util.Set<UUID> contributors(java.util.Collection<UUID> consumed) {
         for(UUID owner:consumed)if(owner==null)return java.util.Set.of();
         return java.util.Set.copyOf(consumed);
     }
     public static void restoreSource(ItemStack rest,ItemStack original) {
-        if(!rest.isEmpty()&&marked(original))rest.getOrCreateTag().put(KEY,original.getTag().getCompound(KEY).copy());
+        if(!rest.isEmpty()&&marked(original))com.chi__you.cuisinejournal.data.StackData.put(rest,KEY,com.chi__you.cuisinejournal.data.StackData.read(original).getCompound(KEY).copy());
     }
 }

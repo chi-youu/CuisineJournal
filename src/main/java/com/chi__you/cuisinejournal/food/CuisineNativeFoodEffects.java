@@ -15,15 +15,9 @@ public final class CuisineNativeFoodEffects {
 
     public static FoodProperties filter(ItemStack stack, FoodProperties original, boolean preserve) {
         if (original == null || preserve
-                || original.getEffects().isEmpty()) {
+                || com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(original).isEmpty()) {
             return original;
         }
-        FoodProperties.Builder builder = new FoodProperties.Builder()
-                .nutrition(original.getNutrition())
-                .saturationMod(original.getSaturationModifier());
-        if (original.isMeat()) builder.meat();
-        if (original.canAlwaysEat()) builder.alwaysEat();
-        if (original.isFastFood()) builder.fast();
-        return builder.build();
+        return FoodPropertiesAccess.withoutEffects(original);
     }
 }

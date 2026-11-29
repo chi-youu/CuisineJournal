@@ -3,9 +3,11 @@ package com.chi__you.cuisinejournal.client;
 import com.chi__you.cuisinejournal.client.journal.JournalText;
 import com.chi__you.cuisinejournal.network.Packets;
 import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementRequirements;
 import net.minecraft.advancements.AdvancementRewards;
 import net.minecraft.advancements.DisplayInfo;
-import net.minecraft.advancements.FrameType;
+import net.minecraft.advancements.AdvancementType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +20,7 @@ import java.util.Map;
 public final class JournalNotification {
     private JournalNotification() {}
 
-    public static Advancement advancement(Packets.Notify notify) {
+    public static AdvancementHolder advancement(Packets.Notify notify) {
         Component event = switch (notify.kind()) {
             case DISCOVERY -> Component.translatable("cuisinejournal.notify.discovery");
             case MASTERY_RANK -> Component.translatable("cuisinejournal.notify.mastery");
@@ -28,15 +30,27 @@ public final class JournalNotification {
             case MILESTONE -> Component.translatable("cuisinejournal.notify.milestone");
             case XP -> Component.translatable("cuisinejournal.notify.xp", notify.amount());
         };
-        Component subject = notify.subject() == null ? Component.translatable("cuisinejournal.name")
-                : JournalText.nameOf(notify.subject());
+        Component subject = subject(notify);
         ItemStack icon = notify.subject() == null ? ItemStack.EMPTY : JournalText.stackOf(notify.subject());
         if (icon.isEmpty()) icon = new ItemStack(Items.BOOK);
         // TASK avoids the challenge fanfare, so the existing sound switch remains authoritative.
         DisplayInfo display = new Display(icon, event, subject);
-        return new Advancement(ResourceLocation.parse("cuisinejournal:notification/"
+        return new AdvancementHolder(ResourceLocation.parse("cuisinejournal:notification/"
                 + notify.kind().name().toLowerCase(Locale.ROOT)),
-                null, display, AdvancementRewards.EMPTY, Map.of(), new String[0][], false);
+                new Advancement(java.util.Optional.empty(), java.util.Optional.of(display),
+                        AdvancementRewards.EMPTY, Map.of(), AdvancementRequirements.EMPTY, false));
+    }
+
+    private static Component subject(Packets.Notify notify) {
+        ResourceLocation id=notify.subject();
+        if(id==null)return Component.translatable("cuisinejournal.name");
+        String key=switch(notify.kind()){
+            case MILESTONE -> "cuisinejournal.milestone."+id.getNamespace()+"."+id.getPath();
+            case CHALLENGE -> id.getPath().startsWith("daily/")?"cuisinejournal.challenge.generated.daily.title"
+                    :"cuisinejournal.challenge."+id.getNamespace()+"."+id.getPath()+".title";
+            default -> null;
+        };
+        return key==null?JournalText.nameOf(id):Component.translatableWithFallback(key,id.getPath());
     }
 
     /** Only these ephemeral notifications replace the vanilla advancement announcement. */
@@ -44,7 +58,7 @@ public final class JournalNotification {
         private final Component heading;
 
         private Display(ItemStack icon, Component heading, Component subject) {
-            super(icon, subject, subject, null, FrameType.TASK, true, false, true);
+            super(icon, subject, subject, java.util.Optional.empty(), AdvancementType.TASK, true, false, true);
             this.heading = heading;
         }
 

@@ -1,7 +1,7 @@
 package com.chi__you.cuisinejournal.compat;
 
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.fml.ModList;
 
 /** Optional access to Compat's persisted mode. Runtime pack replacement is handled separately. */
 public final class KaleidoscopeUnificationCompat {
@@ -51,8 +51,8 @@ public final class KaleidoscopeUnificationCompat {
     }
 
     @SuppressWarnings("unchecked")
-    private static ForgeConfigSpec.ConfigValue<String> value() throws ReflectiveOperationException {
-        return (ForgeConfigSpec.ConfigValue<String>) Class.forName(
+    private static ModConfigSpec.ConfigValue<String> value() throws ReflectiveOperationException {
+        return (ModConfigSpec.ConfigValue<String>) Class.forName(
                 "com.bmt.kaleidoscope_compat.config.ForgeConfig").getField("DATAPACK_MODE").get(null);
     }
 }

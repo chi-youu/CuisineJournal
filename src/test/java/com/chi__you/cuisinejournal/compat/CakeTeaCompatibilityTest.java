@@ -12,7 +12,7 @@ import static com.chi__you.cuisinejournal.compat.UnificationContent.id;
 public final class CakeTeaCompatibilityTest {
     private static int checks;
     public static void main(String[] args)throws Exception{
-        var rules=JsonParser.parseString(Files.readString(Path.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
+        var rules=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/cuisinejournal/unification.json"))).getAsJsonObject();
         Set<ResourceLocation> all=new HashSet<>();
         rules.entrySet().forEach(e->e.getValue().getAsJsonObject().getAsJsonArray("items").forEach(v->all.add(id(v.getAsString()))));
         var plan=UnificationContent.compile(rules,true,all::contains,mod->true);
@@ -25,6 +25,19 @@ public final class CakeTeaCompatibilityTest {
         check(calls(own("food/PlacedFoodConsumption"),"food/CakeFoodCompat","eating"),"direct eating dispatches cake identity");
         check(calls(own("mixin/food/VanillaFoodPropertiesMixin"),"food/CakeFoodCompat","properties"),"catalogue and hand tooltip can inspect cake-only properties");
         check(calls(own("recipe/PlacedServingRelations"),"food/CakeFoodCompat","serving"),"whole-to-real-slice relation uses same resolver");
+        var known = own("food/DelightPlacedFoods").methods.stream()
+                .filter(method -> method.name.equals("known")).findFirst().orElseThrow();
+        var standardFoods = new HashSet<String>();
+        boolean namespaceFilter = false;
+        for (var instruction : known.instructions) {
+            if (instruction instanceof LdcInsnNode literal && literal.cst instanceof String name)
+                standardFoods.add(name);
+            if (instruction instanceof MethodInsnNode call && call.name.equals("getNamespace"))
+                namespaceFilter = true;
+        }
+        check(standardFoods.contains("vectorwing.farmersdelight.common.block.PieBlock"), "standard pie subclasses share food recognition");
+        check(standardFoods.contains("vectorwing.farmersdelight.common.block.FeastBlock"), "standard feast subclasses share food recognition");
+        check(!namespaceFilter, "standard placed food recognition does not require an addon namespace list");
         var serving=own("food/CakeFoodCompat").methods.stream().filter(m->m.name.equals("serving")).findFirst().orElseThrow();
         int exact=-1,vanilla=-1;
         for(int i=0;i<serving.instructions.size();i++){
@@ -69,12 +82,16 @@ public final class CakeTeaCompatibilityTest {
         check(pools.get(0).getAsJsonObject().get("conditions").equals(pools.get(1).getAsJsonObject().get("conditions")),"refund keeps native explosion condition for both ingredients");
         check(UnificationTeaBlocks.loot(loot,plan)==0,"mixed pool split idempotent");
         cakeSliceHealing();
+        boolean familyFallback=false;
+        for(var method:own("food/CakeFoodCompat").methods)if(method.name.equals("cake"))for(var insn:method.instructions)
+            if(insn instanceof TypeInsnNode type&&type.getOpcode()==Opcodes.INSTANCEOF&&type.desc.equals("net/minecraft/world/level/block/CakeBlock"))familyFallback=true;
+        check(familyFallback,"runtime fallback covers the entire audited CakeBlock hierarchy, not a fixed installed-class count");
         installed();
         System.out.println("CakeTeaCompatibilityTest: "+checks+" checks passed");
     }
     private static void cakeSliceHealing()throws Exception{
         var tag=JsonParser.parseString(Files.readString(Path.of(
-                "src/main/resources/data/cuisinejournal/tags/items/instant_healing_cake_slices.json"))).getAsJsonObject();
+                "src/main/resources/data/cuisinejournal/tags/item/instant_healing_cake_slices.json"))).getAsJsonObject();
         check(!tag.get("replace").getAsBoolean(),"cake healing tag remains extensible by datapacks");
         var ids=new HashSet<String>();
         for(var value:tag.getAsJsonArray("values")){
@@ -132,9 +149,11 @@ public final class CakeTeaCompatibilityTest {
         }
         for(String name:inspected){
             var host=classes.get(name);if(host==null)continue;
-            check(host.superName.equals("net/minecraft/world/level/block/CakeBlock"),"verified misleading vanilla superclass "+name);
+            String parent=host.superName;var visited=new HashSet<String>();
+            while(parent!=null&&!parent.equals("net/minecraft/world/level/block/CakeBlock")&&visited.add(parent))parent=parents.get(parent);
+            check("net/minecraft/world/level/block/CakeBlock".equals(parent),"verified inherited vanilla cake family "+name);
             boolean nutrition=false;for(var method:host.methods)for(var insn:method.instructions)
-                if(insn instanceof MethodInsnNode call&&call.owner.equals("net/minecraft/world/food/FoodData")&&call.name.equals("m_38707_"))nutrition=true;
+                if(insn instanceof MethodInsnNode call&&call.owner.equals("net/minecraft/world/food/FoodData")&&call.name.equals("eat"))nutrition=true;
             check(nutrition,"per-bite food signal remains observable "+name);
         }
         int cakes=0;
@@ -145,7 +164,8 @@ public final class CakeTeaCompatibilityTest {
                 next=parents.get(next);
             }
         }
-        check(cakes>=20,"installed cake subclass audit covers whole family, not two screenshots");
+        check(cakes>=classes.size()&&!classes.isEmpty(),"every selected installed cake is included in the complete inherited-family scan");
+        System.out.println("Installed inherited cake family: "+cakes+" classes");
     }
     private static ClassNode own(String name)throws Exception{
         var node=new ClassNode();try(var input=CakeTeaCompatibilityTest.class.getResourceAsStream("/com/chi__you/cuisinejournal/"+name+".class")){

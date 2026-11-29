@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class AquaLivingEntityMixin {
+    // Suppression is scoped to the actual current food consumer, never arbitrary effect additions.
     @ModifyVariable(method = {"addEffect(Lnet/minecraft/world/effect/MobEffectInstance;)Z",
             "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z"},
             at = @At("HEAD"), argsOnly = true)

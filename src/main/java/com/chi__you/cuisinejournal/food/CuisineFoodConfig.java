@@ -2,40 +2,41 @@ package com.chi__you.cuisinejournal.food;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
 
 public final class CuisineFoodConfig {
-    public static final ForgeConfigSpec SPEC;
-    public static final ForgeConfigSpec.ConfigValue<String> FOOD_SYSTEM;
-    public static final ForgeConfigSpec.IntValue MAX_FOOD_SLOTS;
-    public static final ForgeConfigSpec.IntValue BASE_TEMPORARY_SLOTS;
-    public static final ForgeConfigSpec.IntValue FOOD_SECONDS_PER_NUTRITION;
-    public static final ForgeConfigSpec.IntValue DRINK_DURATION_SECONDS;
-    public static final ForgeConfigSpec.BooleanValue AUTO_FOOD_SLOTS;
-    public static final ForgeConfigSpec.DoubleValue ONE_SLOT_SCORE_LIMIT;
-    public static final ForgeConfigSpec.IntValue TWO_SLOT_NUTRITION_LIMIT;
-    public static final ForgeConfigSpec.DoubleValue TWO_SLOT_SIZE_LIMIT;
-    public static final ForgeConfigSpec.DoubleValue EAT_AGAIN_PERCENTAGE;
-    public static final ForgeConfigSpec.IntValue STARTING_HEARTS;
-    public static final ForgeConfigSpec.IntValue MAX_FOOD_HEARTS;
-    public static final ForgeConfigSpec.IntValue REGEN_DELAY_TICKS;
-    public static final ForgeConfigSpec.DoubleValue REGEN_SPEED_MODIFIER;
-    public static final ForgeConfigSpec.DoubleValue DRINK_BONUS;
-    public static final ForgeConfigSpec.BooleanValue PASS_TICKS_DURING_NIGHT;
-    public static final ForgeConfigSpec.BooleanValue PRESERVE_NATIVE_EFFECTS;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> TWO_SLOT_ITEMS;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> THREE_SLOT_ITEMS;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> ALCOHOL_ITEMS;
+    public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.ConfigValue<String> FOOD_SYSTEM;
+    public static final ModConfigSpec.IntValue MAX_FOOD_SLOTS;
+    public static final ModConfigSpec.IntValue BASE_TEMPORARY_SLOTS;
+    public static final ModConfigSpec.IntValue FOOD_SECONDS_PER_NUTRITION;
+    public static final ModConfigSpec.IntValue DRINK_DURATION_SECONDS;
+    public static final ModConfigSpec.BooleanValue AUTO_FOOD_SLOTS;
+    public static final ModConfigSpec.DoubleValue ONE_SLOT_SCORE_LIMIT;
+    public static final ModConfigSpec.IntValue TWO_SLOT_NUTRITION_LIMIT;
+    public static final ModConfigSpec.DoubleValue TWO_SLOT_SIZE_LIMIT;
+    public static final ModConfigSpec.DoubleValue EAT_AGAIN_PERCENTAGE;
+    public static final ModConfigSpec.IntValue STARTING_HEARTS;
+    public static final ModConfigSpec.IntValue MAX_FOOD_HEARTS;
+    public static final ModConfigSpec.IntValue REGEN_DELAY_TICKS;
+    public static final ModConfigSpec.DoubleValue REGEN_SPEED_MODIFIER;
+    public static final ModConfigSpec.DoubleValue DRINK_BONUS;
+    public static final ModConfigSpec.BooleanValue PASS_TICKS_DURING_NIGHT;
+    public static final ModConfigSpec.BooleanValue PRESERVE_NATIVE_EFFECTS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> TWO_SLOT_ITEMS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> THREE_SLOT_ITEMS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> ALCOHOL_ITEMS;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         FOOD_SYSTEM = builder.comment(
                         "Which food system to use.",
                         "  valheim: Valheim-style food slots, health from food, the food tooltip panel and",
                         "           food HUD; vanilla hunger and saturation are turned off.",
-                        "  vanilla: vanilla hunger/saturation, vanilla tooltips (AppleSkin works);",
+                        "  vanilla: vanilla hunger/saturation; nutrition display follows the server switch.",
+                        "           Cuisine Journal or Obscure supplies nutrition tooltips; AppleSkin HUD stays optional.",
                         "           the journal, cooking mastery and stars still work.",
                         "Takes effect after rejoining the world or /reload. Cannot use valheim while",
                         "sol_valheim is installed.")
@@ -89,7 +90,7 @@ public final class CuisineFoodConfig {
 
     /** True when the Valheim-style food system is selected (ignoring mod conflicts). */
     public static boolean cuisineFoodSelected() {
-        return "valheim".equals(FOOD_SYSTEM.get());
+        return SPEC.isLoaded() && "valheim".equals(FOOD_SYSTEM.get());
     }
 
     private static boolean validId(Object value) {
@@ -102,8 +103,8 @@ public final class CuisineFoodConfig {
 
     public static int slotsFor(net.minecraft.world.item.ItemStack stack) {
         var properties = stack.getFoodProperties(null);
-        return slotsFor(stack, properties == null ? 0 : properties.getNutrition(),
-                properties == null ? 0 : properties.getSaturationModifier());
+        return slotsFor(stack, properties == null ? 0 : properties.nutrition(),
+                properties == null ? 0 : com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties));
     }
 
     public static int slotsFor(net.minecraft.world.item.ItemStack stack, int nutrition, float saturation) {

@@ -39,7 +39,7 @@ public final class JournalScreen extends Screen {
     private static final int HEADER_HEIGHT = 26;
     private static final int PADDING = 8;
     private static final ResourceLocation TITLE_TEXTURE =
-            new ResourceLocation("cuisinejournal", "textures/gui/journal_title.png");
+            ResourceLocation.fromNamespaceAndPath("cuisinejournal", "textures/gui/journal_title.png");
     private static final int TITLE_WIDTH = 152;
     private static final int TITLE_HEIGHT = 16;
 
@@ -174,7 +174,7 @@ public final class JournalScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+        super.render(graphics, mouseX, mouseY, partialTick);
         JournalTheme.panel(graphics, frameX, frameY, frameWidth, frameHeight);
         JournalTheme.sidebar(graphics, frameX + 1, frameY + HEADER_HEIGHT,
                 SIDEBAR_WIDTH - 1, frameHeight - HEADER_HEIGHT - 1);
@@ -190,7 +190,6 @@ public final class JournalScreen extends Screen {
                 active.render(graphics, mouseX, mouseY, partialTick);
             }
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
         if (editToast != null) {
             graphics.pose().pushPose(); graphics.pose().translate(0, 0, 700);
             editToast.render(graphics, font, frameX + SIDEBAR_WIDTH + PADDING,
@@ -223,9 +222,15 @@ public final class JournalScreen extends Screen {
             graphics.pose().scale(0.75F, 0.75F, 1F);
             graphics.renderFakeItem(navIcon(page), 0, 0);
             graphics.pose().popPose();
-            graphics.drawString(font, font.plainSubstrByWidth(page.title().getString(), tabWidth - 24),
-                    tabX + 21, y + (NAV_HEIGHT - 8) / 2,
-                    page == active ? JournalTheme.TEXT_ACCENT : hovered ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
+            int color=page==active?JournalTheme.TEXT_ACCENT:hovered?JournalTheme.TEXT:JournalTheme.TEXT_DIM;
+            var title=page.title();int labelWidth=tabWidth-24;
+            if(font.width(title)>labelWidth&&title.getString().contains(" ")){
+                var lines=font.split(title,labelWidth);
+                if(lines.size()<=2){
+                    int lineY=y+(NAV_HEIGHT-lines.size()*font.lineHeight)/2;
+                    for(var line:lines){graphics.drawString(font,line,tabX+21,lineY,color,false);lineY+=font.lineHeight;}
+                }else fitted(graphics,title,tabX+21,y+(NAV_HEIGHT-8)/2,labelWidth,color);
+            }else fitted(graphics,title,tabX+21,y+(NAV_HEIGHT-8)/2,labelWidth,color);
             y += NAV_HEIGHT + NAV_GAP;
         }
         int settingsY = settingsY();
@@ -335,9 +340,18 @@ public final class JournalScreen extends Screen {
     }
 
     private int cardLine(GuiGraphics graphics, int left, int right, int y, String key, Component value) {
-        graphics.drawString(font, Component.translatable(key), left, y, JournalTheme.TEXT_DIM, false);
-        JournalTheme.value(graphics, font, value, right, y, JournalTheme.TEXT);
+        var label=Component.translatable(key);
+        float scale=Math.min(1F,(right-left)/(float)Math.max(1,font.width(label)+font.width(value)+4));
+        graphics.pose().pushPose();graphics.pose().translate(left,y+(1-scale)*4,0);graphics.pose().scale(scale,scale,1);
+        graphics.drawString(font,label,0,0,JournalTheme.TEXT_DIM,false);
+        graphics.drawString(font,value,Math.round((right-left)/scale)-font.width(value),0,JournalTheme.TEXT,false);
+        graphics.pose().popPose();
         return y + 11;
+    }
+    private void fitted(GuiGraphics graphics,Component label,int x,int y,int available,int color){
+        float scale=Math.min(1F,available/(float)Math.max(1,font.width(label)));
+        graphics.pose().pushPose();graphics.pose().translate(x,y+(1-scale)*4,0);graphics.pose().scale(scale,scale,1);
+        graphics.drawString(font,label,0,0,color,false);graphics.pose().popPose();
     }
 
     private void centeredMessage(GuiGraphics graphics, Component message) {
@@ -384,12 +398,12 @@ public final class JournalScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double delta) {
         if(active!=null&&active.blocksInput()){active.mouseScrolled(mouseX,mouseY,delta);return true;}
         if (active != null && active.mouseScrolled(mouseX, mouseY, delta)) {
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, delta);
+        return super.mouseScrolled(mouseX, mouseY, horizontal, delta);
     }
 
     @Override

@@ -33,7 +33,7 @@ public final class OptionalMixinConflictsTest {
         adapter.invisibleAnnotations = List.of(new AnnotationNode(MIXIN + "Pseudo;"));
         host.name = "net/minecraft/TestHost";
         check(conflict(host, adapter, foreign) == null, "Minecraft core remains strict");
-        host.name = "net/minecraftforge/TestHost";
+        host.name = "net/neoforged/neoforge/TestHost";
         check(conflict(host, adapter, foreign) == null, "Forge core remains strict");host.name = "test/Host";
         var additive = adapter("third/Listener", "Inject", "tick", at("HEAD", null));
         check(conflict(host, adapter, additive) == null, "ordinary additive injection coexists");
@@ -129,8 +129,15 @@ public final class OptionalMixinConflictsTest {
         check(calls(reader, "getAppliedMixins").isEmpty() && calls(reader, "getMixinsForClass").isEmpty(),
                 "guard never confuses already-applied mixins with selected mixins");
         var classInfo = own("org/spongepowered/asm/mixin/transformer/ClassInfo");
-        var getMixins = classInfo.methods.stream().filter(m -> m.name.equals("getMixins") && m.desc.equals("()Ljava/util/Set;")).findFirst().orElseThrow();
-        check(fields(getMixins).contains("mixins") && !fields(getMixins).contains("appliedMixins"), "pinned registry exposes selected target adapters");
+        check(classInfo.fields.stream().anyMatch(field->field.name.equals("mixins")&&field.desc.equals("Ljava/util/Set;")),
+                "pinned registry retains the selected set even without the removed getMixins method");
+        var addMixin=classInfo.methods.stream().filter(m->m.name.equals("addMixin")).findFirst().orElseThrow();
+        var applied=classInfo.methods.stream().filter(m->m.name.equals("getAppliedMixins")).findFirst().orElseThrow();
+        check(fields(addMixin).contains("mixins")&&!fields(addMixin).contains("appliedMixins")
+                &&fields(applied).contains("appliedMixins"),"selected registry is distinct from already-applied adapters");
+        check(reader.methods.stream().flatMap(method->java.util.stream.StreamSupport.stream(method.instructions.spliterator(),false))
+                .anyMatch(instruction->instruction instanceof LdcInsnNode literal&&literal.cst.equals("mixins")),
+                "production bridge reads the verified selected field");
         var config = own("org/spongepowered/asm/mixin/transformer/MixinConfig");
         var live = config.methods.stream().filter(m -> m.name.equals("getTargetsSet")).findFirst().orElseThrow();
         check(fields(live).contains("mixinMapping") && calls(live, "keySet").size() == 1, "acceptTargets receives the live configuration mapping keys");

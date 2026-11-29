@@ -3,6 +3,7 @@ package com.chi__you.cuisinejournal.recipe;
 import com.chi__you.cuisinejournal.CuisineJournalLog;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.Collection;
 import java.util.List;
@@ -32,13 +33,22 @@ public final class CulinaryRegistries {
         return () -> { current = previous; hosts.run(); fluids.run(); };
     }
 
-    public static void rebuild(Collection<? extends Recipe<?>> recipes,
+    public static void rebuild(Collection<? extends RecipeHolder<?>> recipes,
+                               RegistryAccess registryAccess,
+                               EligibilityRules rules,
+                               List<FoodCategory> dishCategories) {
+        publish(prepare(recipes, registryAccess, rules, dishCategories));
+    }
+
+    public static void publish(CulinaryRegistry prepared) { current = prepared; }
+
+    public static CulinaryRegistry prepare(Collection<? extends RecipeHolder<?>> recipes,
                                RegistryAccess registryAccess,
                                EligibilityRules rules,
                                List<FoodCategory> dishCategories) {
         Runnable restoreHost=HostItemAvailability.rollbackPoint(), restoreFluids=FluidRecipeBridge.rollbackPoint();
         try {
-            current = CulinaryRegistry.build(recipes, registryAccess, rules, dishCategories);
+            return CulinaryRegistry.build(recipes, registryAccess, rules, dishCategories);
         } catch (RuntimeException | LinkageError failure) {
             restoreHost.run(); restoreFluids.run();
             CuisineJournalLog.LOGGER.error(

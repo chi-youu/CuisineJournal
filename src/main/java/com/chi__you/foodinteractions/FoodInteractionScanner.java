@@ -177,7 +177,7 @@ public final class FoodInteractionScanner {
 
     private static List<InteractionDisplay> cosmicCake(Block block)throws ReflectiveOperationException {
         // The slice is added by Enigmatic Delicacy's tool event, not by the cake block itself.
-        if(!net.minecraftforge.fml.ModList.get().isLoaded("enigmaticdelicacy"))return List.of();
+        if(!net.neoforged.fml.ModList.get().isLoaded("enigmaticdelicacy"))return List.of();
         Class<?> items=Class.forName("auviotre.enigmatic.delicacy.registries.EnigmaticDelightItems");
         Item tool=(Item)items.getField("ETHERIUM_MACHETE").get(null);
         Item output=(Item)items.getField("COSMIC_CAKE_SLICE").get(null);

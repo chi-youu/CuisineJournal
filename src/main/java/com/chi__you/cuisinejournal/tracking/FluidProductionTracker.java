@@ -7,9 +7,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.capability.IFluidHandler;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import java.util.*;
 
 /** Fluid amounts stay in millibuckets; only filled items earn dish preparation credit. */
@@ -46,8 +46,14 @@ public final class FluidProductionTracker {
     public static IFluidHandler tank(BlockEntity be) {
         Object tank=HostReflection.invoke(be,"getFluidTank");
         if(tank==null)tank=HostReflection.invoke(be,"getFluidHandler");
+        if(tank==null)tank=HostReflection.invoke(be,"getFluidHandler",(Object)null);
+        if(tank==null)tank=HostReflection.field(be,"fluids");
         if(tank instanceof IFluidHandler handler){TANKS.put(tank,new java.lang.ref.WeakReference<>(be));return handler;}
         return null;
+    }
+    public static void bindTank(BlockEntity owner,Object tank){
+        if(owner!=null&&tank instanceof IFluidHandler&&supports(owner))
+            TANKS.put(tank,new java.lang.ref.WeakReference<>(owner));
     }
     private static Map<Integer,ItemStack> items(BlockEntity be) {
         Object inventory=HostReflection.inventory(be);Map<Integer,ItemStack> result=new TreeMap<>();
@@ -59,8 +65,8 @@ public final class FluidProductionTracker {
         IFluidHandler tank=tank(be);if(tank==null)return List.of();
         List<FluidStack> result=new ArrayList<>();for(int i=0;i<tank.getTanks();i++)result.add(tank.getFluidInTank(i).copy());return result;
     }
-    private static String identity(ItemStack stack){return stack.isEmpty()?"":BuiltInRegistries.ITEM.getKey(stack.getItem())+"|"+Objects.toString(stack.getTag(),"");}
-    private static String identity(FluidStack stack){return stack.isEmpty()?"":BuiltInRegistries.FLUID.getKey(stack.getFluid())+"|"+Objects.toString(stack.getTag(),"");}
+    private static String identity(ItemStack stack){return stack.isEmpty()?"":BuiltInRegistries.ITEM.getKey(stack.getItem())+"|"+Objects.toString(com.chi__you.cuisinejournal.data.StackData.read(stack),"");}
+    private static String identity(FluidStack stack){return stack.isEmpty()?"":BuiltInRegistries.FLUID.getKey(stack.getFluid())+"|"+stack.getComponentsPatch();}
     private static ProductionLedger ledger(BlockEntity be){return ProductionLedger.load(be.getPersistentData().getCompound(KEY));}
     private static void save(BlockEntity be,ProductionLedger ledger){var saved=ledger.save();if(!saved.equals(be.getPersistentData().getCompound(KEY))){be.getPersistentData().put(KEY,saved);be.setChanged();}}
     private static void reconcile(BlockEntity be,ProductionLedger ledger,Map<Integer,ItemStack> items,List<FluidStack> fluids) {
@@ -80,7 +86,7 @@ public final class FluidProductionTracker {
         if(frame==null)return;if(frames.isEmpty())FRAMES.remove();
         var afterItems=items(be);var afterFluids=fluids(be);var ledger=ledger(be);
         Map<Integer,Integer> losses=new TreeMap<>();
-        frame.items.forEach((slot,before)->{var after=afterItems.getOrDefault(slot,ItemStack.EMPTY);int lost=before.getCount()-(ItemStack.isSameItemSameTags(before,after)?after.getCount():0);if(lost>0)losses.put(slot,lost);});
+        frame.items.forEach((slot,before)->{var after=afterItems.getOrDefault(slot,ItemStack.EMPTY);int lost=before.getCount()-(ItemStack.isSameItemSameComponents(before,after)?after.getCount():0);if(lost>0)losses.put(slot,lost);});
         for(int i=0;i<Math.max(frame.fluids.size(),afterFluids.size());i++) {
             var before=i<frame.fluids.size()?frame.fluids.get(i):FluidStack.EMPTY;
             var after=i<afterFluids.size()?afterFluids.get(i):FluidStack.EMPTY;
@@ -90,7 +96,7 @@ public final class FluidProductionTracker {
         if(frame.production&&!losses.isEmpty())consumed=ledger.produce(losses,"",1,frame.method);
         for(var entry:afterItems.entrySet()) {
             int slot=entry.getKey();var after=entry.getValue();var before=frame.items.getOrDefault(slot,ItemStack.EMPTY);
-            int gain=after.getCount()-(ItemStack.isSameItemSameTags(before,after)?before.getCount():0);
+            int gain=after.getCount()-(ItemStack.isSameItemSameComponents(before,after)?before.getCount():0);
             if(consumed!=null&&gain>0&&enabled(be,WorkstationDefinitions.Capability.ITEM_OUTPUT)) {
                 var batch=new ProductionLedger.Batch(identity(after),gain,consumed.contributors(),consumed.ingredients(),frame.method);
                 ledger.syncOutput(slot,identity(after),after.getCount()-gain,frame.method);ledger.append(slot,batch);

@@ -29,9 +29,9 @@ public final class FlavorRepairTest {
         sourceFilterTests();
         drinkBonusTests();
         dishSearchPacketTests();
-        check(CuisineFlavorEffects.flavorStars(false,null)==2,"untracked ingredients use two flavor stars without a stamp");
+        check(CuisineFlavorEffects.flavorStars(false,null)==5,"untracked ingredients use five flavor stars without a stamp");
         check(CuisineFlavorEffects.flavorStars(true,null)==0,"unstamped dishes retain zero flavor stars");
-        check(CuisineFlavorEffects.flavorStars(false,new com.chi__you.cuisinejournal.culinary.MealStamp(5,false,5,null,""))==2,
+        check(CuisineFlavorEffects.flavorStars(false,new com.chi__you.cuisinejournal.culinary.MealStamp(1,false,5,null,""))==5,
                 "ingredient flavor baseline is fixed even if an old stamp exists");
         check(CuisineFlavorEffects.flavorStars(true,new com.chi__you.cuisinejournal.culinary.MealStamp(3,true,5,null,""))==4,
                 "dishes retain their true stars and perfect bonus");
@@ -285,8 +285,10 @@ public final class FlavorRepairTest {
     }
     private static RecipeEntry.IngredientSlot slot(ResourceLocation item){return new RecipeEntry.IngredientSlot(List.of(item));}
     private static void contractTests() throws Exception {
-        String protocol=java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/com/chi__you/cuisinejournal/forge/ForgeNetwork.java"));
-        check(protocol.contains("PROTOCOL = "+(char)34+"47"+(char)34),"settings and regeneration sync reject older clients");
+        String protocol=java.nio.file.Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/forge/ForgeNetwork.java"));
+        check(protocol.contains("PROTOCOL = "+(char)34+"1.21.1-48"+(char)34)
+                &&protocol.contains("event.registrar(PROTOCOL)")&&!protocol.contains(".optional()"),
+                "required NeoForge settings and regeneration payloads reject older clients");
         for(String type:List.of("food/CuisineFoodEffects","food/CuisineFoodCatalogueSync","network/FlavorEditHandler")) {
             var node=compiled(type);boolean shared=false;
             for(var method:node.methods)for(var instruction:method.instructions)

@@ -11,33 +11,34 @@ import com.chi__you.cuisinejournal.food.CuisineFoodEffects;
 import com.chi__you.cuisinejournal.food.CuisineFoodCatalogueSync;
 import com.chi__you.cuisinejournal.food.CuisineFoodConfig;
 import com.chi__you.cuisinejournal.CuisineJournal;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.TagsUpdatedEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Forge lifecycle, player events and tick wiring. Host calls that Forge does
  * not expose are handled separately by the registered Mixins.
  */
-@Mod.EventBusSubscriber(modid = com.chi__you.cuisinejournal.Constants.MOD_ID)
+@EventBusSubscriber(modid = com.chi__you.cuisinejournal.Constants.MOD_ID)
 public final class ForgeEventBridge {
 
     private ForgeEventBridge() {
     }
 
     @SubscribeEvent
-    public static void onServerStarting(net.minecraftforge.event.server.ServerAboutToStartEvent event) {
+    public static void onServerStarting(net.neoforged.neoforge.event.server.ServerAboutToStartEvent event) {
         if (CuisineFoodConfig.cuisineFoodSelected() && ModList.get().isLoaded("sol_valheim")) {
             CuisineJournal.LOGGER.warn("foodSystem = valheim is ignored because sol_valheim is installed; using vanilla food");
         }
@@ -65,7 +66,7 @@ public final class ForgeEventBridge {
     }
 
     @SubscribeEvent
-    public static void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event) {
+    public static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
         if(!CuisineJournalServer.catalogueReady())rebuildSafely();
     }
     private static void rebuildSafely(){
@@ -90,7 +91,7 @@ public final class ForgeEventBridge {
      */
     @SubscribeEvent
     public static void onVillagerTrades(
-            net.minecraftforge.event.village.VillagerTradesEvent event) {
+            net.neoforged.neoforge.event.village.VillagerTradesEvent event) {
         if (!event.getType().equals(net.minecraft.world.entity.npc.VillagerProfession.FARMER)) {
             return;
         }
@@ -105,12 +106,10 @@ public final class ForgeEventBridge {
     }
 
     @SubscribeEvent
-    public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) {
+    public static void onServerTick(ServerTickEvent.Post event) {
             com.chi__you.cuisinejournal.tracking.ProductionTracker.expireFrames();
             CulinaryHooks.onServerTick(event.getServer());
             com.chi__you.cuisinejournal.tracking.PlacedDataCleanup.flush();
-        }
     }
 
     @SubscribeEvent
@@ -176,7 +175,7 @@ public final class ForgeEventBridge {
     public static void onUseItemStart(LivingEntityUseItemEvent.Start event) {
         if(com.chi__you.cuisinejournal.food.LetsDoFood.roasting(event.getItem()))return;
         if(event.getEntity() instanceof net.minecraft.world.entity.player.Player eater
-                && (event.getItem().isEdible() || CuisineFoodService.definition(event.getItem()) != null)) {
+                && (event.getItem().getFoodProperties(event.getEntity()) != null || CuisineFoodService.definition(event.getItem()) != null)) {
             double multiplier=1;
             if(eater instanceof ServerPlayer serverPlayer && com.chi__you.cuisinejournal.culinary.ProfileManager.get()!=null)
                 multiplier=com.chi__you.cuisinejournal.skills.CookingSkills.eatMultiplier(com.chi__you.cuisinejournal.culinary.ProfileManager.get().of(serverPlayer));
@@ -243,27 +242,27 @@ public final class ForgeEventBridge {
     }
 
     @SubscribeEvent
-    public static void onFoodPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player) {
+    public static void onFoodPlayerTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
             com.chi__you.cuisinejournal.food.LetsDoFood.tick(player);
             CuisineFoodEvents.tick(player);
         }
     }
 
     @SubscribeEvent
-    public static void onFoodEffectAdded(net.minecraftforge.event.entity.living.MobEffectEvent.Added event) {
+    public static void onFoodEffectAdded(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added event) {
         CuisineFoodEffects.effectAdded(event);
     }
 
-    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
-    public static void onFoodAttack(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onFoodAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             CuisineFoodEvents.enteredCombat(player);
         }
     }
 
-    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
-    public static void onFoodDamage(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onFoodDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
         if (event.getAmount() <= 0) return;
         if (event.getEntity() instanceof ServerPlayer player && event.getAmount() > 0) {
             CuisineFoodEvents.damaged(player);
@@ -280,15 +279,16 @@ public final class ForgeEventBridge {
         CuisineFoodEvents.clonePlayer(event);
     }
 
-    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
-    public static void onSkillShield(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onSkillShield(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
         if(event.getEntity() instanceof ServerPlayer player && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY))
-            event.setAmount(com.chi__you.cuisinejournal.skills.SkillsIntegration.absorb(player,event.getAmount()));
+            event.setNewDamage(com.chi__you.cuisinejournal.skills.SkillsIntegration.absorb(player,event.getNewDamage()));
     }
 
     @SubscribeEvent
     public static void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            com.chi__you.cuisinejournal.food.LegacyNonFoodStacks.onLogin(player);
             CulinaryHooks.onPlayerJoin(player);
             CuisineFoodSync.send(player);
             CuisineFoodCatalogueSync.send(player);

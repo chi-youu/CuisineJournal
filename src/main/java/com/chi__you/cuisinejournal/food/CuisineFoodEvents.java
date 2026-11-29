@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /** Player lifecycle and SOL-style survival effects for the optional runtime. */
 public final class CuisineFoodEvents {
-    private static final UUID HEALTH_ID = UUID.fromString("80f2b58c-2b47-4a95-b33e-7fe043210dd9");
+    private static final net.minecraft.resources.ResourceLocation HEALTH_ID = net.minecraft.resources.ResourceLocation.parse("cuisinejournal:food_health");
     private static final Map<ServerPlayer, FoodCombatTiming> LAST_COMBAT = new IdentityHashMap<>();
     private static final Map<ServerPlayer, Boolean> LAST_ACTIVE = new IdentityHashMap<>();
     private static final Map<ServerPlayer,Integer> LAST_CAPACITY=new IdentityHashMap<>();
@@ -83,14 +83,14 @@ public final class CuisineFoodEvents {
             var pulse = new com.chi__you.cuisinejournal.api.FoodRegenerationEvent(
                     player, recovery == null ? ordinary : recovery.amount(ordinary, delayElapsed),
                     delayElapsed || recovery != null && recovery.combatFraction() > 0);
-            if (!net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(pulse)
+            if (!net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(pulse).isCanceled()
                     && pulse.isAllowed() && pulse.getAmount() > 0.0F) {
                 player.heal(pulse.getAmount());
             }
             float temporary = CuisineFoodStats.temporaryHealPerPulse(state, player);
             if (temporary > 0) {
                 var extra = new com.chi__you.cuisinejournal.api.FoodRegenerationEvent(player, temporary, true, true);
-                if (!net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(extra) && extra.isAllowed() && extra.getAmount() > 0)
+                if (!net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(extra).isCanceled() && extra.isAllowed() && extra.getAmount() > 0)
                     player.heal(extra.getAmount());
             }
         }
@@ -158,7 +158,7 @@ public final class CuisineFoodEvents {
         if (!CuisineFoodRuntime.active()) {
             if (event.isWasDeath()) {
                 if (original.getPersistentData().contains(CuisineFoodState.ROOT)) {
-                    replacement.getPersistentData().put(CuisineFoodState.ROOT, new CuisineFoodState().save());
+                    replacement.getPersistentData().put(CuisineFoodState.ROOT, new CuisineFoodState().save(replacement.registryAccess()));
                 }
                 replacement.getPersistentData().putBoolean(CuisineSolMigration.IMPORTED, true);
             } else if (original.getPersistentData().contains(CuisineFoodState.ROOT)) {
@@ -181,7 +181,7 @@ public final class CuisineFoodEvents {
             }
         } else {
             CuisineFoodEffects.clear(original);
-            replacement.getPersistentData().put(CuisineFoodState.ROOT, new CuisineFoodState().save());
+            replacement.getPersistentData().put(CuisineFoodState.ROOT, new CuisineFoodState().save(replacement.registryAccess()));
             replacement.getPersistentData().putBoolean(CuisineSolMigration.IMPORTED, true);
         }
         CuisineFoodService.forget(original);
@@ -217,7 +217,7 @@ public final class CuisineFoodEvents {
         }
         double amount = targetHealth - attribute.getBaseValue();
         AttributeModifier current = attribute.getModifier(HEALTH_ID);
-        if (current != null && Math.abs(current.getAmount() - amount) < 0.001D) {
+        if (current != null && Math.abs(current.amount() - amount) < 0.001D) {
             return;
         }
         if (current != null) {
@@ -225,7 +225,7 @@ public final class CuisineFoodEvents {
         }
         if (Math.abs(amount) >= 0.001D) {
             attribute.addTransientModifier(new AttributeModifier(HEALTH_ID,
-                    "cuisinejournal_food_health", amount, AttributeModifier.Operation.ADDITION));
+                    amount, AttributeModifier.Operation.ADD_VALUE));
         }
         if(player.getHealth()>player.getMaxHealth())player.setHealth(player.getMaxHealth());
     }

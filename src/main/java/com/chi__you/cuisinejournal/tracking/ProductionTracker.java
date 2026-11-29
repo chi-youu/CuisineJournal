@@ -4,6 +4,7 @@ import com.chi__you.cuisinejournal.compat.HostReflection;
 import com.chi__you.cuisinejournal.food.FoodVariantIdentity;
 
 import com.chi__you.cuisinejournal.culinary.MealStamp;
+import com.chi__you.cuisinejournal.food.IngredientProvenance;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.progression.CookingRewards;
 import com.chi__you.cuisinejournal.progression.ProgressionService;
@@ -20,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.*;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import java.util.*;
 
 /** Actual input mutations, completed batches and successful extraction share one provenance path. */
@@ -36,7 +37,11 @@ public final class ProductionTracker {
     public record Station(Object owner, int[] inputs, int[] outputs, CookingMethod method) {}
     private record Operation(ServerPlayer player, Station station, Map<Integer,ItemStack> before,BlockEntity fluidOwner) {}
     private record Cooking(Station station, Map<Integer,ItemStack> before, Map<Integer,ItemStack> outputs,
-                           Map<Integer,ProductionLedger.Batch> emitted) {}
+                           Map<Integer,ProductionLedger.Batch> emitted, boolean scopedPot) {
+        Cooking(Station station, Map<Integer,ItemStack> before, Map<Integer,ItemStack> outputs, Map<Integer,ProductionLedger.Batch> emitted) {
+            this(station, before, outputs, emitted, false);
+        }
+    }
     private static final ProductionFrames<Extraction> PREPARED = ProductionFrames.value();
     public record Extraction(Station station, Slot slot, ItemStack original, ProductionLedger.Batch batch,
                              ServerPlayer player, int available, Map<Integer,Integer> consumed, ItemStack marked, ItemStack live,
@@ -51,7 +56,7 @@ public final class ProductionTracker {
                                 ?CookingMethod.of("muffins_thaidelight","mortar"):CookingMethod.CRAFTING);
             if (slot.container instanceof BlockEntity be && station(be)!=null)
                 return station(be);
-            if(slot instanceof net.minecraftforge.items.SlotItemHandler forge){
+            if(slot instanceof net.neoforged.neoforge.items.SlotItemHandler forge){
                 Object owner=HostReflection.field(forge.getItemHandler(),"be");
                 if(owner instanceof BlockEntity be&&ItemRecipeWorkstations.host(be))return station(be);
             }
@@ -161,7 +166,7 @@ public final class ProductionTracker {
     private static String identity(ItemStack stack) {
         // Full item state distinguishes changed variants; provenance never alters ingredient NBT.
         return stack.isEmpty()?"":BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()+"|"+
-                (stack.getTag()==null?"":stack.getTag().toString());
+                (com.chi__you.cuisinejournal.data.StackData.read(stack)==null?"":com.chi__you.cuisinejournal.data.StackData.read(stack).toString());
     }
     private static String itemId(String identity) { int sep=identity.indexOf('|');return sep<0?identity:identity.substring(0,sep); }
     private static void reconcile(Station s,ProductionLedger ledger) {
@@ -206,7 +211,7 @@ public final class ProductionTracker {
         ProductionLedger l=ledger(op.station);
         for(int slot:op.station.inputs) {
             ItemStack after=stack(op.station,slot),before=op.before.get(slot);
-            int existing=ItemStack.isSameItemSameTags(before,after)?before.getCount():0;
+            int existing=ItemStack.isSameItemSameComponents(before,after)?before.getCount():0;
             // First reconcile unknown changes/withdrawals, then attribute only a real added quantity.
             if(after.getCount()>existing) {
                 l.syncInput(slot,identity(after),existing,null);
@@ -222,7 +227,18 @@ public final class ProductionTracker {
     public static void takeDirect(BlockEntity be,ItemStack output,int slot){
         if(output==null||output.isEmpty()||be.getLevel()==null||be.getLevel().isClientSide)return;
         Station station=station(be);if(station==null)return;var l=ledger(station);var batches=l.take(slot,output.getCount());save(station,l);
+        if(!batches.isEmpty()&&LetsDoStations.host(be))
+            sourceFromBatch(output,batches.getFirst());
         claim(actor(),output,batches,true,CulinaryCredit.Source.INTERACTION);
+    }
+    /** getBeer removes one physical serving; only successful delivery may commit its cooking credit. */
+    public static void breweryTaken(BlockEntity be,ItemStack output){
+        if(output==null||output.isEmpty()||be.getLevel()==null||be.getLevel().isClientSide)return;
+        var station=station(be);if(station==null)return;
+        var ledger=ledger(station);var batches=ledger.take(100,output.getCount());save(station,ledger);
+        if(batches.isEmpty())return;var batch=batches.getFirst();sourceFromBatch(output,batch);
+        if(allows(station,WorkstationDefinitions.Capability.ITEM_OUTPUT)&&allows(station,WorkstationDefinitions.Capability.RIGHT_CLICK_TAKE)
+                &&accepts(station,station.method.id()))pending(output,batch);
     }
     public static ProductionLedger.Batch inputPreview(BlockEntity be,int slot,ItemStack input){
         var station=station(be);if(station==null||input.isEmpty())return null;
@@ -233,10 +249,85 @@ public final class ProductionTracker {
         Station s=station(be);if(s==null || be.getLevel()==null || be.getLevel().isClientSide)return;
         beginCooking(s);
     }
+    public static PotScope openPotCooking(BlockEntity owner) {
+        if (owner.getLevel() == null || owner.getLevel().isClientSide || owner.isRemoved()) return null;
+        var station = station(owner);
+        if (station == null) return null;
+        var frames = COOKING.get();
+        Cooking parent = null;
+        for (var frame : frames) {
+            if (frame.scopedPot && frame.station.owner == owner) { parent = frame; break; }
+        }
+        if (parent == null) {
+            var ledger = ledger(station);
+            reconcile(station, ledger);
+            save(station, ledger);
+        }
+        var frame = new Cooking(station, snapshot(station, station.inputs), snapshot(station, station.outputs), new HashMap<>(), true);
+        var scope = new PotScope(frame, parent);
+        frames.push(frame);
+        return scope;
+    }
+
+    public static final class PotScope implements AutoCloseable {
+        private final Cooking frame, parent;
+        private final Map<Integer,ItemStack> enteredInputs, enteredOutputs;
+
+        private PotScope(Cooking frame, Cooking parent) {
+            this.frame = frame;
+            this.parent = parent;
+            // A grandchild may adjust the working baseline; preserve the child's actual entry state.
+            enteredInputs = parent == null ? Map.of() : Map.copyOf(frame.before);
+            enteredOutputs = parent == null ? Map.of() : Map.copyOf(frame.outputs);
+        }
+
+        @Override public void close() {
+            var frames = COOKING.get();
+            if (!frames.removeIf(candidate -> candidate == frame)) return;
+            if (frames.isEmpty()) COOKING.remove();
+            var owner = (BlockEntity)frame.station.owner;
+            if (owner.isRemoved() || owner.getLevel() == null) return;
+            boolean nested = parent != null && frames.stream().anyMatch(candidate -> candidate == parent);
+            try {
+                recordCooking(owner, frame, !nested);
+            } finally {
+                if (nested) {
+                    excludeChildChanges(parent.before, enteredInputs);
+                    excludeChildChanges(parent.outputs, enteredOutputs);
+                }
+            }
+        }
+
+        // Keep changes made by the parent either side of the nested call, even if output was written before inputs shrank.
+        private void excludeChildChanges(Map<Integer,ItemStack> baseline, Map<Integer,ItemStack> entered) {
+            entered.forEach((slot, before) -> {
+                ItemStack after = stack(frame.station, slot);
+                if (ItemStack.matches(before, after)) return;
+                ItemStack outer = baseline.get(slot);
+                boolean same = ItemStack.isSameItemSameComponents(before, after);
+                int removed = Math.max(0, before.getCount() - (same ? after.getCount() : 0));
+                int added = Math.max(0, after.getCount() - (same ? before.getCount() : 0));
+                if (removed > 0 && ItemStack.isSameItemSameComponents(outer, before))
+                    outer = outer.copyWithCount(Math.max(0, outer.getCount() - removed));
+                if (added > 0)
+                    outer = after.copyWithCount(added + (ItemStack.isSameItemSameComponents(outer, after) ? outer.getCount() : 0));
+                baseline.put(slot, outer);
+            });
+        }
+    }
+
     public static void beginApplePress(BlockEntity be,net.minecraft.world.item.crafting.Recipe<?> recipe){
         if(be.getLevel()==null||be.getLevel().isClientSide)return;
-        boolean mashing=net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).getPath().equals("apple_mashing");
-        beginCooking(new Station(be,new int[]{mashing?0:1},new int[]{mashing?1:3},CookingMethod.of("vinery",mashing?"apple_mashing":"apple_fermenting")));
+        var type=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(recipe.getType());
+        boolean mashing=type!=null&&type.getPath().equals("apple_mashing");
+        var station=new Station(be,new int[]{mashing?0:1},new int[]{mashing?1:3},CookingMethod.of("vinery",mashing?"apple_mashing":"apple_fermenting"));
+        if(!mashing){
+            var ledger=ledger(station);var input=stack(station,1);var batch=ledger.peek(1);
+            if(batch!=null&&batch.identity().equals(identity(input))){
+                ledger.adoptInput(1,identity(input),input.getCount(),batch);save(station,ledger);
+            }
+        }
+        beginCooking(station);
     }
     private static void beginCooking(Station s){
         var l=ledger(s);reconcile(s,l);save(s,l);
@@ -264,10 +355,8 @@ public final class ProductionTracker {
     }
 
     /** Credits the food produced by Farmer's Delight's hand-held skillet. */
-    public static void handheldSkilletOutput(Player player, ItemStack skillet, ItemStack result) {
+    public static void handheldSkilletOutput(Player player, ItemStack input, ItemStack result) {
         if (!(player instanceof ServerPlayer server) || result == null || result.isEmpty()) return;
-        if (skillet.isEmpty() || !skillet.hasTag() || !skillet.getTag().contains("Cooking")) return;
-        ItemStack input = ItemStack.of(skillet.getTag().getCompound("Cooking"));
         if (input.isEmpty()) return;
         ResourceLocation food = DishServingVariants.target(BuiltInRegistries.ITEM.getKey(result.getItem()));
         if (!CulinaryRegistries.current().isTracked(food)) return;
@@ -283,36 +372,48 @@ public final class ProductionTracker {
         Cooking c=FrameStacks.finish(contexts,frame->frame.station.owner==be);
         if(c==null)return;
         if(contexts.isEmpty())COOKING.remove();
+        recordCooking(be, c, true);
+    }
+    private static void recordCooking(BlockEntity be, Cooking c, boolean syncInputs) {
         var l=ledger(c.station);Map<Integer,Integer> losses=new TreeMap<>();
         for(var entry:c.before.entrySet()) {
             int slot=entry.getKey();ItemStack before=entry.getValue(),after=stack(c.station,slot);
-            int amount=before.getCount()-(ItemStack.isSameItemSameTags(before,after)?after.getCount():0);
+            int amount=before.getCount()-(ItemStack.isSameItemSameComponents(before,after)?after.getCount():0);
             if(amount>0 && !c.emitted.containsKey(slot))losses.put(slot,amount);
         }
         ProductionLedger.Batch produced=null;
         if(ItemRecipeWorkstations.host(be)&&losses.isEmpty())for(int output:c.station.outputs){
             var result=stack(c.station,output);if(result.isEmpty())continue;
-            var before=c.outputs.get(output);int gained=result.getCount()-(ItemStack.isSameItemSameTags(before,result)?before.getCount():0);
+            var before=c.outputs.get(output);int gained=result.getCount()-(ItemStack.isSameItemSameComponents(before,result)?before.getCount():0);
             if(gained<=0)continue;
             for(int from:c.station.outputs)if(from!=output){var old=c.outputs.get(from);
-                if(!old.isEmpty()&&ItemStack.isSameItemSameTags(old,result)&&stack(c.station,from).getCount()<old.getCount())
+                if(!old.isEmpty()&&ItemStack.isSameItemSameComponents(old,result)&&stack(c.station,from).getCount()<old.getCount())
                     l.transfer(from,output,Math.min(gained,old.getCount()-stack(c.station,from).getCount()));
             }
         }
         for(int output:c.station.outputs) {
             ItemStack result=stack(c.station,output),before=c.outputs.get(output);
-            int gained=result.getCount()-(ItemStack.isSameItemSameTags(before,result)?before.getCount():0);
+            int gained=result.getCount()-(ItemStack.isSameItemSameComponents(before,result)?before.getCount():0);
             if(gained>0 && !losses.isEmpty()) {
                 var batch=produced==null?l.produce(losses,identity(result),gained,c.station.method.id().toString())
                         :new ProductionLedger.Batch(identity(result),gained,produced.contributors(),produced.ingredients(),produced.method());
                 if(produced==null)produced=batch;
                 if(ItemRecipeWorkstations.host(be)){
-                    result=result.copy();sourceFromBatch(result,batch);ItemRecipeWorkstations.replaceOutput(be,output,result);
+                    var existing=l.peek(output);
+                    boolean retained=!before.isEmpty()&&ItemStack.isSameItemSameComponents(before,result);
+                    result=result.copy();sourceFromBatch(result,retained&&existing!=null?existing.combine(batch):batch);
+                    if(retained)l.reidentifyOutput(output,identity(before),identity(result));
+                    ItemRecipeWorkstations.replaceOutput(be,output,result);
                     batch=new ProductionLedger.Batch(identity(result),gained,batch.contributors(),batch.ingredients(),batch.method());
                 }
                 if(LetsDoStations.host(be)){
                     result=result.copy();
                     var inputs=losses.keySet().stream().map(c.before::get).filter(Objects::nonNull).toList();
+                    if(Set.of("vinery:apple_mashing","vinery:apple_fermenting","herbalbrews:kettle_brewing","beachparty:palm_bar_mixing").contains(c.station.method.id().toString())){
+                        var existing=l.peek(output);boolean retained=!before.isEmpty()&&ItemStack.isSameItemSameComponents(before,result);
+                        sourceFromBatch(result,retained&&existing!=null?existing.combine(batch):batch);
+                        if(retained)l.reidentifyOutput(output,identity(before),identity(result));
+                    }
                     if(c.station.method.id().toString().equals("vinery:wine_fermentation"))batch=LetsDoJuice.inherit(be,result,batch);
                     if(c.station.method.id().toString().equals("farm_and_charm:mincer")){
                         var parent=inputs.stream().filter(MealStamp::isStamped).findFirst().orElse(ItemStack.EMPTY);
@@ -321,7 +422,8 @@ public final class ProductionTracker {
                     if(com.chi__you.cuisinejournal.food.LetsDoFood.beer(result)&&batch.contributors().size()==1)
                         CookingRewards.stampProduced(be.getLevel().getServer(),result,batch.contributors().iterator().next(),gained);
                     batch=new ProductionLedger.Batch(identity(result),gained,batch.contributors(),batch.ingredients(),batch.method());
-                    if(Set.of("farm_and_charm:crafting_bowl","farm_and_charm:mincer","farm_and_charm:drying").contains(batch.method()))
+                    if(Set.of("farm_and_charm:crafting_bowl","farm_and_charm:mincer","farm_and_charm:drying").contains(batch.method())
+                            && IngredientProvenance.acceptsProcessedOutput(result))
                         {sourceFromBatch(result,batch);pending(result,batch);
                         batch=new ProductionLedger.Batch(identity(result),gained,batch.contributors(),batch.ingredients(),batch.method());}
                     LetsDoStations.replaceOutput(be,output,result);
@@ -331,7 +433,7 @@ public final class ProductionTracker {
                 l.append(output,batch);
             }
         }
-        for(int slot:c.station.inputs){ItemStack v=stack(c.station,slot);l.syncInput(slot,identity(v),v.getCount(),null);}
+        if (syncInputs) for(int slot:c.station.inputs){ItemStack v=stack(c.station,slot);l.syncInput(slot,identity(v),v.getCount(),null);}
         save(c.station,l);
     }
     public static ItemStack claimInteractionDrop(ItemStack result) {
@@ -347,46 +449,62 @@ public final class ProductionTracker {
         return result;
     }
     public static void emitted(ItemStack output) {
+        emitted(output,-1);
+    }
+    public static void emitted(ItemStack output,int inputSlot) {
         if(COOKING.get().isEmpty() || output.isEmpty())return;
         Cooking c=COOKING.get().peek();var l=ledger(c.station);
         if(!allows(c.station,WorkstationDefinitions.Capability.DIRECT_DROP))return;
+        if(c.station.owner instanceof BlockEntity be&&blazierMethod(be)!=null&&!allows(c.station,WorkstationDefinitions.Capability.ITEM_OUTPUT))return;
         for(int slot:c.station.inputs) {
+            if(inputSlot>=0&&slot!=inputSlot)continue;
             if((c.emitted.containsKey(slot)&&!c.station.method.equals(CookingMethod.CUTTING_BOARD))||c.before.get(slot).isEmpty())continue;
             if(!matches(c.station,c.before.get(slot),output))continue;
             var previous=c.emitted.get(slot);
             var b=previous==null?l.produce(Map.of(slot,1),identity(output),output.getCount(),c.station.method.id().toString())
                     :new ProductionLedger.Batch(identity(output),output.getCount(),previous.contributors(),previous.ingredients(),previous.method());
             c.emitted.put(slot,b);
-            if(c.station.owner instanceof BlockEntity be&&LetsDoStations.host(be))
+            if (!IngredientProvenance.acceptsProcessedOutput(output)) {
+                save(c.station,l);
+                return;
+            }
+            boolean processing = IngredientCatalogueConfig.current().processing(c.station.method.id());
+            if (processing || c.station.owner instanceof BlockEntity be && (LetsDoStations.host(be) || blazierMethod(be)!=null
+                    ||c.station.method.id().toString().equals("cataclysm:amethyst_bless")||c.station.method.id().toString().equals("casualnessdelight:deep_frying")))
                 com.chi__you.cuisinejournal.food.IngredientProvenance.sources(output,List.of(c.before.get(slot)));
-            if(IngredientCatalogueConfig.current().processing(c.station.method.id())) {
+            if (processing) {
                 MealStamp stamp=MealStamp.read(c.before.get(slot));if(stamp!=null)stamp.write(output);
                 save(c.station,l);return;
             }
             if(c.station.owner instanceof BlockEntity be&&immediateDrop(be))DirectDropProgress.finish(be.getLevel(),output,b);
-            else output.getOrCreateTag().put(PENDING,ProductionLedger.writeBatch(b));
+            else com.chi__you.cuisinejournal.data.StackData.put(output,PENDING,ProductionLedger.writeBatch(b));
             save(c.station,l);return;
         }
     }
     public static void beginBlazier(BlockEntity be){
         if(station(be)==null||be.getLevel()==null||be.getLevel().isClientSide)return;
+        CookingMethod method=blazierMethod(be);
+        Station s=new Station(be,range(0,4),new int[0],method);var ledger=ledger(s);reconcile(s,ledger);save(s,ledger);
+        COOKING.get().push(new Cooking(s,snapshot(s,s.inputs),Map.of(),new HashMap<>()));
+    }
+    public static CookingMethod blazierMethod(BlockEntity be){
+        if(be==null||!be.getClass().getName().equals("com.soytutta.mynethersdelight.common.block.entity.BlazierBlockEntity"))return null;
         Object heat=HostReflection.field(be.getBlockState().getBlock(),"HEAT");
         CookingMethod method=CookingMethod.CAMPFIRE;
         if(heat instanceof net.minecraft.world.level.block.state.properties.Property<?> property){
             String value=be.getBlockState().getValue(property).toString().toLowerCase(java.util.Locale.ROOT);
             method=switch(value){case "smelting"->CookingMethod.of("minecraft","blasting");case "baking"->CookingMethod.SMELTING;case "smoking"->CookingMethod.SMOKING;default->CookingMethod.CAMPFIRE;};
         }
-        Station s=new Station(be,range(0,4),new int[0],method);var ledger=ledger(s);reconcile(s,ledger);save(s,ledger);
-        COOKING.get().push(new Cooking(s,snapshot(s,s.inputs),Map.of(),new HashMap<>()));
+        return method;
     }
     private static boolean matches(Station s,ItemStack input,ItemStack output) {
         if(!(s.owner instanceof BlockEntity be)||be.getLevel()==null)return false;
-        for(Recipe<?> recipe:be.getLevel().getRecipeManager().getRecipes()) {
-            ResourceLocation recipeType=BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+        for(var recipe:be.getLevel().getRecipeManager().getRecipes()) {
+            ResourceLocation recipeType=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(recipe.value().getType());
             if(recipeType==null||!accepts(s,recipeType)||!CookingMethod.fromRecipeType(recipeType).equals(s.method))continue;
             if(com.chi__you.cuisinejournal.recipe.RecipeClassifier.outputs(recipe,be.getLevel().registryAccess())
                     .stream().anyMatch(result -> ItemStack.isSameItem(result,output))
-                    &&recipe.getIngredients().stream().anyMatch(i->i.test(input)))return true;
+                    &&recipe.value().getIngredients().stream().anyMatch(i->i.test(input)))return true;
         }
         return false;
     }
@@ -425,6 +543,13 @@ public final class ProductionTracker {
         // This method only returns a meal after accepting and consuming the held container.
         if(player!=null&&container.getCount()<count)batches=batches.stream().map(b->b.withContributor(player.getUUID())).toList();
         save(s,l);
+        if(be.getClass().getName().equals("com.sammy.minersdelight.content.block.copper_pot.CopperPotBlockEntity")){
+            if(allows(s,WorkstationDefinitions.Capability.RIGHT_CLICK_TAKE)&&allows(s,WorkstationDefinitions.Capability.CONTAINER_FILL)
+                    &&allows(s,WorkstationDefinitions.Capability.ITEM_INPUT)&&allows(s,WorkstationDefinitions.Capability.ITEM_OUTPUT)&&accepts(s,s.method.id())&&!batches.isEmpty()){
+                var batch=batches.getFirst();sourceFromBatch(result,batch);pending(result,batch);
+            }
+            return;
+        }
         claim(allows(s,WorkstationDefinitions.Capability.RIGHT_CLICK_TAKE)&&allows(s,WorkstationDefinitions.Capability.CONTAINER_FILL)
                 ?actor():null,result,batches,true,CulinaryCredit.Source.INTERACTION);
     }
@@ -437,6 +562,8 @@ public final class ProductionTracker {
         if(DynamicIngredientRecipes.rawProcessing(slot))return null;
         Station s=menu(menu);if(s==null)return null;
         if(!allows(s,WorkstationDefinitions.Capability.MENU_TAKE))return null;
+        if(s.owner.getClass().getName().equals("com.sammy.minersdelight.content.block.copper_pot.CopperPotBlockEntity")
+                &&(!allows(s,WorkstationDefinitions.Capability.ITEM_INPUT)||!allows(s,WorkstationDefinitions.Capability.ITEM_OUTPUT)||!accepts(s,s.method.id())))return null;
         boolean craft=slot instanceof ResultSlot;
         if(!isProductionResultSlot(slot)&&!isOutputSlot(s,slot))return null;
         int source=slot.getContainerSlot();
@@ -451,6 +578,9 @@ public final class ProductionTracker {
         ProductionLedger.Batch batch;Map<Integer,Integer> consumed=new TreeMap<>();
         if(craft||isPreview(s)) {
             for(int i:s.inputs)if(!stack(s,i).isEmpty()&&(!isPreview(s)||VerifiedWorkstations.previewConsumes(s.owner,i,stack(s,i))))consumed.put(i,1);
+            if(craft && s.method.equals(CookingMethod.CRAFTING) && CulinaryRegistries.current().isRepacking(
+                    BuiltInRegistries.ITEM.getKey(original.getItem()), original.getCount(), consumed.keySet().stream()
+                            .map(i -> BuiltInRegistries.ITEM.getKey(stack(s,i).getItem())).toList())) return null;
             // Preview without consuming; commit consumes exactly one recipe on a successful take.
             var preview=ProductionLedger.load(l.save());batch=preview.produce(consumed,identity(original),original.getCount(),s.method.id().toString());
         } else if(s.owner instanceof BlockEntity be&&FluidProductionTracker.supports(be))batch=FluidProductionTracker.extractionPreview(be,source);
@@ -458,9 +588,10 @@ public final class ProductionTracker {
         save(s,l);if(batch==null)return null;
         boolean deferred=count<0;
         ItemStack marked=deferred?original.copy():slot.getItem();
-        if(!deferred&&s.owner instanceof BlockEntity be&&LetsDoStations.host(be))marked.removeTagKey(PENDING);
+        if(!deferred&&s.owner instanceof BlockEntity be&&LetsDoStations.host(be))com.chi__you.cuisinejournal.data.StackData.remove(marked,PENDING);
         if(s.owner instanceof BlockEntity be&&LetsDoStations.host(be)&&batch.belongsTo(server.getUUID())&&!deferred)sourceFromBatch(marked,batch);
         if(batch.belongsTo(server.getUUID())&&!deferred)CookingRewards.stampOutput(server,marked,perfect,false,Math.min(original.getCount(),Math.max(1,count)));
+        if(!deferred&&s.owner.getClass().getName().equals("com.sammy.minersdelight.content.block.copper_pot.CopperPotBlockEntity"))sourceFromBatch(marked,batch);
         if(!batch.belongsTo(server.getUUID())&&!com.chi__you.cuisinejournal.food.LetsDoFood.mapped(marked)
                 &&!(s.owner instanceof BlockEntity be&&LetsDoStations.host(be)&&MealStamp.isStamped(marked)))new MealStamp(0,false,0,null,"").write(marked);
         return new Extraction(s,slot,original,batch,server,original.getCount(),Map.copyOf(consumed),marked.copy(),slot.getItem(),deferred,perfect);
@@ -492,7 +623,7 @@ public final class ProductionTracker {
             pickup(player.getInventory(),work);int moved=original.getCount()-work.getCount();
             if(moved<=0)return ItemStack.EMPTY;
             var taken=slot.remove(moved);if(!work.isEmpty())slot.set(work);
-            taken.removeTagKey(PENDING);slot.onTake(player,taken);return taken;
+            com.chi__you.cuisinejournal.data.StackData.remove(taken,PENDING);slot.onTake(player,taken);return taken;
         }
         var tx=prepare(player,menu,slot,true,-1);if(tx==null)return null;
         // Reserve room for either whole-batch quality before rolling, so a full inventory cannot reroll a serving.
@@ -515,7 +646,7 @@ public final class ProductionTracker {
         for(int i=0;i<36;i++){
             var existing=player.getInventory().getItem(i);
             if(existing.isEmpty())room+=maximum;
-            else if(ItemStack.isSameItemSameTags(existing,candidate))room+=Math.max(0,maximum-existing.getCount());
+            else if(ItemStack.isSameItemSameComponents(existing,candidate))room+=Math.max(0,maximum-existing.getCount());
         }
         return room;
     }
@@ -545,7 +676,8 @@ public final class ProductionTracker {
     public static void finish(Extraction tx,int amount) {
         if(tx==null)return;int taken=Math.max(0,Math.min(amount,tx.available));
         if(taken>0&&tx.deferredQuality()&&tx.batch.belongsTo(tx.player.getUUID()))
-            {if(tx.station.owner instanceof BlockEntity be&&LetsDoStations.host(be)){tx.marked.removeTagKey(PENDING);sourceFromBatch(tx.marked,tx.batch);}
+            {if(tx.station.owner instanceof BlockEntity be&&LetsDoStations.host(be)){com.chi__you.cuisinejournal.data.StackData.remove(tx.marked,PENDING);sourceFromBatch(tx.marked,tx.batch);}
+              if(tx.station.owner.getClass().getName().equals("com.sammy.minersdelight.content.block.copper_pot.CopperPotBlockEntity"))sourceFromBatch(tx.marked,tx.batch);
             CookingRewards.stampOutput(tx.player,tx.marked,tx.allowPerfect(),false,taken);}
         if(PREPARED.get()==tx)PREPARED.remove();
         ProductionLedger l=ledger(tx.station);
@@ -573,7 +705,7 @@ public final class ProductionTracker {
     }
     public static void markExtracted(Extraction tx,ItemStack result) {
         if(tx==null||result.isEmpty()||!ItemStack.isSameItem(result,tx.original))return;
-        if(tx.station.owner instanceof BlockEntity be&&LetsDoStations.host(be))result.removeTagKey(PENDING);
+        if(tx.station.owner instanceof BlockEntity be&&LetsDoStations.host(be))com.chi__you.cuisinejournal.data.StackData.remove(result,PENDING);
         var stamp=MealStamp.read(tx.marked);
         if(stamp!=null)stamp.write(result);
         com.chi__you.cuisinejournal.food.FoodVariantIdentity.copyKeys(tx.marked,result,
@@ -581,12 +713,14 @@ public final class ProductionTracker {
     }
     public static void restoreRemainder(ItemStack rest,ItemStack live,ItemStack original,ItemStack marked,int taken) {
         if(rest.isEmpty()||rest!=live||taken>=original.getCount()
-                ||rest.getCount()!=original.getCount()-taken||!ItemStack.isSameItemSameTags(rest,marked))return;
-        rest.setTag(original.getTag()==null?null:original.getTag().copy());
+                ||rest.getCount()!=original.getCount()-taken||!ItemStack.isSameItemSameComponents(rest,marked))return;
+        com.chi__you.cuisinejournal.data.StackData.replace(rest,com.chi__you.cuisinejournal.data.StackData.read(original)==null?null:com.chi__you.cuisinejournal.data.StackData.read(original).copy());
     }
     private static void claim(ServerPlayer player,ItemStack stack,List<ProductionLedger.Batch> batches,
                               boolean perfect,CulinaryCredit.Source source) {
-        if(!batches.isEmpty()&&batches.get(0).method().startsWith("brewery:"))sourceFromBatch(stack,batches.get(0));
+        if(!batches.isEmpty()&&(batches.get(0).method().startsWith("brewery:")
+                ||batches.get(0).method().startsWith("youkaishomecoming:")||batches.get(0).method().startsWith("youkaisfeasts:")))
+            sourceFromBatch(stack,batches.get(0));
         if(batches.stream().allMatch(batch->batch.method().equals("cuisinejournal:fluid_transfer")))return;
         ResourceLocation claimedIdentity=BuiltInRegistries.ITEM.getKey(
                 com.chi__you.cuisinejournal.food.PlacedFoodConsumption.identityForProduction(stack).getItem());
@@ -597,11 +731,11 @@ public final class ProductionTracker {
         if(owner)for(var b:batches)credit(player,stack,b,source);
     }
     public static void claimBatch(ServerPlayer player,ItemStack stack,ProductionLedger.Batch batch,CulinaryCredit.Source source) {
-        stack.removeTagKey(FoodVariantIdentity.BATCH_COUNT);
+        com.chi__you.cuisinejournal.data.StackData.remove(stack,FoodVariantIdentity.BATCH_COUNT);
         claim(player,stack,List.of(new ProductionLedger.Batch(batch.identity(),stack.getCount(),batch.contributors(),batch.ingredients(),batch.method())),true,source);
     }
     public static void pending(ItemStack stack,ProductionLedger.Batch batch) {
-        if(!stack.isEmpty())stack.getOrCreateTag().put(PENDING,ProductionLedger.writeBatch(
+        if(!stack.isEmpty())com.chi__you.cuisinejournal.data.StackData.put(stack,PENDING,ProductionLedger.writeBatch(
                 new ProductionLedger.Batch(identity(stack),stack.getCount(),batch.contributors(),batch.ingredients(),batch.method())));
     }
     public static void generated(BlockEntity be,ItemStack result,Map<Integer,Integer> consumed){
@@ -609,11 +743,16 @@ public final class ProductionTracker {
         var ledger=ledger(station);var batch=ledger.produce(consumed,identity(result),result.getCount(),station.method.id().toString());
         save(station,ledger);sourceFromBatch(result,batch);pending(result,batch);
     }
-    private static void sourceFromBatch(ItemStack output,ProductionLedger.Batch batch){
-        if(batch.ingredients().isEmpty())return;List<ItemStack> inputs=new ArrayList<>();
+    static void sourceFromBatch(ItemStack output,ProductionLedger.Batch batch){
+        if (batch.ingredients().isEmpty()) return;
+        if ((IngredientCatalogueConfig.current().processing(ResourceLocation.parse(batch.method()))
+                || batch.method().equals("bountifulfares:milling") || batch.method().equals("ltc2:mill")
+                || batch.method().equals("kitchenkarrot:air_compressing"))
+                && !IngredientProvenance.acceptsProcessedOutput(output)) return;
+        List<ItemStack> inputs=new ArrayList<>();
         for(String raw:batch.ingredients().stream().sorted().toList()){var id=net.minecraft.resources.ResourceLocation.tryParse(itemId(raw));
             if(id==null||!BuiltInRegistries.ITEM.containsKey(id))continue;ItemStack input=new ItemStack(BuiltInRegistries.ITEM.get(id));
-            int separator=raw.indexOf('|');if(separator>=0&&raw.length()>separator+1)try{input.setTag(net.minecraft.nbt.TagParser.parseTag(raw.substring(separator+1)));}
+            int separator=raw.indexOf('|');if(separator>=0&&raw.length()>separator+1)try{com.chi__you.cuisinejournal.data.StackData.replace(input,net.minecraft.nbt.TagParser.parseTag(raw.substring(separator+1)));}
             catch(com.mojang.brigadier.exceptions.CommandSyntaxException invalid){com.chi__you.cuisinejournal.CuisineJournalLog.LOGGER.warn("Ignoring malformed ingredient provenance for {}",id);}
             inputs.add(input);
         }
@@ -636,27 +775,33 @@ public final class ProductionTracker {
     }
 
     public static boolean pickup(net.minecraft.world.entity.player.Inventory inventory,ItemStack stack) {
-        if(!(inventory.player instanceof ServerPlayer player)||!stack.hasTag()||!stack.getTag().contains(PENDING))return inventory.add(stack);
-        var batch=ProductionLedger.readBatch(stack.getTag().getCompound(PENDING));
+        if(!(inventory.player instanceof ServerPlayer player))return inventory.add(stack);
+        var stackData=com.chi__you.cuisinejournal.data.StackData.read(stack);
+        if(stackData==null||!stackData.contains(PENDING))return inventory.add(stack);
+        var batch=ProductionLedger.readBatch(stackData.getCompound(PENDING));
         if (!batch.belongsTo(player.getUUID())) return inventory.add(stack);
-        stack.removeTagKey(PENDING);
-        int batchCount=stack.getTag().contains(FoodVariantIdentity.BATCH_COUNT)?stack.getTag().getInt(FoodVariantIdentity.BATCH_COUNT):batch.count();
-        stack.removeTagKey(FoodVariantIdentity.BATCH_COUNT);
+        int batchCount=batchCountForPickup(stackData,batch);
+        com.chi__you.cuisinejournal.data.StackData.remove(stack,PENDING);
+        com.chi__you.cuisinejournal.data.StackData.remove(stack,FoodVariantIdentity.BATCH_COUNT);
         CookingRewards.stampOutput(player,stack,true,false,batchCount);
         ItemStack marked=stack.copy();int before=stack.getCount();boolean added=inventory.add(stack);
         int amount=before-stack.getCount();
         if(amount>0)credit(player,marked,new ProductionLedger.Batch(batch.identity(),amount,batch.contributors(),batch.ingredients(),batch.method()),CulinaryCredit.Source.DROP);
         if(!stack.isEmpty()) {
-            stack.setTag(marked.getTag()==null?null:marked.getTag().copy());
-            stack.getOrCreateTag().put(PENDING,ProductionLedger.writeBatch(new ProductionLedger.Batch(batch.identity(),stack.getCount(),batch.contributors(),batch.ingredients(),batch.method())));
+            com.chi__you.cuisinejournal.data.StackData.replace(stack,com.chi__you.cuisinejournal.data.StackData.read(marked)==null?null:com.chi__you.cuisinejournal.data.StackData.read(marked).copy());
+            com.chi__you.cuisinejournal.data.StackData.put(stack,PENDING,ProductionLedger.writeBatch(new ProductionLedger.Batch(batch.identity(),stack.getCount(),batch.contributors(),batch.ingredients(),batch.method())));
         }
         return added;
     }
+    static int batchCountForPickup(CompoundTag stackData,ProductionLedger.Batch batch) {
+        return stackData.contains(FoodVariantIdentity.BATCH_COUNT)
+                ?stackData.getInt(FoodVariantIdentity.BATCH_COUNT):batch.count();
+    }
     public static void machinePickup(ItemStack stack) {
         HotSpringSource.clean(stack);
-        stack.removeTagKey(FoodVariantIdentity.BATCH_COUNT);
-        if(stack.hasTag()&&stack.getTag().contains(PENDING)) {
-            stack.removeTagKey(PENDING);
+        com.chi__you.cuisinejournal.data.StackData.remove(stack,FoodVariantIdentity.BATCH_COUNT);
+        if(com.chi__you.cuisinejournal.data.StackData.has(stack)&&com.chi__you.cuisinejournal.data.StackData.read(stack).contains(PENDING)) {
+            com.chi__you.cuisinejournal.data.StackData.remove(stack,PENDING);
             if(!(com.chi__you.cuisinejournal.food.FoodVariantIdentity.hasVariant(stack)&&MealStamp.isStamped(stack)))
                 new MealStamp(0,false,0,null,"").write(stack);
         }

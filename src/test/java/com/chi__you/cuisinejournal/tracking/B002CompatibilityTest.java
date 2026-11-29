@@ -46,16 +46,23 @@ public final class B002CompatibilityTest {
         check(calls(own("mixin/client/ObscureFoodRecognitionMixin"),"com/chi__you/cuisinejournal/food/ExquisitoParfaits","matches"),"Obscure display recognition only extends to exact parfait IDs");
         ClassNode adapter=own("food/AbnormalsPlacedFoods");
         check(calls(adapter,"com/chi__you/cuisinejournal/compat/HostReflection","field"),"cake food values come from host, not vanilla cake");
+        var migration=com.google.gson.JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("docs/DEFERRED_COMPAT.json"))).getAsJsonArray();
+        boolean retired=java.util.stream.StreamSupport.stream(migration.spliterator(),false).map(com.google.gson.JsonElement::getAsJsonObject)
+                .anyMatch(row->row.get("mixin").getAsString().equals("food.ExquisitoParfaitMixin")&&row.get("status").getAsString().equals("removed-absent-host-user-approved"));
+        if(retired){
+            check(B002CompatibilityTest.class.getClassLoader().getResource("com/chi__you/cuisinejournal/mixin/food/ExquisitoParfaitMixin.class")==null,"user-approved absent-host parfait hook is not retained as a compiled runtime adapter");
+        }else{
         var parfait=own("mixin/food/ExquisitoParfaitMixin");
         check(calls(parfait,"com/chi__you/cuisinejournal/food/CuisineFoodClientState","canConsume")
                 &&calls(parfait,"com/chi__you/cuisinejournal/food/CuisineFoodService","canConsume"),"parfait custom use preflights both sides before animation");
-        check(calls(own("food/CuisineFoodHud"),"com/chi__you/cuisinejournal/food/ExquisitoParfaits","placement"),"HUD uses same parfait placement policy as admission");
         check(calls(parfait,"net/minecraft/world/food/FoodData","eat"),"last parfait bite still applies stack-aware nutrition");
         check(!parfait.methods.stream().flatMap(method->Arrays.stream(method.instructions.toArray())).anyMatch(insn->insn instanceof MethodInsnNode call
                 &&call.owner.equals("net/minecraft/world/food/FoodData")&&call.name.equals("eat")&&call.desc.contains("ItemStack")),
                 "parfait nutrition bypasses item isEdible=false guard");
         check(calls(parfait,"com/chi__you/cuisinejournal/food/CuisineVanillaBonuses","itemProperties")
                 &&calls(parfait,"com/chi__you/cuisinejournal/food/CuisineVanillaBonuses","itemApplication"),"quality nutrition applies once through numeric delegate");
+        }
+        check(calls(own("food/CuisineFoodHud"),"com/chi__you/cuisinejournal/food/ExquisitoParfaits","placement"),"HUD uses same parfait placement policy as admission");
         var stage=own("food/CuisineEffectAdapters");
         for(String name:List.of("limitNativeEffect","blocksDigestedNative"))
             check(stage.methods.stream().filter(method->method.name.equals(name)).anyMatch(method->calls(method,"com/chi__you/cuisinejournal/food/CuisineEffectAdapters","preservesParfaitStage")),
@@ -104,16 +111,18 @@ public final class B002CompatibilityTest {
         var batch=ledger.produce(Map.of(0,2,1,1),"shake",2,"neapolitan:milkshake_cauldron");
         check(batch.contributors().equals(Set.of(a,b)),"mixing retains milk and ice cream contributors");
         check(ProductionLedger.readBatch(ProductionLedger.writeBatch(batch)).equals(batch),"mixed batch survives persistence");
+        var standalone=new ClassNode();try(var in=B002CompatibilityTest.class.getClassLoader().getResourceAsStream("com/chi__you/foodinteractions/ExquisitoServingRelations.class")){new ClassReader(Objects.requireNonNull(in)).accept(standalone,0);}
+        for(var method:standalone.methods)for(var insn:method.instructions)if(insn instanceof MethodInsnNode call)check(!call.owner.startsWith("com/chi__you/cuisinejournal/"),"slice display remains standalone");
         String directory=System.getenv("CUISINEJOURNAL_COMPAT_MODS");
         if(directory==null){System.out.println("SKIPPED: B002 installed-host checks; "+checks+" local checks passed (CUISINEJOURNAL_COMPAT_MODS unset)");return;}
         List<JarFile> jars=new ArrayList<>();
         try{
             try(var files=Files.list(Path.of(directory))){for(var path:files.filter(p->p.toString().endsWith(".jar")).toList())jars.add(new JarFile(path.toFile()));}
             String[][] contracts={
-                {"com/teamabnormals/neapolitan/common/block/FlavoredCakeBlock","eatSlice","net/minecraft/world/food/FoodData","m_38707_"},
+                {"com/teamabnormals/neapolitan/common/block/FlavoredCakeBlock","eatSlice","net/minecraft/world/food/FoodData","eat"},
                 {"com/teamabnormals/neapolitan/common/block/FlavoredCandleCakeBlock","getCake",null,null},
-                {"com/teamabnormals/neapolitan/common/item/MilkBottleItem","clearRandomEffect","net/minecraft/world/entity/LivingEntity","m_21195_"},
-                {"com/teamabnormals/neapolitan/common/item/HealingItem","applyHealing","net/minecraft/world/entity/LivingEntity","m_5634_"},
+                {"com/teamabnormals/neapolitan/common/item/MilkBottleItem","clearRandomEffect","net/minecraft/world/entity/LivingEntity","removeEffect"},
+                {"com/teamabnormals/neapolitan/common/item/HealingItem","applyHealing","net/minecraft/world/entity/LivingEntity","heal"},
                 {"com/teamabnormals/neapolitan/core/other/NeapolitanCauldronInteractions","addMilkshakeInteractions",null,null},
                 {"com/teamabnormals/autumnity/common/block/PancakeBlock","eatCake","net/minecraft/world/food/FoodData","m_38707_"},
                 {"com/teamabnormals/autumnity/common/block/TurkeyBlock","restoreHunger","net/minecraft/world/food/FoodData","m_38707_"},
@@ -155,8 +164,6 @@ public final class B002CompatibilityTest {
             }
             var candle=read(jars,"com/teamabnormals/caverns_and_chasms/common/block/cupric/CupricCandleCakeBlock");
             if(candle!=null)check(candle.superName.equals("net/minecraft/world/level/block/CandleCakeBlock"),"cupric candle keeps vanilla cake behavior");
-            var standalone=new ClassNode();try(var in=B002CompatibilityTest.class.getClassLoader().getResourceAsStream("com/chi__you/foodinteractions/ExquisitoServingRelations.class")){new ClassReader(Objects.requireNonNull(in)).accept(standalone,0);}
-            for(var method:standalone.methods)for(var insn:method.instructions)if(insn instanceof MethodInsnNode call)check(!call.owner.startsWith("com/chi__you/cuisinejournal/"),"slice display remains standalone");
             System.out.println("B002CompatibilityTest: "+checks+" checks passed");
         }finally{for(var jar:jars)jar.close();}
     }

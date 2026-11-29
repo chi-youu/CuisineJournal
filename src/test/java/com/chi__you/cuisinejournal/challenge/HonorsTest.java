@@ -100,7 +100,7 @@ public final class HonorsTest {
         check(CulinaryBadge.get(ResourceLocation.parse("cuisinejournal:feast_master"))!=null,"badge metadata uses its exact wearable identity");
         check(CulinaryBadge.get(ResourceLocation.parse("other:feast_master"))==null,"same path in another namespace is a different badge");
         CulinaryBadge.clear();
-        var root=java.nio.file.Path.of("src/main/resources/data");
+        var root=com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data");
         try(var paths=java.nio.file.Files.walk(root)){
             var files=paths.filter(p->p.toString().endsWith(".json")&&p.toString().contains("cuisinejournal")
                     &&(p.toString().contains("badges")||p.toString().contains("milestones")||p.toString().contains("challenges"))).toList();

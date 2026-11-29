@@ -57,7 +57,7 @@ public final class CuisineJournalJeiPlugin implements IModPlugin {
         hidden.clear(); hidden.addAll(current);
     }
     private static final ResourceLocation ID =
-            new ResourceLocation("cuisinejournal", "jei_integration");
+            ResourceLocation.fromNamespaceAndPath("cuisinejournal", "jei_integration");
 
     @Override
     public ResourceLocation getPluginUid() {

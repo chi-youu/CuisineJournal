@@ -30,14 +30,14 @@ public final class B006CompatibilityTest {
         check(ItemRecipeWorkstations.find("cn.breezeth.kaleidoscope_grilling.grill.GrillBlockEntity")==null,"manual grill is not accidentally driven by timed progress adapter");
         check(ItemRecipeWorkstations.find("com.mao.barbequesdelight.content.block.GrillBlockEntity")==null,"manual BBQ progress remains host-owned");
         var metadata=new ArrayList<WorkstationDefinitions.RuleFile>();
-        try(var files=Files.list(Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations"))){
+        try(var files=Files.list(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations"))){
             for(var file:files.filter(p->Set.of("simple_cream.json","farmersrespite.json","papercraft_magic_decoration.json",
                     "ltc2.json","kitchenkarrot.json","drinkbeer.json","crockpot.json","bountifulfares.json")
                     .contains(p.getFileName().toString())).toList())
                 metadata.add(new WorkstationDefinitions.RuleFile(id("test:"+file.getFileName()),"test",JsonParser.parseString(Files.readString(file)).getAsJsonObject()));
         }
         check(WorkstationDefinitions.resolve(metadata,mod->false).isEmpty(),"no optional hosts creates no station declarations");
-        check(WorkstationDefinitions.resolve(metadata,mod->true).size()==12,"twelve verified optional block declarations");
+        check(WorkstationDefinitions.resolve(metadata,mod->true).size()==4,"four retained installed-host declarations after user-approved absent-host cleanup");
         for(String type:List.of("culinary/CulinaryProfile","client/ClientJournalState","progression/CookingRewards"))
             check(calls(own(type),"com/chi__you/cuisinejournal/recipe/LatiaoMastery",type.startsWith("progression")?"family":"points"),"family mastery wired without changing record identity "+type);
         check(calls(own("food/CuisineFoodEntry"),"com/chi__you/cuisinejournal/food/GrillingFoodCompat","snapshotHot"),"consumed heat bonus survives later item cooling");
@@ -49,7 +49,7 @@ public final class B006CompatibilityTest {
         var handOutput=own("tracking/ManualGrillProduction").methods.stream().filter(m->m.name.equals("handOutput")).findFirst().orElseThrow();
         int cleared=-1,credited=-1;
         for(int i=0;i<handOutput.instructions.size();i++)if(handOutput.instructions.get(i) instanceof MethodInsnNode call){
-            if(call.name.equals("removeTagKey"))cleared=i;
+            if(call.owner.equals("com/chi__you/cuisinejournal/data/StackData")&&call.name.equals("remove"))cleared=i;
             if(call.name.equals("claimBatch"))credited=i;
         }
         check(cleared>=0&&credited>cleared,"direct hand path clears pending before credit so later pickups cannot repeat it");
@@ -58,7 +58,14 @@ public final class B006CompatibilityTest {
         check(own("mixin/production/KaleidoscopeGrillProductionMixin").fields.stream().anyMatch(f->f.name.equals("cuisinejournal$simulatedExtraction")&&f.desc.equals("Z")),"grill previews have a separate simulation guard");
         check(calls(own("mixin/production/KitchenKarrotShakerMixin"),"com/chi__you/cuisinejournal/tracking/KitchenKarrotShaker","shaken"),"portable shaker snapshots actual successful shaking inputs and actor");
         check(calls(own("mixin/production/KitchenKarrotShakerResultMixin"),"com/chi__you/cuisinejournal/tracking/KitchenKarrotShaker","shakerResult"),"shaker marks actual produced result before insertion or drop");
+        for(String name:List.of("KitchenKarrotBarrelProductionMixin","KitchenKarrotCompressorProductionMixin")){
+            var mixin=own("mixin/production/"+name);
+            check(calls(mixin,"com/chi__you/cuisinejournal/tracking/ProductionTracker","beginCooking")
+                    &&calls(mixin,"com/chi__you/cuisinejournal/tracking/ProductionTracker","endCooking"),"native completion keeps a matched production frame "+name);
+            check(calls(mixin,"com/chi__you/cuisinejournal/tracking/ItemRecipeWorkstations","nativeMergeOutput"),"native handler can merge journal-stamped buffer output "+name);
+        }
         check(calls(own("mixin/production/DrinkBeerMixingMixin"),"com/chi__you/cuisinejournal/tracking/DrinkBeerMixing","beerTaken"),"spiced beer defers credit to real removal, not spice previews");
+        for(var file:WorkstationDefinitions.resolve(List.of(),mod->true).values())check(file!=null,"empty metadata resolution stable");
         installed();
         System.out.println("B006CompatibilityTest: "+checks+" checks passed");
     }
@@ -92,14 +99,22 @@ public final class B006CompatibilityTest {
                     new String[]{"com/doggystudio/chirencqr/ltc/server/block/entity/LatiaoOvenBlockEntity","cookingProgress","I"},
                     new String[]{"net/hecco/bountifulfares/block/entity/GristmillBlockEntity","progress","I"},
                     new String[]{"io/github/tt432/kitchenkarrot/recipes/recipe/CocktailRecipe$Content","hunger","I"},
-                    new String[]{"io/github/tt432/kitchenkarrot/recipes/recipe/CocktailRecipe$Content","saturation","I"})){
+                    new String[]{"io/github/tt432/kitchenkarrot/recipes/recipe/CocktailRecipe$Content","saturation","F"})){
                 var type=read(jars,contract[0]);if(type!=null)check(type.fields.stream().anyMatch(f->f.name.equals(contract[1])&&f.desc.equals(contract[2])),"host field contract "+Arrays.toString(contract));
             }
             var source=read(jars,"cn/breezeth/kaleidoscope_grilling/skewer/SkeweringHandler");
-            if(source!=null)check(source.methods.stream().anyMatch(m->m.name.equals("readIngredientStacks")&&m.desc.equals("(Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;")),"skewer actual stack source reader exists");
+            for(String[] contract:List.of(
+                    new String[]{"io/github/tt432/kitchenkarrot/blockentity/AirCompressorBlockEntity","finish","net/neoforged/neoforge/items/ItemStackHandler"},
+                    new String[]{"io/github/tt432/kitchenkarrot/blockentity/BrewingBarrelBlockEntity","finishBrewing","io/github/tt432/kitchenkarrot/capability/KKItemStackHandler"})){
+                var host=read(jars,contract[0]);if(host==null)continue;
+                var complete=host.methods.stream().filter(method->method.name.equals(contract[1])&&method.desc.equals("()V")).findFirst().orElseThrow();
+                long insertions=java.util.stream.StreamSupport.stream(complete.instructions.spliterator(),false).filter(instruction->instruction instanceof MethodInsnNode call
+                        &&call.owner.equals(contract[2])&&call.name.equals("insertItem")&&call.desc.equals("(ILnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;")).count();
+                check(insertions==1,"native output merge has exactly one audited handler insertion "+contract[0]);
+            }
+            if(source!=null)check(source.methods.stream().anyMatch(m->m.name.equals("readIngredientStacks")&&m.desc.equals("(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/HolderLookup$Provider;)Ljava/util/List;")),"skewer actual stack source reader exists");
             var upgrades=read(jars,"com/doggystudio/chirencqr/ltc/server/item/UpgradableLatiaoItem");
             if(upgrades!=null)check(upgrades.methods.stream().anyMatch(m->m.name.equals("findNextGrade")&&m.desc.equals("()Lnet/minecraft/world/item/Item;")),"host upgrade edge reader exists");
-            for(var file:WorkstationDefinitions.resolve(List.of(),mod->true).values())check(file!=null,"empty metadata resolution stable");
         }finally{for(var jar:jars)jar.close();}
     }
     private static ClassNode read(List<JarFile> jars,String name)throws Exception{for(var jar:jars){var file=jar.getJarEntry(name+".class");if(file!=null)try(var input=jar.getInputStream(file)){var node=new ClassNode();new ClassReader(input).accept(node,0);return node;}}return null;}

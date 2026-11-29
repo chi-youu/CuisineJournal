@@ -17,7 +17,7 @@ public abstract class KaleidoscopeBlockDropsMixin {
         var origin=params.getOptionalParameter(LootContextParams.ORIGIN);if(origin==null)return;
         var pos=net.minecraft.core.BlockPos.containing(origin);
         for(var stack:cir.getReturnValue())if(!stack.isEmpty()){
-            ItemStack marked=PlacedFoodVariants.read(params.getLevel(),pos,stack);if(marked.hasTag())stack.setTag(marked.getTag().copy());
+            ItemStack marked=PlacedFoodVariants.read(params.getLevel(),pos,stack);if(com.chi__you.cuisinejournal.data.StackData.has(marked))com.chi__you.cuisinejournal.data.StackData.replace(stack,com.chi__you.cuisinejournal.data.StackData.read(marked).copy());
         }
     }
 }

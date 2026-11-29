@@ -2,7 +2,7 @@ package com.chi__you.cuisinejournal.food;
 
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 /** Distinguish real stack food data from optional mods' non-food sentinels. */
 public final class CuisineEdibility {

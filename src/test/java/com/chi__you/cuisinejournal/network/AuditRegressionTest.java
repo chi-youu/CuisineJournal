@@ -159,7 +159,7 @@ public final class AuditRegressionTest {
                 &&com.chi__you.cuisinejournal.tracking.KaleidoscopeProduction.outputBatch(savedBatch,1,true)==null,
                 "exhausted batch cannot attribute another generated output");
         Map<Long,String> placed=new HashMap<>();String old=new String("same");placed.put(1L,old);
-        var data=new net.minecraft.world.level.saveddata.SavedData(){public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag){return tag;}};
+        var data=new net.minecraft.world.level.saveddata.SavedData(){public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,net.minecraft.core.HolderLookup.Provider registries){return tag;}};
         com.chi__you.cuisinejournal.tracking.PlacedDataCleanup.defer(placed,1L,data);
         placed.put(1L,new String("same"));com.chi__you.cuisinejournal.tracking.PlacedDataCleanup.flush();
         check(placed.containsKey(1L),"same-tick equal new food is not mistaken for the destroyed record");
@@ -206,17 +206,17 @@ public final class AuditRegressionTest {
         Files.writeString(file,"changed");Files.writeString(dir.resolve("cuisinejournal-categories.json"),"created");snapshot.restore();
         check(Files.readString(file).equals("original")&&!Files.exists(dir.resolve("cuisinejournal-categories.json")),
                 "failed edit restores exact file bytes and removes newly created document");
-        var zh=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/cuisinejournal/lang/zh_cn.json"))).getAsJsonObject();
-        var en=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/cuisinejournal/lang/en_us.json"))).getAsJsonObject();
+        var zh=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/assets/cuisinejournal/lang/zh_cn.json"))).getAsJsonObject();
+        var en=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/assets/cuisinejournal/lang/en_us.json"))).getAsJsonObject();
         check(en.keySet().containsAll(zh.keySet()),"English resources cover every Chinese language key");
-        var workstationTag=JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/cuisinejournal/tags/blocks/workstations.json"))).getAsJsonObject().getAsJsonArray("values");
+        var workstationTag=JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/tags/block/workstations.json"))).getAsJsonObject().getAsJsonArray("values");
         var blocks=new HashSet<String>();workstationTag.forEach(value->{var entry=value.getAsJsonObject();
             check(!entry.get("required").getAsBoolean(),"optional workstation tag member cannot break missing-mod loads");blocks.add(entry.get("id").getAsString());});
-        try(var files=Files.list(Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations"))){
+        try(var files=Files.list(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations"))){
             for(var path:files.toList())for(var station:JsonParser.parseString(Files.readString(path)).getAsJsonObject().getAsJsonArray("workstations"))
                 check(blocks.contains(station.getAsJsonObject().get("block").getAsString()),"public workstation tag covers bundled station definitions");
         }
-        var categoryDirectory=Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/categories");
+        var categoryDirectory=com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/categories");
         if(Files.isDirectory(categoryDirectory))try(var files=Files.list(categoryDirectory)){
             for(var path:files.toList())for(var sub:JsonParser.parseString(Files.readString(path)).getAsJsonObject().getAsJsonArray("subcategories")){
                 var row=sub.getAsJsonObject();String key=row.get("translation_key").getAsString();

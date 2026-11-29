@@ -14,6 +14,6 @@ public abstract class UnificationTeaLootMixin {
     @Inject(method="scanDirectory",at=@At("RETURN"))
     private static void cuisinejournal$tea(ResourceManager resources,String directory,Gson gson,
                                          Map<ResourceLocation,JsonElement> values,CallbackInfo ci){
-        if(directory.equals("loot_tables"))UnificationTeaBlocks.loot(values,UnificationContent.read(resources));
+        if(directory.equals("loot_table"))UnificationTeaBlocks.loot(values,UnificationContent.read(resources));
     }
 }

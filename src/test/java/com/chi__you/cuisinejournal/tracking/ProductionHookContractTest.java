@@ -17,12 +17,18 @@ public final class ProductionHookContractTest {
         checkCuisineBoardBridge();
         checkEffectLifecycleTargets();
         checkExtractedStamp();
+        checkFarmStoveGrillBoundaries();
+        checkBreweryBoundaries();
+        checkBlazierBoundaries();
+        checkCopperDeliveryBoundary();
+        checkKaleidoscopePassiveBoundaries();
+        checkKaleidoscopePotBoundaries();
         String directory=System.getenv("CUISINEJOURNAL_COMPAT_MODS");
         if(directory==null){System.out.println("SKIPPED: ProductionHookContractTest installed-jar contracts (CUISINEJOURNAL_COMPAT_MODS unset)");return;}
         List<JarFile> jars=new ArrayList<>();int checks=0;
         try {
             try(var files=Files.list(Path.of(directory))) {for(Path path:files.filter(p->p.toString().endsWith(".jar")).toList())jars.add(new JarFile(path.toFile()));}
-            var config=com.google.gson.JsonParser.parseString(Files.readString(Path.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
+            var config=com.google.gson.JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
             List<String> failures=new ArrayList<>();
             for(var item:config.getAsJsonArray("mixins")) {
                 String name=item.getAsString().replace('.','/');ClassNode hook=new ClassNode();
@@ -34,7 +40,7 @@ public final class ProductionHookContractTest {
                         failures.add(name+" -> "+target+" class/interface target mismatch");
                     checks++;
                     for(MethodNode handler:hook.methods)for(AnnotationNode injection:annotations(handler.visibleAnnotations,handler.invisibleAnnotations)) {
-                        if(!injection.desc.endsWith("/Inject;")&&!injection.desc.endsWith("/ModifyArg;")&&!injection.desc.endsWith("/Redirect;")&&!injection.desc.endsWith("/ModifyVariable;"))continue;
+                        if(!injection.desc.endsWith("/Inject;")&&!injection.desc.endsWith("/ModifyArg;")&&!injection.desc.endsWith("/Redirect;")&&!injection.desc.endsWith("/ModifyVariable;")&&!injection.desc.endsWith("/ModifyExpressionValue;"))continue;
                         List<MethodNode> methods=new ArrayList<>();
                         for(String selector:strings(value(injection,"method")))for(MethodNode method:actual.methods)if(selector.equals(method.name)||selector.equals(method.name+method.desc))methods.add(method);
                         if(methods.isEmpty()){failures.add(name+" -> "+target+" missing "+value(injection,"method"));continue;}
@@ -46,7 +52,7 @@ public final class ProductionHookContractTest {
                                 if(returns!=handler.desc.contains("CallbackInfoReturnable;"))failures.add(name+" wrong callback for "+target+"."+method.name+method.desc);
                                 if(List.of("Kaleidoscope","LetsDo","KitchenKarrot","Barbeques","DrinkBeer","CrockPot",
                                         "Casualness","Bountiful","SimpleCream","Latiao","Papercraft","FarmersRespite","Cosmopolitan","Grilling")
-                                        .stream().anyMatch(name::startsWith)){
+                                        .stream().anyMatch(name.substring(name.lastIndexOf('/')+1)::startsWith)){
                                     Type[] expected=Type.getArgumentTypes(method.desc),provided=Type.getArgumentTypes(handler.desc);
                                     int callback=-1;
                                     for(int i=0;i<provided.length;i++)if(provided[i].getClassName().startsWith("org.spongepowered.asm.mixin.injection.callback.CallbackInfo")){callback=i;break;}
@@ -206,17 +212,102 @@ public final class ProductionHookContractTest {
             var feast=read(jars,"vectorwing/farmersdelight/common/block/FeastBlock");
             if (ice!=null && feast!=null) {
                 boolean freezeTransition=false, actualServe=false;
-                for (var method:ice.methods) if(method.name.equals("m_213898_")) for(var instruction:method.instructions)
+                for (var method:ice.methods) if(method.name.equals("randomTick")) for(var instruction:method.instructions)
                     if(instruction instanceof MethodInsnNode call&&call.name.equals("getIceCreamBucketBlock"))freezeTransition=true;
                 for(var method:feast.methods) if(method.name.equals("takeServing")) for(var instruction:method.instructions)
                     if(instruction instanceof MethodInsnNode call&&call.owner.equals("net/minecraft/world/entity/player/Inventory")
-                            &&call.name.equals("m_36054_"))actualServe=true;
+                            &&call.name.equals("add"))actualServe=true;
                 if(!freezeTransition||!actualServe)failures.add("Ice bucket native freezing/serving entry changed");
                 checks+=2;
             }
             if(!failures.isEmpty())throw new AssertionError(String.join("\n",failures));
             System.out.println("ProductionHookContractTest: "+checks+" installed-jar contracts passed");
         } finally {for(JarFile jar:jars)jar.close();}
+    }
+    private static void checkBreweryBoundaries()throws Exception {
+        var brew=new ClassNode();var take=new ClassNode();var delivery=new ClassNode();
+        for(var entry:Map.of("LetsDoBrewMixin",brew,"LetsDoBeerTakeMixin",take,"LetsDoBeerDeliveryMixin",delivery).entrySet())
+            try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"production/"+entry.getKey()+".class")){new ClassReader(Objects.requireNonNull(input)).accept(entry.getValue(),0);}
+        var targets=new HashSet<String>();var literals=new HashSet<String>();
+        for(var method:brew.methods){
+            for(var annotation:annotations(method.visibleAnnotations,method.invisibleAnnotations))if(annotation.desc.endsWith("/Inject;"))targets.addAll(strings(value(annotation,"method")));
+            for(var instruction:method.instructions)if(instruction instanceof LdcInsnNode value&&value.cst instanceof String literal)literals.add(literal);
+        }
+        if(!targets.equals(Set.of("brew","saveAdditional","loadAdditional"))||!literals.containsAll(Set.of("cuisinejournal:brewing_production","cuisinejournal:production")))
+            throw new AssertionError("Brewery owns only completion and journal-ledger persistence, not native event timing");
+        boolean pending=false,earlyClaim=false,accepted=false;
+        for(var method:take.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call){
+            if(call.name.equals("breweryTaken"))pending=true;if(call.name.equals("takeDirect"))earlyClaim=true;
+        }
+        for(var method:delivery.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call
+                &&call.owner.equals("com/chi__you/cuisinejournal/tracking/ProductionTracker")&&call.name.equals("pickup"))accepted=true;
+        if(!pending||earlyClaim||!accepted)throw new AssertionError("Brewery removal must defer rewards until actual accepted inventory delivery");
+        System.out.println("Brewery: native event timing untouched, own ledger persisted and serving claim deferred until accepted delivery");
+    }
+    private static void checkKaleidoscopePassiveBoundaries()throws Exception {
+        var tray=new ClassNode();try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"production/KaleidoscopeTrayMixin.class")){new ClassReader(Objects.requireNonNull(input)).accept(tray,0);}
+        boolean wait=false;for(var method:tray.methods)for(var annotation:annotations(method.visibleAnnotations,method.invisibleAnnotations))if(annotation.desc.endsWith("/ModifyExpressionValue;")){
+            Object at=value(annotation,"at");for(Object raw:at instanceof List<?> list?list:at==null?List.of():List.of(at))if(raw instanceof AnnotationNode point)wait="serverTick".equals(strings(value(annotation,"method")).getFirst())
+                    &&"Lcom/github/ysbbbbbb/kaleidoscopecookery/crafting/recipe/BambooTrayRecipe;getDuration()I".equals(value(point,"target"))&&Objects.equals(value(point,"ordinal"),0);
+        }
+        if(!wait)throw new AssertionError("Tray bonus must run only at the native matched environmental recipe duration comparison");
+        var steamer=new ClassNode();try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"speed/KaleidoscopeSteamerSpeedMixin.class")){new ClassReader(Objects.requireNonNull(input)).accept(steamer,0);}
+        Set<String> targets=new HashSet<>(),calls=new HashSet<>();
+        for(var method:steamer.methods){for(var annotation:annotations(method.visibleAnnotations,method.invisibleAnnotations))if(annotation.desc.endsWith("/Inject;"))targets.addAll(strings(value(annotation,"method")));
+            for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call)calls.add(call.name);}
+        if(!targets.equals(Set.of("cookingTick"))||!calls.containsAll(Set.of("beforeArray","afterTimedArray")))throw new AssertionError("Steamer speed must observe only real native cooking deltas, not cooldown or open-lid idle");
+        System.out.println("Cookery tray/steamer: actual environmental recipe step and native cooking deltas remain separate from idle/cooldown");
+    }
+    private static void checkKaleidoscopePotBoundaries()throws Exception {
+        for(String name:List.of("production/KaleidoscopeReadyMixin","speed/KaleidoscopePotSpeedMixin")){
+            var hook=new ClassNode();try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+name+".class")){new ClassReader(Objects.requireNonNull(input)).accept(hook,0);}
+            var targets=new HashSet<String>();for(var method:hook.methods)for(var annotation:annotations(method.visibleAnnotations,method.invisibleAnnotations))if(annotation.desc.endsWith("/Inject;"))targets.addAll(strings(value(annotation,"method")));
+            if(!targets.equals(Set.of("tick")))throw new AssertionError("Cookery pot production/wait must observe actual tick completion, never applyRecipe preview or manual interaction: "+name);
+        }
+        System.out.println("Cookery pots: production and separated passive wait observe actual native tick rather than preview assembly or player stirring");
+    }
+    private static void checkCopperDeliveryBoundary()throws Exception {
+        var delivery=new ClassNode();
+        try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"production/CopperPotDeliveryMixin.class")){new ClassReader(Objects.requireNonNull(input)).accept(delivery,0);}
+        boolean accepted=false;for(var method:delivery.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call&&call.owner.equals("com/chi__you/cuisinejournal/tracking/ProductionTracker")&&call.name.equals("pickup"))accepted=true;
+        if(!accepted)throw new AssertionError("Copper held-container native Inventory.add must settle only accepted portions and leave overflow pending");
+        var speed=new ClassNode();try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"speed/CopperPotSpeedMixin.class")){new ClassReader(Objects.requireNonNull(input)).accept(speed,0);}
+        Set<String> calls=new HashSet<>();for(var method:speed.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call)calls.add(call.name);
+        if(!calls.containsAll(Set.of("value","advance","acceptsRecipe","station")))throw new AssertionError("Copper speed must use the current RecipeHolder duration and live station/capability/recipe guards");
+        System.out.println("Copper pot: current recipe wait and accepted inventory delivery are separate from native serving removal");
+    }
+    private static void checkBlazierBoundaries()throws Exception {
+        var hook=new ClassNode();
+        try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"production/BlazierProductionMixin.class")){new ClassReader(Objects.requireNonNull(input)).accept(hook,0);}
+        Set<String> targets=new HashSet<>();boolean completionOnly=false,recipeWait=false;
+        for(var method:hook.methods)for(var annotation:annotations(method.visibleAnnotations,method.invisibleAnnotations)){
+            if(!annotation.desc.endsWith("/Inject;")&&!annotation.desc.endsWith("/ModifyArg;")&&!annotation.desc.endsWith("/ModifyExpressionValue;"))continue;
+            targets.addAll(strings(value(annotation,"method")));
+            Object at=value(annotation,"at");for(Object raw:at instanceof List<?> list?list:at==null?List.of():List.of(at))if(raw instanceof AnnotationNode selector){
+                String target=Objects.toString(value(selector,"target"),"");
+                if(annotation.desc.endsWith("/ModifyArg;")&&target.contains("Containers;dropItemStack"))completionOnly=Objects.equals(value(selector,"ordinal"),1);
+                if(annotation.desc.endsWith("/ModifyExpressionValue;")&&target.contains("BlazierBlockEntity;getRecipeFor"))recipeWait=true;
+            }
+        }
+        boolean exactSlot=false;for(var method:hook.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call&&call.owner.equals("com/chi__you/cuisinejournal/tracking/ProductionTracker")&&call.name.equals("emitted")&&call.desc.equals("(Lnet/minecraft/world/item/ItemStack;I)V"))exactSlot=true;
+        if(!targets.equals(Set.of("cookTick"))||!completionOnly||!recipeWait||!exactSlot)throw new AssertionError("Blazier must modify only active native recipe wait and completed-drop ordinal with the exact input slot, not raw returns/cooldown/heat");
+        System.out.println("Blazier: native successful-recipe wait and completed-output ordinal are separate from raw returns, cooldown and heat changes");
+    }
+    private static void checkFarmStoveGrillBoundaries()throws Exception {
+        var hook=new ClassNode();
+        try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"production/FarmStoveGrillProductionMixin.class")){new ClassReader(Objects.requireNonNull(input)).accept(hook,0);}
+        Set<String> methods=new HashSet<>(),calls=new HashSet<>();
+        for(var method:hook.methods){
+            for(var annotation:annotations(method.visibleAnnotations,method.invisibleAnnotations))if(annotation.desc.endsWith("/Inject;")||annotation.desc.endsWith("/Redirect;"))methods.addAll(strings(value(annotation,"method")));
+            for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call)calls.add(call.name);
+        }
+        if(!methods.equals(Set.of("placeOnGrill","tickGrill","takeFromGrill","dropGrillItems")))throw new AssertionError("Top grill must not alter native flip cooldown, inner craft or native fuel methods");
+        if(!calls.containsAll(Set.of("farmStoveInserted","stoveGrillWait","farmStoveOutput","farmStoveReturned")))throw new AssertionError("Missing distinct top-grill source/wait/complete/return bridge");
+        var delivery=new ClassNode();
+        try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream(PACKAGE+"production/FarmStoveGrillDeliveryMixin.class")){new ClassReader(Objects.requireNonNull(input)).accept(delivery,0);}
+        boolean guarded=false;for(var method:delivery.methods)for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call&&call.name.equals("farmStoveDelivered"))guarded=true;
+        if(!guarded)throw new AssertionError("Top-grill inventory handoff must preserve the capability-aware accepted-count settlement");
+        System.out.println("Farm stove grill: source, wait, completed output, return and capability-aware delivery boundaries verified");
     }
     /** An inherited Java method is not a valid injection target on the subclass. */
     private static void checkCuisineBoardBridge() throws Exception {
@@ -231,7 +322,7 @@ public final class ProductionHookContractTest {
         boolean guarded=false;
         for(var instruction:cut.instructions)if(instruction instanceof FieldInsnNode field&&field.name.equals("cuisinejournal$cutClaimed"))guarded=true;
         if(!guarded)throw new AssertionError("Cuisine cutting multi-output guard missing");
-        var config=com.google.gson.JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/youkai_solid.json"))).getAsJsonObject();
+        var config=com.google.gson.JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/workstations/youkai_solid.json"))).getAsJsonObject();
         boolean mapped=false;
         for(var value:config.getAsJsonArray("workstations"))if(value.getAsJsonObject().get("block").getAsString().equals("youkaishomecoming:cuisine_board"))mapped=true;
         if(!mapped)throw new AssertionError("Cuisine board workstation mapping missing");
@@ -242,8 +333,8 @@ public final class ProductionHookContractTest {
         try(var input=ProductionHookContractTest.class.getClassLoader().getResourceAsStream("net/minecraft/world/entity/LivingEntity.class")) {
             new ClassReader(Objects.requireNonNull(input)).accept(actual,0);
         }
-        Map<String,String> methods=Map.of("removeEffectNoUpdate","(Lnet/minecraft/world/effect/MobEffect;)Lnet/minecraft/world/effect/MobEffectInstance;",
-                "onEffectRemoved","(Lnet/minecraft/world/effect/MobEffectInstance;)V","curePotionEffects","(Lnet/minecraft/world/item/ItemStack;)Z");
+        Map<String,String> methods=Map.of("removeEffectNoUpdate","(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/effect/MobEffectInstance;",
+                "onEffectRemoved","(Lnet/minecraft/world/effect/MobEffectInstance;)V","removeEffectsCuredBy","(Lnet/neoforged/neoforge/common/EffectCure;)Z");
         methods.forEach((name,desc)->{
             if(actual.methods.stream().noneMatch(method->method.name.equals(name)&&method.desc.equals(desc)))
                 throw new AssertionError("Effect lifecycle target missing: "+name+desc);
@@ -310,7 +401,7 @@ public final class ProductionHookContractTest {
         System.out.println("Ice removal target: declared method verified");
     }
     private static void checkIceServingBridge() throws Exception {
-        var config=com.google.gson.JsonParser.parseString(Files.readString(Path.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
+        var config=com.google.gson.JsonParser.parseString(Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/mixins.cuisinejournal.json"))).getAsJsonObject();
         if(config.getAsJsonArray("mixins").asList().stream().anyMatch(entry -> entry.getAsString().endsWith(".TrailIceCreamServingMixin")))
             throw new AssertionError("Conflicting FeastBlock serving redirect is still registered");
         var spoon=new ClassNode();

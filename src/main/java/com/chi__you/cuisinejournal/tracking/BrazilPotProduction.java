@@ -20,16 +20,16 @@ public final class BrazilPotProduction extends SavedData {
     private record Frame(ServerPlayer player,Entry entry){}
     private final Map<Long,Entry> entries=new HashMap<>();
     public static void queueRemoval(ServerLevel level,BlockPos pos){
-        var data=level.getDataStorage().get(BrazilPotProduction::load,"cuisinejournal_brazil_pots");
+        var data=level.getDataStorage().get(new net.minecraft.world.level.saveddata.SavedData.Factory<>(BrazilPotProduction::new, BrazilPotProduction::load),"cuisinejournal_brazil_pots");
         if(data!=null)PlacedDataCleanup.defer(data.entries,pos.asLong(),data);
     }
     private static final ProductionFrames<Frame> OUTPUT=ProductionFrames.value();
-    private static BrazilPotProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(BrazilPotProduction::load,BrazilPotProduction::new,"cuisinejournal_brazil_pots");}
-    private static BrazilPotProduction load(CompoundTag tag){
-        var result=new BrazilPotProduction();for(Tag raw:tag.getList("pots",Tag.TAG_COMPOUND)){var row=(CompoundTag)raw;result.entries.put(row.getLong("pos"),new Entry(ProductionLedger.load(row.getCompound("ledger")),row.getBoolean("mixed"),ItemStack.of(row.getCompound("original"))));}return result;
+    private static BrazilPotProduction get(ServerLevel level){return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(BrazilPotProduction::new, BrazilPotProduction::load),"cuisinejournal_brazil_pots");}
+    private static BrazilPotProduction load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
+        var result=new BrazilPotProduction();for(Tag raw:tag.getList("pots",Tag.TAG_COMPOUND)){var row=(CompoundTag)raw;result.entries.put(row.getLong("pos"),new Entry(ProductionLedger.load(row.getCompound("ledger")),row.getBoolean("mixed"),ItemStack.parseOptional(registries,row.getCompound("original"))));}return result;
     }
-    @Override public CompoundTag save(CompoundTag tag){
-        ListTag list=new ListTag();entries.forEach((pos,entry)->{var row=new CompoundTag();row.putLong("pos",pos);row.put("ledger",entry.ledger.save());row.putBoolean("mixed",entry.mixed);row.put("original",entry.original.save(new CompoundTag()));list.add(row);});tag.put("pots",list);return tag;
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries){
+        ListTag list=new ListTag();entries.forEach((pos,entry)->{var row=new CompoundTag();row.putLong("pos",pos);row.put("ledger",entry.ledger.save());row.putBoolean("mixed",entry.mixed);row.put("original",entry.original.save(registries));list.add(row);});tag.put("pots",list);return tag;
     }
     public static boolean supports(BlockState state){
         if(!BuiltInRegistries.BLOCK.containsKey(net.minecraft.resources.ResourceLocation.parse("braziliandelight:milk_pot")))return false;
@@ -67,7 +67,7 @@ public final class BrazilPotProduction extends SavedData {
                 if(com.chi__you.cuisinejournal.compat.UnificationDairy.creamBucket(held,
                         com.chi__you.cuisinejournal.compat.UnificationRuntime.plan(server.getServer()))){
                     if(entry.mixed)ProductionTracker.claimBatch(cook,held,entry.ledger.produce(Map.of(0,1),"braziliandelight:heavy_cream_bucket",1,"braziliandelight:milk_mixing"),CulinaryCredit.Source.INTERACTION);
-                    else if(!entry.original.isEmpty())held.setTag(entry.original.getTag()==null?null:entry.original.getTag().copy());
+                    else if(!entry.original.isEmpty())com.chi__you.cuisinejournal.data.StackData.replace(held,com.chi__you.cuisinejournal.data.StackData.read(entry.original)==null?null:com.chi__you.cuisinejournal.data.StackData.read(entry.original).copy());
                 }
                 data.entries.remove(pos.asLong());data.setDirty();
             }

@@ -463,7 +463,7 @@ public final class IngredientCompatTest {
     private static void checkContainerExclusions() {
         List<IngredientCompatRules.RuleFile> files = new ArrayList<>();
         for (String name : List.of("minecraft", "trailandtales", "brewinandchewin", "youkai")) {
-            var path = java.nio.file.Path.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/ingredients/"+name+"_containers.json");
+            var path = com.chi__you.cuisinejournal.PortTestPaths.of("src/main/resources/data/cuisinejournal/cuisinejournal/compat/ingredients/"+name+"_containers.json");
             try {
                 files.add(new IngredientCompatRules.RuleFile(id(name),"builtin",json(java.nio.file.Files.readString(path))));
             } catch (java.io.IOException failure) { throw new AssertionError(failure); }

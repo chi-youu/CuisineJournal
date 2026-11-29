@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 /** Checks production boundaries without starting Minecraft or removing useful admin diagnostics. */
 public final class ProductionCodeHygieneTest {
-    private static final Path MAIN = Path.of("src/main/java/com/chi__you/cuisinejournal");
+    private static final Path MAIN = com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal");
     private static final Path CLASSES = Path.of(System.getProperty("cuisinejournal.productionClasses",
             "build/classes/java/main")).resolve("com/chi__you/cuisinejournal");
     private static final String ROOT = "com/chi__you/cuisinejournal/";
@@ -22,9 +22,9 @@ public final class ProductionCodeHygieneTest {
 
     public static void main(String[] args) throws Exception {
         Set<String> testTypes = new HashSet<>();
-        try (var files = Files.walk(Path.of("src/test/java"))) {
+        try (var files = Files.walk(com.chi__you.cuisinejournal.PortTestPaths.of("src/test/java"))) {
             for (var file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
-                testTypes.add(Path.of("src/test/java").relativize(file).toString()
+                testTypes.add(com.chi__you.cuisinejournal.PortTestPaths.of("src/test/java").relativize(file).toString()
                         .replace('\\', '/').replace(".java", ""));
             }
         }

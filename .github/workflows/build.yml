@@ -16,11 +16,20 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - name: Check repository files
         run: |
           python3 tools/test_prepare_repository.py
           python3 tools/prepare_repository.py --report build/repository-preparation/report.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('build/repository-preparation/report.json').read_text(encoding='utf-8'))
+          required = {'gradle/neo-hosts.sha256', 'docs/NEOFORGE_TEST_INVENTORY.json'}
+          missing = required - {entry['path'] for entry in report['files']}
+          if missing:
+              raise SystemExit('Missing from release candidates: ' + ', '.join(sorted(missing)))
+          PY
       - name: Build and run regressions
         run: bash ./gradlew build --no-daemon

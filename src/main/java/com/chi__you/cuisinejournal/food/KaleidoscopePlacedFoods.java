@@ -30,10 +30,10 @@ public final class KaleidoscopePlacedFoods {
         ItemStack stack=new ItemStack(block);
         Object raw=HostReflection.field(block,"foodProperties");
         if(raw instanceof net.minecraft.world.food.FoodProperties food){var data=new net.minecraft.nbt.CompoundTag();
-            data.putInt("nutrition",food.getNutrition());data.putFloat("saturation",food.getSaturationModifier());stack.getOrCreateTag().put(KaleidoscopeFood.SERVING,data);
+            data.putInt("nutrition",food.nutrition());data.putFloat("saturation",com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(food));com.chi__you.cuisinejournal.data.StackData.put(stack,KaleidoscopeFood.SERVING,data);
         }
         for(var property:state.getProperties())if(property.getName().equals("quality")&&state.getValue(property) instanceof Integer quality&&quality<4)
-            stack.getOrCreateTag().putInt(KaleidoscopeFood.QUALITY,quality);
+            com.chi__you.cuisinejournal.data.StackData.putInt(stack,KaleidoscopeFood.QUALITY,quality);
         return stack;
     }
 }

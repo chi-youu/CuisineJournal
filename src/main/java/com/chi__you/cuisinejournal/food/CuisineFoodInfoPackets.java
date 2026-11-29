@@ -143,7 +143,7 @@ public final class CuisineFoodInfoPackets {
     }
 
     public record Batch(boolean first, List<Response> foods) implements CuisineJournalPacket {
-        public static final ResourceLocation ID = new ResourceLocation(CuisineJournal.MOD_ID, "food_info_batch");
+        public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CuisineJournal.MOD_ID, "food_info_batch");
 
         public Batch {
             foods = List.copyOf(foods);

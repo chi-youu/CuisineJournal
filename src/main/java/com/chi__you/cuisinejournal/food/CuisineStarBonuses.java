@@ -21,8 +21,7 @@ public final class CuisineStarBonuses {
         return enabled() && ConfigManager.server().mastery.bonuses.valheimFiveStarCapacityFill && stars(stack) == 5;
     }
     public static int stars(ItemStack stack) {
-        var config = ConfigManager.server();
-        if (!config.mastery.enabled || !config.mastery.bonuses.enabled) return 0;
+        if (!enabled()) return 0;
         return CuisineFoodQuality.stars(stack);
     }
     public static float scaled(float base, double perStar, int stars) {

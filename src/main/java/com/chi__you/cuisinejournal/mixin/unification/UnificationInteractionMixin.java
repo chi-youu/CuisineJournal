@@ -12,12 +12,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class UnificationInteractionMixin {
-    @Inject(method = "use", at = @At("HEAD"))
-    private void cuisinejournal$begin(Level level, Player player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
+    @Inject(method = "useWithoutItem", at = @At("HEAD"))
+    private void cuisinejournal$begin(Level level, Player player, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
         UnificationRuntime.beginInteraction(level);
     }
-    @Inject(method = "use", at = @At("RETURN"))
-    private void cuisinejournal$end(Level level, Player player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
+    @Inject(method = "useWithoutItem", at = @At("RETURN"))
+    private void cuisinejournal$end(Level level, Player player, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
+        UnificationRuntime.endInteraction();
+    }
+    @Inject(method = "useItemOn", at = @At("HEAD"))
+    private void cuisinejournal$beginItem(net.minecraft.world.item.ItemStack stack, Level level, Player player,
+            InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<ItemInteractionResult> cir) {
+        UnificationRuntime.beginInteraction(level);
+    }
+    @Inject(method = "useItemOn", at = @At("RETURN"))
+    private void cuisinejournal$endItem(net.minecraft.world.item.ItemStack stack, Level level, Player player,
+            InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<ItemInteractionResult> cir) {
         UnificationRuntime.endInteraction();
     }
 }

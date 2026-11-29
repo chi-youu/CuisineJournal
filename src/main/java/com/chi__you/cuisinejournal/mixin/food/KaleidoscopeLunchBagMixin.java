@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets="com.github.ysbbbbbb.kaleidoscopecookery.item.TransmutationLunchBagItem",remap=false)
 public abstract class KaleidoscopeLunchBagMixin {
-    @Inject(method="m_5922_",at=@At("HEAD"),cancellable=true,remap=false)
+    @Inject(method="finishUsingItem",at=@At("HEAD"),cancellable=true,remap=false)
     private void cuisinejournal$finish(ItemStack bag,Level level,LivingEntity entity,CallbackInfoReturnable<ItemStack> cir){
         if(KaleidoscopeLunchBag.finish(bag,level,entity))cir.setReturnValue(bag);
     }

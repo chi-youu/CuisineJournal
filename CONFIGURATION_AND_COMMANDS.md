@@ -1,5 +1,15 @@
 # 百味纪配置、命令与数据契约
 
+## NeoForge迁移说明
+
+本分支正在迁移，尚未编译/启动验收。下方原1.20.1章节是行为基线，不是新版已实现/兼容证明；用户最新目标已纳入实际安装食物专项、Lychee和独立展示，旧延期隔离只是未完成状态，逐项范围查docs/NEOFORGE_MIGRATION.md。
+平台已改NeoForge Payload，当前协议唯一查CURRENT_STATUS；保原方向、大小、限流、分片与失败通知约束。携带物品的内部编解码使用连接的RegistryFriendlyByteBuf及ItemStack组件codec，不能用无注册表buffer伪造成功。
+品质/来源/生产键暂保原逻辑名称，存于DataComponents.CUSTOM_DATA；读取得副本，修改后必须替换组件，不暴露可变共享tag。成品比较/复制须考虑全部组件，不能只比较custom_data。食物状态新格式4在item_stack中用注册表上下文保存完整ItemStack；不承诺加载1.20.1旧状态。相关回归已添加待执行。
+原版数据目录采用1.21单数recipe、loot_table、tags/item和tags/block；数据包format48，客户端资源format34。用户配置键、玩法数值及JSON编辑语义沿基线，不因平台迁移顺带改设计。
+Skills本次编译/运行核验目标为NeoForge0.19.2，暂声明[0.19.2,0.20)，不沿用旧Forge0.18.3的测试结论。目前Lychee展示尚隔离、未注册、未产出；须按最新范围适配接回并生成真实独立产物，禁止以空壳替代。
+
+## 原版行为基线
+
 契约整理：2026-10-21；挑战字段/设置来源等已按当前源码修正。本文是按需参考，不是状态流水账；当前协议、构建与部署唯一见 CURRENT_STATUS.md。
 
 百味纪Mixin按职责放com.chi__you.cuisinejournal.mixin.production/speed/unification/food/client；同一mixins.cuisinejournal.json以相对子包名注册，保原顺序、宿主目标、注入条件与refmap资源名。客户端组仅client数组，不改NBT/配置/报文/技能/配方ID；独立交互展示模块保持原Mixin结构。引用和契约测试按新路径读取，正式JAR禁止旧food/mixin平铺包残留。
@@ -59,7 +69,7 @@ Minecraft配方/标签变更用/reload，/cj reload不能替代。旧server/clie
 
 | Server键 | 当前行为 |
 | --- | --- |
-| mastery.enabled | 星级总开关；停新增熟练/完美判定，食物与风味/显示中性二星，已有记录/NBT保留 |
+| mastery.enabled | 星级总开关；停新增熟练/完美判定，可评级料理的计算使用中性二星，无配方食物仍用五星，已有记录/NBT保留 |
 | mastery.scope | 默认DISH逐食物，仍可选SUBCATEGORY；切换不删历史，两套门槛独立。现有显式配置不被新默认强改 |
 | foodEffects.enabled | 默认true，不随Valheim/Vanilla切换改写；独立控制原生/配置效果及tooltip，不管风味效果或外部药水。设置页普通开关、不再显示随模式，旧RESET_POTIONS恢复true。Valheim兼容旧common的preserveNativeFoodEffects显式限制；GUI开启/恢复会解除并保存，同步快照。已有false配置不强改 |
 | flavors.enabled | 风味总开关，关闭继承、药水/等级、生命回血时间修正；配置/编辑/方案不删 |
@@ -152,7 +162,7 @@ N为营养值，S为饱和系数。S<0.6时S'=0.3+0.5S，否则S'=S。
 各星0..5生命系数offset为-0.2/-0.1/0/+0.1/+0.2/+0.3；回血系数（心/秒）为0.02/0.025/0.03/1÷30/11÷300/0.04。回血原值N×S'×系数，0.6心/秒以内完整，以上增加段×0.25。
 普通食品默认N分钟，饮品10分钟；单物品foods覆盖可改基值。有效五星只补本次净增加的生命容量，不把整个缺口直接回满。
 Vanilla每星原饱和系数×(1+0.05星数)，有效五星额外1实际饱和；完美有效+1星封顶5，营养×1.5取整，额外饱和不重复乘。
-无真实制作来源原料默认二星，不写NBT；测试quality标记可覆盖。整批只判定一次，未启用技能时完美概率=max(保底,min(1,满星配置概率×earned/5+今日0.20-(本次数量-1)*0.01))；启用技能的公式见上节。满星配置默认0.08；mastery.bonuses.minimumPerfectChance默认0.01、范围0..1，最后保底不随星级或数量扣减，零星也可抽；count≤0仍为0，星级/成长奖励关闭仍不抽，继承/不允许抽品质路径不绕过。
+无料理制作配方的食物在品质和风味计算时按五星取值，界面隐藏星级。测试品质只适用于有料理制作配方的食物。不可食用的材料没有星级。整批只判定一次，未启用技能时完美概率=max(保底,min(1,满星配置概率×earned/5+今日0.20-(本次数量-1)*0.01))；启用技能的公式见上节。满星配置默认0.08；mastery.bonuses.minimumPerfectChance默认0.01、范围0..1，最后保底不随星级或数量扣减，零星也可抽；count≤0仍为0，星级/成长奖励关闭仍不抽，继承/不允许抽品质路径不绕过。
 普通领取实际数量，温泉一次转化总数，在线与离线制作者均用配置保底；旧印记与切片不重抽。鼠标已有料理堆继续合并时不重抽，以免合并后改品质；Shift预留普通/完美两种可能品质都能放入的空间，满包拒绝不抽奖。Shift tooltip显示当前玩家单份制作概率（含今日与保底），不是按鼠标堆叠数量实时报价；小数显示到两位，不再把1.6%四舍五入成2%。SyncRules新增minimumPerfectChance，协议/构建见CURRENT_STATUS。
 制作XP分档累计；实验经验日限额已接，极端多配方不继续完善。社交默认别人每吃1熟练/8XP，日衰减1..3全额、4..10一半、11..20四分之一、21起十分之一，小数余额存档；自己的首次吃与他人奖励分开。
 工作站只加原生制作进度，不加燃料/整机tick；普通熔炉/高炉排除、烟熏炉包括。CookingSpeed与容量API已接Valheim技能奖励，外部provider接口保留。
@@ -258,8 +268,15 @@ notifications：发现/升星/升级/挑战/里程碑、经验弹出、通知音
 Valheim回血速率HUD：foodHud.showRegenRate默认true，客户端设置“界面”分区控制。快捷栏右侧十字与每秒红心值，四档颜色、满血淡化、手持可吃食物的增减预估，窄屏先省增量后省单位。战斗等待由独立服务端regen_combat同步剩余tick与regenIntervalTicks；进入战斗/饱和立即同步，结束时间、甜蜜之心或间隔变化时纠正，完整食物同步也补发。客户端只按未暂停tick倒数，死亡/离线/停用模式清理，不读hurt动画或客户端自行判定攻击。滋养战斗折算/普通战斗灰色倒数保留；速率及手持增量从权威食物属性估算，不能保证覆盖第三方最终回血事件的临时修改，非额外治疗来源。协议号查CURRENT_STATUS，须两端一致更新。
 cozyMode/showNewIndicator/showStars及旧熟练度/制作次数等零散开关删除，正常数字/品质信息统一显示。client.tooltips.requireModifier默认true：制作记录和概率明细按Shift展开，关闭后常显；星级、食物属性和药水效果不折叠。设置页有对应本机入口，旧同名字段可继续读入。
 营养统一使用server.nutritionDisplay.enabled，不另加旧showNutrition。管理员设置页显示“营养值显示”，通过SetNutritionDisplay请求，服务端检查multiplayer.adminPermissionLevel、保存server TOML并广播SyncRules；普通玩家不显示这个全服设置。保留既有Valheim/Vanilla默认组合与同模式手动覆盖，不改写第三方自有偏好。
+1.21.1下这个开关仍是营养显示总开关：关闭时不恢复AppleSkin物品营养tooltip。启用时由Obscure或百味纪显示物品营养，AppleSkin HUD遵守其自身设置；3.0.9的四类Overlay分别接shouldRenderOverlay，不再使用1.20专用入口。百味纪nutrition字体中本地图标及留白优先于引用字体，避免资源包为U+E100/U+E101/U+E102定义其他字形后显示成三角符号；数字仍沿Minecraft字体。
 
 ## 命令
+
+服务端和客户端 TOML 读取失败时，先将原件移到 `.invalid-UUID`。移不走时仅使用内存默认值，该路径在本次进程中不可写；关闭游戏或服务器后修复原文件，再启动。旧 JSON 迁移只在新 TOML 成功落盘后移动原件；首次用 `.bak`，同名备份已存在时用 `.bak-UUID`。旧 JSON 无法解析时按当前有效模式重建。
+
+首次配置初始化：全新server TOML在第一次写盘前就按当前有效食物模式应用并保存foodModeDefaults.lastAppliedMode，避免客户端先生成、进世界重读时把未应用的初值误当旧手调配置。Vanilla为风味关/营养开，Valheim为风味开/营养关；原生食物药水独立保留。正常旧TOML/旧JSON迁移及同模式手动覆盖不强制恢复；此前已被旧初始化问题写下的配置无法与真实手调区分，更新JAR后需在设置中分别点“恢复”或明确修改配置，不自动重置。
+
+饱和度回血技能加成在食物tick的饱和回血分支内，对实际执行的治疗量生效一次；口渴模组拒绝治疗时不额外回血，其耗竭退款与延迟规则保留。普通低饥饿回血、药水与作用域外治疗不获得这项倍率。此适配不新增配置或改变Valheim回血机制。
 
 | 命令 | 当前作用 |
 | --- | --- |
@@ -558,7 +575,7 @@ data/mypack/cuisinejournal/badges/patient_cook.json：
 
 - 可选宿主按本批实际1.20.1 Forge版本，入口与证据见docs/compatibility/B005_ADDED.md；无新增硬前置、配置项或网络结构。协议与产物只查CURRENT_STATUS验证块。
 - 年份酒读原生Year及WineYears配置：默认0/6/12/18/24/30/66年映射0/1/2/3/4/5/5星完美，物品动态显示；不从普通熟练度/技能上限或随机完美重写，不因显示星级再次加营养。今日可抽该菜但不额外改年份品质；原生药水按宿主喝下时属性执行、不受槽计时或库存酒瓶继续陈化影响；风味才进入槽内库存。
-- 啤酒读brewery.beer_quality=1..3映射1/3/5星，单制作者成功生产整批定品质；完美概率用映射星基准及现有技能/招牌/今日20百分点/批量扣减/保底。今日与抽中完美各升一原生品质、封顶3；顶档完美保标记、不额外再＋1星或套普通营养奖励；盛杯不重抽。个人最高复用highestBrewedStars，不新增存档字段。
+- NeoForge版啤酒读取brewery.beer_quality=0/1/2/3/4，对应0/1/2/3/5星，四星留空。单制作者成功生产整批定品质；完美概率用映射星基准及现有技能/招牌/今日20百分点/批量扣减/保底。今日与抽中完美各升一原生品质，仅作用于1..3且封顶3；0保持劣质，4仅由宿主陈酿获得，不覆盖其原生效果。完美保标记、不额外再＋1星或套普通营养奖励；盛杯不重抽。个人最高复用highestBrewedStars，不新增存档字段。
 - 原生动态效果保留宿主执行及原时长，受foodEffects与旧Valheim preserve开关共同控制，不进入有限库存；风味独立进入库存。Brewery独立醉酒不当槽内库存；原生关闭阻累计、停醉/断片判断、清旧计数及效果并同步。混茶壶与Flask明确不当食品接管；普通茶进饮品槽。
 - 真实原料来源复用cuisinejournal:ingredient_sources（最多128项），Let's Do每口原始营养用cuisinejournal:lets_do_serving；世界制胚/抹酱/火锅以既有维度cuisinejournal_placed_food_variants保存实际物品，cuisinejournal:lets_do_work记录过程贡献。葡萄汁转内部储量的贡献/来源保方块实体cuisinejournal:lets_do_juice；不等于跨机器通用供液。
 - 厨具燃料/容器/加热槽按实际布局排除，搅拌/绞肉保手动动作，等待加速只改正向制作进度；精酿小游戏和世界年份不受烹饪加速。切片/摆放/取回/下一口继承，不重复随机或发成长；Camping烤架按营火，不读取GrilledNutrition/GrilledSaturation改百味纪属性，也不修改宿主倍率。

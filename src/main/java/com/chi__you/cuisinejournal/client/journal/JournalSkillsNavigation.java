@@ -2,13 +2,13 @@ package com.chi__you.cuisinejournal.client.journal;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.*;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = "cuisinejournal", value = Dist.CLIENT)
+@EventBusSubscriber(modid = "cuisinejournal", value = Dist.CLIENT)
 public final class JournalSkillsNavigation {
     private static final ScreenReturnSession<Screen> RETURN = new ScreenReturnSession<>();
     private JournalSkillsNavigation() {}
@@ -32,8 +32,8 @@ public final class JournalSkillsNavigation {
         return parent == null ? next : parent;
     }
     @SubscribeEvent
-    public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) RETURN.expire(Minecraft.getInstance().screen, net.minecraft.Util.getMillis());
+    public static void tick(ClientTickEvent.Post event) {
+        RETURN.expire(Minecraft.getInstance().screen, net.minecraft.Util.getMillis());
     }
     @SubscribeEvent
     public static void disconnected(ClientPlayerNetworkEvent.LoggingOut event) { RETURN.clear(); }

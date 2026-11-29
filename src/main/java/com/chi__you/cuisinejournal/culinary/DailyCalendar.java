@@ -13,13 +13,13 @@ public final class DailyCalendar extends SavedData {
     private boolean betterTime;
 
     public static DailyCalendar get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(DailyCalendar::load,DailyCalendar::new,
+        return server.overworld().getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(DailyCalendar::new, (tag, registries) -> DailyCalendar.load(tag)),
                 "cuisinejournal_daily_calendar");
     }
 
     public static Snapshot current(MinecraftServer server) {
         if(server==null)return new Snapshot(0,24000);
-        boolean better=net.minecraftforge.fml.ModList.get().isLoaded("bettertime");
+        boolean better=net.neoforged.fml.ModList.get().isLoaded("bettertime");
         long time=server.overworld().getDayTime();
         // BetterTime 1.4 getDays(Level) uses dayTime / 24000, with rollover at tick zero.
         // This runtime-based value is used once only to preserve pre-calendar save identities.
@@ -54,7 +54,7 @@ public final class DailyCalendar extends SavedData {
         calendar.initialized=tag.getBoolean("initialized");calendar.betterTime=tag.getBoolean("betterTime");return calendar;
     }
 
-    @Override public CompoundTag save(CompoundTag tag) {
+    @Override public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         tag.putLong("day",day);tag.putLong("highestDate",highestDate);tag.putBoolean("initialized",initialized);
         tag.putBoolean("betterTime",betterTime);return tag;
     }

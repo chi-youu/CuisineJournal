@@ -80,7 +80,7 @@ public final class FlavorUi {
 
     public static void effectIcon(GuiGraphics g, MobEffect effect, int x, int y, int size) {
         if (effect != null && size > 0) {
-            g.blit(x, y, 0, size, size, Minecraft.getInstance().getMobEffectTextures().get(effect));
+            g.blit(x, y, 0, size, size, Minecraft.getInstance().getMobEffectTextures().get(com.chi__you.cuisinejournal.food.EffectAccess.holder(effect)));
         }
     }
 
@@ -222,6 +222,13 @@ public final class FlavorUi {
     public static String roman(int level) {
         String[] values = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
         return level >= 1 && level <= values.length ? values[level - 1] : Integer.toString(level);
+    }
+
+    /** Unrated items use only the effective flavor stage. Its threshold isn't an item rating. */
+    public static List<FlavorStage> itemStages(List<FlavorStage> stages, boolean rated) {
+        if (rated) return stages;
+        FlavorStage active = FlavorStage.selectStage(stages, com.chi__you.cuisinejournal.mastery.MasteryRank.highestIndex());
+        return active == null ? List.of() : List.of(active);
     }
 
     /** Full stage table for a hover tooltip; {@code current} (or -1) is highlighted. */

@@ -6,7 +6,7 @@ import com.google.gson.JsonParser;
 import com.chi__you.cuisinejournal.CuisineJournalLog;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 import java.io.Reader;
 import java.util.ArrayList;
