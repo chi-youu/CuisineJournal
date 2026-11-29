@@ -3,12 +3,52 @@ package com.chi__you.cuisinejournal.recipe;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 
-/** Hide storage-only reverse ingredients when every known production route packs the same food. */
+/** Recognize reversible storage separately from cooking and ingredient-journal visibility. */
 public final class IngredientStorageCycles {
     public record Production(boolean crafting, int count, List<RecipeEntry.IngredientSlot> inputs) {
         public Production { inputs = List.copyOf(inputs); }
     }
+    /** One observed craft consumes one item per occupied slot. */
+    public record Route(ResourceLocation input, int inputCount, ResourceLocation output, int outputCount) {}
+
     private IngredientStorageCycles() {}
+    /** A lossless, single-item compression pair is storage, even if the food has other recipes. */
+    public static Set<Route> routes(Map<ResourceLocation,List<Production>> recipes) {
+        Set<Route> result = new LinkedHashSet<>();
+        recipes.forEach((stored, routes) -> {
+            for (var packing : routes) {
+                if (!packing.crafting() || packing.count() != 1 || packing.inputs().size() < 2) continue;
+                var first = packing.inputs().get(0);
+                if (first.items().size() != 1) continue;
+                var food = first.items().get(0);
+                if (food.equals(stored) || !packing.inputs().stream().allMatch(slot -> slot.items().equals(List.of(food)))) continue;
+                boolean reverse = recipes.getOrDefault(food,List.of()).stream().anyMatch(unpacking -> unpacking.crafting()
+                        && unpacking.count() == packing.inputs().size() && unpacking.inputs().size() == 1
+                        && unpacking.inputs().get(0).items().equals(List.of(stored)));
+                if (reverse) {
+                    int units = packing.inputs().size();
+                    result.add(new Route(food, units, stored, 1));
+                    result.add(new Route(stored, 1, food, units));
+                }
+            }
+        });
+        return Set.copyOf(result);
+    }
+
+    /** ID-only catalogue view retained for existing callers. It loses recipe quantities. */
+    public static Map<ResourceLocation,ResourceLocation> pairs(Map<ResourceLocation,List<Production>> recipes) {
+        Map<ResourceLocation,ResourceLocation> pairs = new HashMap<>();
+        for (var route : routes(recipes)) if (route.outputCount() == 1) pairs.put(route.output(), route.input());
+        return Map.copyOf(pairs);
+    }
+
+    /** Tests item association only. Award decisions need the counted route. */
+    public static boolean storage(ResourceLocation output, Set<ResourceLocation> inputs,
+                                  Map<ResourceLocation,ResourceLocation> pairs) {
+        if (inputs.size() != 1) return false;
+        var input = inputs.iterator().next();
+        return input.equals(pairs.get(output)) || output.equals(pairs.get(input));
+    }
     public static Set<ResourceLocation> hidden(Map<ResourceLocation,List<Production>> recipes,
                                               List<IngredientJournalIndex.Input> uses, Set<ResourceLocation> unreadable) {
         Map<ResourceLocation,Set<ResourceLocation>> dishes = new HashMap<>();

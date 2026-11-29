@@ -69,6 +69,7 @@ public final class LetsDoFood {
                 old==null?null:old.cookId(),old==null?"":old.cookName());
     }
     public static void stamp(ItemStack stack,MealStamp stamp,boolean today){
+        if (!CuisineFoodQuality.food(stack)) return;
         if(!mapped(stack))return;
         if(beer(stack))stack.getOrCreateTag().putInt(BEER_QUALITY,upgradedBeer(beerQuality(stack),today,stamp.perfect()));
         int stars=stars(stack);

@@ -25,6 +25,19 @@ public final class CakeTeaCompatibilityTest {
         check(calls(own("food/PlacedFoodConsumption"),"food/CakeFoodCompat","eating"),"direct eating dispatches cake identity");
         check(calls(own("mixin/food/VanillaFoodPropertiesMixin"),"food/CakeFoodCompat","properties"),"catalogue and hand tooltip can inspect cake-only properties");
         check(calls(own("recipe/PlacedServingRelations"),"food/CakeFoodCompat","serving"),"whole-to-real-slice relation uses same resolver");
+        var known = own("food/DelightPlacedFoods").methods.stream()
+                .filter(method -> method.name.equals("known")).findFirst().orElseThrow();
+        var standardFoods = new HashSet<String>();
+        boolean namespaceFilter = false;
+        for (var instruction : known.instructions) {
+            if (instruction instanceof LdcInsnNode literal && literal.cst instanceof String name)
+                standardFoods.add(name);
+            if (instruction instanceof MethodInsnNode call && call.name.equals("getNamespace"))
+                namespaceFilter = true;
+        }
+        check(standardFoods.contains("vectorwing.farmersdelight.common.block.PieBlock"), "standard pie subclasses share food recognition");
+        check(standardFoods.contains("vectorwing.farmersdelight.common.block.FeastBlock"), "standard feast subclasses share food recognition");
+        check(!namespaceFilter, "standard placed food recognition does not require an addon namespace list");
         var serving=own("food/CakeFoodCompat").methods.stream().filter(m->m.name.equals("serving")).findFirst().orElseThrow();
         int exact=-1,vanilla=-1;
         for(int i=0;i<serving.instructions.size();i++){

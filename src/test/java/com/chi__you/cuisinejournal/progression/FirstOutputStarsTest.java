@@ -47,8 +47,8 @@ public final class FirstOutputStarsTest {
             check(CookingRewards.starsFor(profile,fresh,config)==profile.rankOf(fresh,config.mastery.toCurve()).ordinal(),"per-dish output uses its own recorded points");
             check(!com.chi__you.cuisinejournal.food.CuisineFoodQuality.craftable(fresh),
                     "catalogue-only fruit does not become a craftable dish from category membership");
-            check(com.chi__you.cuisinejournal.food.CuisineFoodQuality.stars(false,null)==2,
-                    "harvested ingredient receives fixed two-star baseline without NBT");
+            check(com.chi__you.cuisinejournal.food.CuisineFoodQuality.stars(false,null)==5,
+                    "harvested ingredient receives fixed five-star baseline without NBT");
             check(com.chi__you.cuisinejournal.food.CuisineFoodQuality.stars(true,null)==0,
                     "unstamped craftable food remains zero-star");
             var recipe=new RecipeEntry(id("test:recipe"),id("minecraft:crafting"),CookingMethod.CRAFTING,fresh,1,List.of(),"test");
@@ -63,7 +63,7 @@ public final class FirstOutputStarsTest {
             boolean override=false;
             for(var method:quality.methods)if(method.name.equals("stars"))for(var instruction:method.instructions)
                 if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.name.equals("isQualitySample"))override=true;
-            check(override,"explicit test sample quality takes precedence over ingredient baseline");
+            check(override,"rated dishes retain their explicit sample quality");
             var command=new org.objectweb.asm.tree.ClassNode();
             try(var input=FirstOutputStarsTest.class.getClassLoader().getResourceAsStream("com/chi__you/cuisinejournal/command/AdminCommands.class")) {
                 new org.objectweb.asm.ClassReader(java.util.Objects.requireNonNull(input)).accept(command,0);

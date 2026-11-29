@@ -41,7 +41,7 @@ public final class B006CompatibilityTest {
         for(String type:List.of("culinary/CulinaryProfile","client/ClientJournalState","progression/CookingRewards"))
             check(calls(own(type),"com/chi__you/cuisinejournal/recipe/LatiaoMastery",type.startsWith("progression")?"family":"points"),"family mastery wired without changing record identity "+type);
         check(calls(own("food/CuisineFoodEntry"),"com/chi__you/cuisinejournal/food/GrillingFoodCompat","snapshotHot"),"consumed heat bonus survives later item cooling");
-        check(calls(own("mixin/food/AquaItemStackMixin"),"com/chi__you/cuisinejournal/food/GrillingFoodCompat","nested"),"native ingredient nested use does not start a second admission");
+        check(calls(own("mixin/food/FoodUseLifecycleMixin"),"com/chi__you/cuisinejournal/food/GrillingFoodCompat","nested"),"native ingredient nested use does not start a second admission");
         check(calls(own("forge/ForgeEventBridge"),"com/chi__you/cuisinejournal/food/GrillingFoodCompat","nested"),"nested ingredient finish does not consume another food slot");
         check(calls(own("food/CuisineFlavorEffects"),"com/chi__you/cuisinejournal/food/GrillingFoodCompat","actualSources"),"secret skewer actual ingredient identities reach flavor resolver");
         check(calls(own("food/CuisineEffectAdapters"),"com/chi__you/cuisinejournal/food/NetherVineryFoodCompat","delayedNative"),"short delayed teleport excluded from finite reserve capture");

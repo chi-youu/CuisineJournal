@@ -7,11 +7,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
-@Mixin(targets={"dev.xkmc.youkaishomecoming.content.pot.kettle.KettleBlockEntity",
-        "dev.xkmc.youkaishomecoming.content.pot.ferment.FermentationTankBlockEntity"},remap=false)
+@Mixin(targets="dev.xkmc.youkaishomecoming.content.pot.ferment.FermentationTankBlockEntity",remap=false)
 public abstract class YoukaiFluidProductionMixin {
-    @Inject(method={"finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/kettle/KettleRecipe;)V","finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/ferment/FermentationRecipe;)V"},at=@At("HEAD"),remap=false,require=1)
+    @Inject(method="finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/ferment/FermentationRecipe;)V",at=@At("HEAD"),remap=false,require=1)
     private void cuisinejournal$begin(CallbackInfo ci){FluidProductionTracker.begin((BlockEntity)(Object)this,true);}
-    @Inject(method={"finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/kettle/KettleRecipe;)V","finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/ferment/FermentationRecipe;)V"},at=@At("RETURN"),remap=false,require=1)
+    @Inject(method="finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/ferment/FermentationRecipe;)V",at=@At("RETURN"),remap=false,require=1)
     private void cuisinejournal$end(CallbackInfo ci){FluidProductionTracker.end((BlockEntity)(Object)this);}
 }

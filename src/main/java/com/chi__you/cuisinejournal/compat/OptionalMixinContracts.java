@@ -10,6 +10,10 @@ import java.util.function.Function;
 public final class OptionalMixinContracts {
     private OptionalMixinContracts() {}
 
+    @java.lang.annotation.Target(java.lang.annotation.ElementType.METHOD)
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.CLASS)
+    public @interface MappedAliases {}
+
     public static boolean optional(ClassNode mixin) {
         return annotations(mixin.visibleAnnotations, mixin.invisibleAnnotations).stream()
                 .anyMatch(annotation -> annotation.desc.endsWith("/Pseudo;"));
@@ -27,15 +31,27 @@ public final class OptionalMixinContracts {
             if (!hasField(target, names, field.desc, classes)) return "missing shadow field " + field.name;
         }
         for (var handler : mixin.methods) for (var injection : annotations(handler.visibleAnnotations, handler.invisibleAnnotations)) {
-            if (!injection.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/")) continue;
+            boolean wrapper=injection.desc.equals("Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;");
+            if (!wrapper&&!injection.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/")) continue;
             var selectors = strings(value(injection, "method"));
             if (selectors.isEmpty()) continue;
             // Vanilla selectors using a refmap are checked after remapping by Mixin itself.
             Object localRemap=value(injection,"remap");
             if (Boolean.TRUE.equals(localRemap) || localRemap==null && remap) continue;
+            if (annotations(handler.visibleAnnotations, handler.invisibleAnnotations).stream()
+                    .anyMatch(annotation -> annotation.desc.equals(Type.getDescriptor(MappedAliases.class)))) {
+                var present = selectors.stream().filter(selector -> target.methods.stream()
+                        .anyMatch(method -> selector.equals(method.name + method.desc))).toList();
+                if (present.size() != 1) return "expected exactly one mapped alias from " + selectors + ", found " + present;
+                selectors = present;
+            }
             for (String selector : selectors) {
                 var methods = target.methods.stream().filter(method -> matches(method, selector)).toList();
                 if (methods.isEmpty()) return "missing target method " + selector;
+                if(wrapper){
+                    for(var method:methods)if(!wrapperCompatible(handler,method))return "wrapper arguments changed for "+selector;
+                    continue;
+                }
                 int hits = 0;
                 for (var method : methods) {
                     if (injection.desc.endsWith("/Inject;") && !callbackCompatible(handler, method))
@@ -47,6 +63,15 @@ public final class OptionalMixinContracts {
             }
         }
         return null;
+    }
+
+    private static boolean wrapperCompatible(MethodNode handler,MethodNode target){
+        if(((handler.access^target.access)&Opcodes.ACC_STATIC)!=0||!Type.getReturnType(handler.desc).equals(Type.getReturnType(target.desc)))return false;
+        Type[] supplied=Type.getArgumentTypes(handler.desc),actual=Type.getArgumentTypes(target.desc);
+        if(supplied.length!=actual.length+1||!supplied[actual.length].getDescriptor().equals(
+                "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;"))return false;
+        for(int i=0;i<actual.length;i++)if(!supplied[i].equals(actual[i])&&!coercedReference(handler,i,supplied[i],actual[i]))return false;
+        return true;
     }
 
     private static boolean callbackCompatible(MethodNode handler, MethodNode target) {

@@ -242,11 +242,12 @@ public final class FoodDetailPanel {
             g.drawString(font, Component.translatable("cuisinejournal.panel.undiscovered"), left, cursor, JournalTheme.TEXT_FAINT, false);
             cursor += 12;
         } else {
-            if (found) cursor = stars(g, font, dish, left, right, cursor);
-            if(found)cursor=signature(g,font,dish,left,right,cursor);
+            boolean rated = ClientJournalState.ratedDish(dish.target());
+            if (rated && found) cursor = stars(g, font, dish, left, right, cursor);
+            if (rated && found) cursor = signature(g,font,dish,left,right,cursor);
             if (shownStars < 0) shownStars = found ? ClientJournalState.rank(dish.target()).ordinal() : 0;
-            cursor = attributes(g, font, dish, left, right, cursor);
-            cursor = flavors(g, font, dish, left, right, cursor);
+            cursor = attributes(g, font, dish, left, right, cursor, rated);
+            cursor = flavors(g, font, dish, left, right, cursor, rated);
             cursor = recipes(g, font, dish, detail, left, right, cursor);
         }
 
@@ -337,14 +338,14 @@ public final class FoodDetailPanel {
     }
 
     /** Health / regen / duration bars as in the item tooltip, with a ★0–★5 switch; vanilla food shows hunger icons. */
-    private static int attributes(GuiGraphics g, Font font, Packets.DishView dish, int left, int right, int cursor) {
+    private static int attributes(GuiGraphics g, Font font, Packets.DishView dish, int left, int right, int cursor, boolean rated) {
         boolean vanilla = ClientJournalState.vanillaFood();
         boolean valheim = !vanilla && CuisineFoodClientState.active();
-        var data = valheim ? CuisineFoodTooltip.info(dish.target(), Math.max(0, shownStars)) : null;
+        var data = valheim ? CuisineFoodTooltip.info(dish.target(), rated ? shownStars : MasteryRank.highestIndex()) : null;
         if (!vanilla && data == null) return cursor;
         int titleY = cursor;
         var rules = ClientJournalState.rules();
-        boolean switchable = valheim || rules != null && rules.bonusesEnabled();
+        boolean switchable = rated && (valheim || rules != null && rules.bonusesEnabled());
         int switchWidth = switchable ? (MasteryRank.highestIndex() + 1) * 14 + 4 : 0;
         cursor = section(g, font, "attributes", left, cursor, right - left - switchWidth);
         if (switchable) starSwitch(g, font, dish, right, titleY);
@@ -353,7 +354,7 @@ public final class FoodDetailPanel {
             var properties = stack.getFoodProperties(null);
             int nutrition = properties == null ? dish.nutrition() : properties.getNutrition();
             float modifier = properties == null ? dish.saturation() : properties.getSaturationModifier();
-            if (rules != null && rules.bonusesEnabled() && shownStars > 0) {
+            if (rated && rules != null && rules.bonusesEnabled() && shownStars > 0) {
                 var value = CuisineVanillaBonuses.calculate(nutrition, modifier, new MealStamp(shownStars, false, 5, null, ""),
                         rules.vanillaSaturationMultiplierPerStar(), rules.vanillaMaxStarSaturation(),
                         rules.vanillaPerfectNutritionMultiplier());
@@ -454,7 +455,7 @@ public final class FoodDetailPanel {
     private static final java.util.Map<Hotspot, List<Component>> TEXT_TIPS = new java.util.IdentityHashMap<>();
 
     /** Flavor names (click to show that flavor's stage table underneath). */
-    private static int flavors(GuiGraphics g, Font font, Packets.DishView dish, int left, int right, int cursor) {
+    private static int flavors(GuiGraphics g, Font font, Packets.DishView dish, int left, int right, int cursor, boolean rated) {
         List<ResourceLocation> flavors = FlavorClientState.dishFlavors(dish.target());
         if (flavors == null || flavors.isEmpty()) return cursor;
         flavors = flavors.stream().filter(FlavorUi::visible).toList();
@@ -483,26 +484,27 @@ public final class FoodDetailPanel {
         cursor += 13;
         FlavorClientState.Entry open = FlavorClientState.get(openFlavor);
         if (open != null) {
-            FlavorStage active = FlavorStage.selectStage(open.preset().stages(), Math.max(0, shownStars));
-            int textX = left + 5 + font.width("\u26050") + 6;
+            var stages = FlavorUi.itemStages(open.preset().stages(), rated);
+            FlavorStage active = FlavorStage.selectStage(stages, rated ? shownStars : MasteryRank.highestIndex());
+            int textX = left + 5 + (rated ? font.width("\u26050") + 6 : 0);
             List<List<net.minecraft.util.FormattedCharSequence>> bodies = new ArrayList<>();
             int boxHeight = 5;
-            for (FlavorStage stage : open.preset().stages()) {
+            for (FlavorStage stage : stages) {
                 // Breaks only between items, so a value never splits across lines.
                 var lines = FlavorUi.wrapItems(font, FlavorUi.lines(stage), Math.max(1, right - textX));
                 bodies.add(lines);
                 boxHeight += Math.max(1, lines.size()) * 11;
             }
-            boolean rule = open.preset().stages().size() > 1;
+            boolean rule = stages.size() > 1;
             if (rule) boxHeight += 9;
             // Background first so the stage text stays fully bright on top of it.
             g.fill(left, cursor, right, cursor + boxHeight, 0x40000000);
             g.fill(left, cursor, left + 1, cursor + boxHeight, 0x99E8A93C);
             int ty = cursor + 3;
-            for (int i = 0; i < open.preset().stages().size(); i++) {
-                FlavorStage stage = open.preset().stages().get(i);
+            for (int i = 0; i < stages.size(); i++) {
+                FlavorStage stage = stages.get(i);
                 boolean here = stage == active;
-                g.drawString(font, "\u2605" + stage.minStars(), left + 5, ty, here ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_DIM, false);
+                if (rated) g.drawString(font, "\u2605" + stage.minStars(), left + 5, ty, here ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_DIM, false);
                 for (var line : bodies.get(i)) {
                     g.drawString(font, line, textX, ty, here ? JournalTheme.TEXT : JournalTheme.DISCOVERY, false);
                     ty += 11;

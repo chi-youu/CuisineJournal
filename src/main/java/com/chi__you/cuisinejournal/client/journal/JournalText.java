@@ -158,7 +158,7 @@ public final class JournalText {
      * communicated by shape alone.</p>
      */
     public static String stars(ResourceLocation dish) {
-        return starsOf(ClientJournalState.rank(dish).ordinal());
+        return ClientJournalState.ratedDish(dish) ? starsOf(ClientJournalState.rank(dish).ordinal()) : "";
     }
 
     /** Stars for an explicit count, used for the rating stamped onto a stack. */

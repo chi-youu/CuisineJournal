@@ -68,16 +68,18 @@ public record CuisineFoodDefinition(
                 ? values.slotCost() : CuisineFoodConfig.slotsFor(stack,
                 baseProperties==null?nutrition:baseProperties.getNutrition(),baseProperties==null?saturation:baseProperties.getSaturationModifier());
         int stars = CuisineFoodRuntime.activeForCurrentThread() ? CuisineStarBonuses.stars(stack) : 0;
-        if(KaleidoscopeFood.quality(stack)||LetsDoFood.mapped(stack))stars=2;
+        boolean nativeQuality = (KaleidoscopeFood.quality(stack) || LetsDoFood.mapped(stack))
+                && CuisineFoodQuality.craftableFood(stack);
+        if (nativeQuality) stars = 2; // Neutral growth for dishes already scaled by their host.
         var bonuses = com.chi__you.cuisinejournal.config.ConfigManager.server().mastery.bonuses;
         saturation=GrillingFoodCompat.saturation(stack,saturation);
         float health = values != null && values.health() != null ? values.health()
                 : CuisineFoodMath.foodHealthPoints(nutrition, saturation, slots, CuisineStarBonuses.healthOffset(stars));
         float healing = values != null && values.regenPerSecond() != null ? values.regenPerSecond()
                 : CuisineFoodMath.foodRegenPerSecond(nutrition, saturation, CuisineStarBonuses.regenCoefficient(stars)) * regen;
-        if(!KaleidoscopeFood.quality(stack)&&!LetsDoFood.mapped(stack))duration = CuisineStarBonuses.duration(duration, bonuses.valheimDurationPerStar, stars);
+        if (!nativeQuality) duration = CuisineStarBonuses.duration(duration, bonuses.valheimDurationPerStar, stars);
         var modifiers=CuisineFlavorEffects.resolveStack(stack,drink).modifiers();
-        if(!KaleidoscopeFood.quality(stack)&&!LetsDoFood.mapped(stack)){
+        if (!nativeQuality) {
             health=CuisineStarBonuses.scaled(health,bonuses.valheimHealthPerStar,stars);
             healing=CuisineStarBonuses.scaled(healing,bonuses.valheimRegenPerStar,stars);
         }

@@ -51,7 +51,7 @@ public final class B005CompatibilityTest {
         check(!constants(own("food/LetsDoFood")).contains("GrilledNutrition"),"Camping nutrition NBT not read or rebalanced");
         check(calls(own("mixin/food/LetsDoWineShareMixin"),"net/minecraft/nbt/CompoundTag","merge"),"wine share-tag merges instead of dropping native fields");
         check(calls(own("mixin/production/LetsDoMincerDropMixin"),"net/minecraft/world/item/ItemStack","setTag"),"mincer rebuilds dropped item but inherits its actual pending variant");
-        check(calls(own("mixin/food/AquaItemStackMixin"),"com/chi__you/cuisinejournal/food/LetsDoFood","roasting"),"long roasting use is not committed as eating");
+        check(calls(own("mixin/food/FoodUseLifecycleMixin"),"com/chi__you/cuisinejournal/food/LetsDoFood","roasting"),"long roasting use is not committed as eating");
         check(calls(own("food/PlacedFoodConsumption"),"com/chi__you/cuisinejournal/food/LetsDoPlacedFoods","table"),"table food resolved from its real stored stack before host removal");
         check(calls(own("tracking/LetsDoJuice"),"com/chi__you/cuisinejournal/tracking/ProductionTracker","inputPreview"),"juice transfer retains real inserter instead of proximity owner");
         var outputCheck=method(own("tracking/ProductionTracker"),"isOutputSlot");boolean checksContainer=false;

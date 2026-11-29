@@ -289,6 +289,7 @@ public final class ForgeEventBridge {
     @SubscribeEvent
     public static void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            com.chi__you.cuisinejournal.food.LegacyNonFoodStacks.onLogin(player);
             CulinaryHooks.onPlayerJoin(player);
             CuisineFoodSync.send(player);
             CuisineFoodCatalogueSync.send(player);

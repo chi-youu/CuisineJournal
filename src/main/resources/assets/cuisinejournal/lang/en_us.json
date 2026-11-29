@@ -1046,6 +1046,7 @@
   "cuisinejournal.tooltip.level_bonus_value": "+%s",
   "cuisinejournal.command.sample.not_food": "Test samples must be edible items.",
   "cuisinejournal.command.sample.given": "Received %s of %s at base quality %s.",
+  "cuisinejournal.command.quality.no_recipe": "Only foods with a preparation recipe can be assigned stars.",
   "cuisinejournal.command.quality.not_food": "Hold the food to edit in your main hand.",
   "cuisinejournal.command.quality.changed": "Updated %s: base quality %s, perfect %s.",
   "cuisinejournal.effect.saturation.description": "Immediately leaves combat. Attacking or being hit cannot put you in combat for the next 6 seconds.",

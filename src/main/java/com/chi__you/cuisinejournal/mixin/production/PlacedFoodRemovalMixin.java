@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LevelChunk.class)
-public abstract class KaleidoscopePlacedRemovalMixin {
+public abstract class PlacedFoodRemovalMixin {
     @Inject(method="setBlockState",at=@At("RETURN"))
     private void cuisinejournal$forget(BlockPos pos,BlockState state,boolean moving,CallbackInfoReturnable<BlockState> cir){
         BlockState old=cir.getReturnValue();

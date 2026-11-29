@@ -95,6 +95,18 @@ public final class RecipeClassifier {
         }
         if(DynamicIngredientRecipes.rawProcessing(recipe))return List.of();
         String host=recipe.getClass().getName();
+        if (host.equals("com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.MillstoneRecipe")) {
+            Object raw = HostReflection.invoke(recipe, "results");
+            if (!(raw instanceof List<?> results)) return List.of();
+            List<ItemStack> outputs = new ArrayList<>();
+            for (Object result : results) {
+                if (HostReflection.invoke(result, "chance") instanceof Number chance && chance.doubleValue() > 0
+                        && HostReflection.invoke(result, "stack") instanceof ItemStack stack && !stack.isEmpty()) {
+                    outputs.add(stack.copy());
+                }
+            }
+            return List.copyOf(outputs);
+        }
         if(host.equals("com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.ChoppingBoardRecipe")){
             Object raw=HostReflection.invoke(recipe,"getResults");
             if(raw instanceof List<?> list)return list.stream().filter(ItemStack.class::isInstance).map(ItemStack.class::cast).map(ItemStack::copy).toList();
@@ -140,7 +152,7 @@ public final class RecipeClassifier {
         ResourceLocation recipeTypeId;
         try {
             recipeId = recipe.getId();
-            recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+            recipeTypeId = RecipeTypeIds.resolve(recipe.getType());
         } catch (RuntimeException | LinkageError failure) {
             logFailure(null, failure);
             return Classification.failure();

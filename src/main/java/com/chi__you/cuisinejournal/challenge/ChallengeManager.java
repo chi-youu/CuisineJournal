@@ -6,6 +6,7 @@ import com.chi__you.cuisinejournal.config.ServerConfig;
 import com.chi__you.cuisinejournal.culinary.ActivityEntry;
 import com.chi__you.cuisinejournal.culinary.CulinaryClock;
 import com.chi__you.cuisinejournal.culinary.CulinaryProfile;
+import com.chi__you.cuisinejournal.culinary.ProfileManager;
 import com.chi__you.cuisinejournal.event.CulinaryEvents;
 import com.chi__you.cuisinejournal.recipe.CulinaryRegistries;
 import com.chi__you.cuisinejournal.recipe.MealEntry;
@@ -258,8 +259,19 @@ public final class ChallengeManager {
         };
     }
 
+    /** Retry durable deliveries on the server clock, even when new challenges are disabled. */
+    public static void tickOnline(int serverTick, List<ServerPlayer> players) {
+        if (serverTick % 20 != 0) return;
+        var profiles = ProfileManager.get();
+        if (profiles == null) return;
+        for (var player : players) {
+            var profile = profiles.of(player);
+            RewardDelivery.drain(player, profile);
+            prepare(player, profile);
+        }
+    }
+
     public static void prepare(ServerPlayer player,CulinaryProfile profile){
-        if(player.tickCount%20==0)RewardDelivery.drain(player,profile);
         if(!ConfigManager.server().challenges.enabled)return;
         DailyRotation.tick(player.server);
         long now=player.server.overworld().getGameTime();

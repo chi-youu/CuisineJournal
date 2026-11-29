@@ -23,10 +23,26 @@ public final class FoodVariantIdentity {
     public static final java.util.Set<String> PENDING_OUTPUT = java.util.Set.of(
             PENDING_PRODUCTION, IngredientProvenance.KEY);
 
+    private static final java.util.Set<String> QUALITY_KEYS = java.util.Set.of(
+            com.chi__you.cuisinejournal.culinary.MealStamp.ROOT, KaleidoscopeFood.QUALITY,
+            KaleidoscopeFood.INHERITED_STARS, LetsDoFood.BEER_QUALITY);
+
     public static void copyKeys(ItemStack source, ItemStack target, java.util.Set<String> keys) {
-        if (!source.hasTag()) return;
-        for (String key : keys) if (source.getTag().contains(key))
-            target.getOrCreateTag().put(key, source.getTag().get(key).copy());
+        boolean copyGrades = !java.util.Collections.disjoint(keys, QUALITY_KEYS)
+                && CuisineFoodQuality.food(source) && CuisineFoodQuality.food(target);
+        var data = source.getTag();
+        if (data == null) return;
+        for (String key : keys) {
+            if (!data.contains(key) || (QUALITY_KEYS.contains(key) && !copyGrades)) continue;
+            if (key.equals(IngredientProvenance.KEY) && !keys.equals(PRODUCTION_BOOKKEEPING)
+                    && !IngredientProvenance.acceptsProcessedOutput(target)) continue;
+            if (key.equals(com.chi__you.cuisinejournal.culinary.MealStamp.ROOT)) {
+                var stamp = com.chi__you.cuisinejournal.culinary.MealStamp.read(source);
+                if (stamp != null) stamp.write(target);
+            } else {
+                target.getOrCreateTag().put(key, data.get(key).copy());
+            }
+        }
     }
 
     public static boolean sameProduct(ItemStack first, ItemStack second, java.util.Set<String> bookkeeping) {

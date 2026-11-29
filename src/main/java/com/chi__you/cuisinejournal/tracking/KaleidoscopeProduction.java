@@ -1,4 +1,6 @@
 package com.chi__you.cuisinejournal.tracking;
+import com.chi__you.cuisinejournal.culinary.MealStamp;
+import com.chi__you.cuisinejournal.food.CuisineFoodQuality;
 import com.chi__you.cuisinejournal.food.FoodVariantIdentity;
 
 import com.chi__you.cuisinejournal.compat.HostReflection;
@@ -179,14 +181,15 @@ public final class KaleidoscopeProduction {
                     :shared==null?ledger.produce(used,identity(item),item.getCount(),method(be)):shared;
             if(!inPlace||wholeContainer){shared=batch;Set<UUID> owners=new HashSet<>(batch.contributors());owners.addAll(fluidOwners);
                 batch=new ProductionLedger.Batch(identity(item),item.getCount(),owners,batch.ingredients(),method(be));}
-            IngredientProvenance.sources(item,inPlace&&!wholeContainer?List.of(old):inputs);
-            if(com.chi__you.cuisinejournal.recipe.IngredientCatalogueConfig.current().processing(net.minecraft.resources.ResourceLocation.parse(method(be)))){
-                ItemStack parent=inputs.stream().filter(input->com.chi__you.cuisinejournal.culinary.MealStamp.isStamped(input)).findFirst().orElse(ItemStack.EMPTY);
-                var stamp=com.chi__you.cuisinejournal.culinary.MealStamp.read(parent);
-                if(stamp!=null)stamp.write(item);
-                else if(!inputs.isEmpty())new com.chi__you.cuisinejournal.culinary.MealStamp(
-                        com.chi__you.cuisinejournal.food.CuisineFoodQuality.stars(inputs.get(0)),false,5,null,"").write(item);
-                if(KaleidoscopeFood.quality(parent))item.getOrCreateTag().putInt(KaleidoscopeFood.QUALITY,parent.getTag().getInt(KaleidoscopeFood.QUALITY));
+            List<ItemStack> productInputs = inPlace && !wholeContainer ? List.of(old) : inputs;
+            boolean processing = com.chi__you.cuisinejournal.recipe.IngredientCatalogueConfig.current()
+                    .processing(net.minecraft.resources.ResourceLocation.parse(method(be)));
+            boolean millstone = method(be).equals("kaleidoscope_cookery:millstone");
+            if ((processing || millstone)
+                    && !IngredientProvenance.acceptsProcessedOutput(item)) continue;
+            IngredientProvenance.sources(item, productInputs);
+            if (processing || (millstone && !CuisineFoodQuality.food(item))) {
+                if (CuisineFoodQuality.rated(item)) inheritProcessingQuality(item, productInputs);
                 continue;
             }
             if(saved.contains("fluidSources",9)){
@@ -199,6 +202,19 @@ public final class KaleidoscopeProduction {
             saved.putString("last"+slot,identity(item));
         }
         saved.put("ledger",ledger.save());save(be,saved);
+    }
+    private static void inheritProcessingQuality(ItemStack output, List<ItemStack> inputs) {
+        if (inputs.isEmpty()) return;
+        ItemStack parent = inputs.stream().filter(CuisineFoodQuality::rated).filter(MealStamp::isStamped)
+                .findFirst().orElse(ItemStack.EMPTY);
+        var stamp = MealStamp.read(parent);
+        if (stamp == null) {
+            var firstFood = inputs.stream().mapToInt(CuisineFoodQuality::stars).filter(stars -> stars >= 0).findFirst();
+            if (firstFood.isEmpty()) return;
+            stamp = new MealStamp(firstFood.getAsInt(), false, 5, null, "");
+        }
+        stamp.write(output);
+        if (KaleidoscopeFood.quality(parent)) output.getOrCreateTag().putInt(KaleidoscopeFood.QUALITY, parent.getTag().getInt(KaleidoscopeFood.QUALITY));
     }
     public static void endOperation(ServerPlayer player) {
         var frames=FRAMES.get();if(!frames.isEmpty()&&frames.peek().actor==player)end(frames.peek().be);
@@ -321,7 +337,7 @@ public final class KaleidoscopeProduction {
     }
     private static boolean matches(BlockEntity be,ItemStack input,ItemStack output){
         for(var recipe:be.getLevel().getRecipeManager().getRecipes()){
-            var type=BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());if(type==null)continue;
+            var type=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(recipe.getType());if(type==null)continue;
             boolean typeMatches=type.toString().equals(method(be))||method(be).equals("kaleidoscope_chinesefood:freezing")&&type.toString().equals("kaleidoscope_chinesefood:refrigerating");
             if(!typeMatches)continue;
             if(!com.chi__you.cuisinejournal.recipe.FluidRecipeBridge.inputs(recipe).stream().anyMatch(ingredient->ingredient.test(input)))continue;

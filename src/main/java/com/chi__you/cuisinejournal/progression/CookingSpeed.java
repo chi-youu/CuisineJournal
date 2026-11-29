@@ -44,7 +44,7 @@ public final class CookingSpeed {
             if(type.getName().equals("dev.xkmc.youkaishomecoming.content.pot.base.TimedRecipeBlockEntity")) {
                 Object recipeType=privateRecipe(be,"getRecipeType");
                 if(recipeType instanceof net.minecraft.world.item.crafting.RecipeType<?> actual) {
-                    var id=BuiltInRegistries.RECIPE_TYPE.getKey(actual);
+                    var id=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(actual);
                     return id==null?null:CookingMethod.fromRecipeType(id);
                 }
             }

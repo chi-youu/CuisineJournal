@@ -44,7 +44,34 @@ public final class CompatibilityArchitectureTest {
             check(Files.isRegularFile(Path.of("src/main/java/"+ROOT+"mixin/"+path+".java")),"registered source exists: "+name);
             check(own("mixin/"+path).name.equals(ROOT+"mixin/"+path),"registered compiled class exists: "+name);
         }
-        check(names.size()==231,"original identities, notification bridges and verified food-host adapters registered");
+        check(names.size()==236&&names.containsAll(Set.of("food.SaturatedHealingMixin","production.YoukaiFluidProductionMixin",
+                "production.YoukaiKettleProductionMixin")),"original identities, scoped saturated healing and separate Youkai fluid hosts registered");
+        for(var rename:Map.of("food.AquaItemStackMixin","food.FoodUseLifecycleMixin",
+                "food.AquaLivingEntityMixin","food.NativeFoodEffectApplicationMixin",
+                "production.KaleidoscopePlacedRemovalMixin","production.PlacedFoodRemovalMixin").entrySet()){
+            check(names.contains(rename.getValue())&&!names.contains(rename.getKey()),
+                    "shared lifecycle entry is registered only by its functional name: "+rename.getValue());
+            String retired=ROOT+"mixin/"+rename.getKey().replace('.','/');
+            check(!Files.exists(Path.of("src/main/java/"+retired+".java")),"retired misleading source is absent: "+rename.getKey());
+            check(CompatibilityArchitectureTest.class.getClassLoader().getResource(retired+".class")==null,
+                    "retired Mixin bytecode cannot leak into the artifact: "+rename.getKey());
+        }
+        var finish = own("mixin/food/FoodUseLifecycleMixin").methods.stream()
+                .filter(method -> method.name.equals("cuisinejournal$wrapFoodFinish")).findFirst().orElseThrow();
+        check(finish.visibleAnnotations.stream().anyMatch(annotation -> annotation.desc.endsWith("/WrapMethod;")
+                        && annotation.values.contains(List.of("finishUsingItem"))),
+                "wrap the stack method so Farming Tales can redirect the item invocation");
+        check(Arrays.stream(finish.instructions.toArray()).noneMatch(i -> i instanceof MethodInsnNode call
+                        && call.owner.equals("net/minecraft/world/item/Item") && call.name.equals("finishUsingItem")),
+                "never bypass other finish handlers by calling Item directly");
+        check(calls("mixin/food/FoodUseLifecycleMixin","food/CuisineFoodService","canConsume")
+                &&calls("mixin/food/FoodUseLifecycleMixin","food/FoodUseContext","begin"),
+                "shared item-use entry retains admission and context delegation");
+        check(calls("mixin/food/NativeFoodEffectApplicationMixin","food/CuisineEffectAdapters","limitNativeEffect")
+                &&calls("mixin/food/NativeFoodEffectApplicationMixin","food/CuisineAquaEffectWindow","blocks"),
+                "native-effect application retains shared policy and the specifically named Aqua guard");
+        check(calls("mixin/production/PlacedFoodRemovalMixin","tracking/PlacedDataCleanup","changed"),
+                "placed-food cleanup is not presented as a single-host hook");
         try(var files=Files.walk(Path.of("src/main/java/"+ROOT+"mixin"))){
             for(var file:files.filter(path->path.toString().endsWith(".java")).toList()){
                 String registered=Path.of("src/main/java/"+ROOT+"mixin").relativize(file).toString()

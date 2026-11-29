@@ -1,6 +1,11 @@
 package com.chi__you.cuisinejournal.food;
 
+import com.chi__you.cuisinejournal.recipe.IngredientCatalogue;
+import com.chi__you.cuisinejournal.recipe.IngredientCatalogueConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -9,7 +14,22 @@ import java.util.*;
 /** Actual ingredient snapshots shared by every host, independent of quality and production state. */
 public final class IngredientProvenance {
     public static final String KEY="cuisinejournal:ingredient_sources";
+    private static final TagKey<Item> PROCESSING_INGREDIENTS = TagKey.create(Registries.ITEM,
+            ResourceLocation.parse("cuisinejournal:processing_ingredients"));
     private IngredientProvenance() {}
+
+    /** A mixed-use machine can make ordinary materials as well as culinary ingredients. */
+    public static boolean acceptsProcessedOutput(ItemStack output) {
+        if (output.isEmpty()) return false;
+        if (CuisineFoodQuality.food(output)) return true;
+        ResourceLocation item = BuiltInRegistries.ITEM.getKey(output.getItem());
+        var config = IngredientCatalogueConfig.current();
+        if (config.excluded(item)) return false;
+        if (output.is(PROCESSING_INGREDIENTS) || IngredientCatalogue.flavor(item) != null
+                || !IngredientCatalogue.types(item).equals(List.of(IngredientCatalogue.OTHER))) return true;
+        var tags = output.getTags().map(TagKey::location).filter(tag -> !config.excludedTag(tag)).toList();
+        return IngredientCatalogue.tagFlavor(tags) != null || !config.tagTypeOverride(tags).isEmpty();
+    }
 
     public static List<String> sources(ItemStack stack) {
         if(!stack.hasTag()||!stack.getTag().contains(KEY,9))return null;

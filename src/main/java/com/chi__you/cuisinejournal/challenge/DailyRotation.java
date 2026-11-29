@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.challenge;
 
+import com.chi__you.cuisinejournal.data.CatalogueObservers;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.config.ServerConfig;
 import com.chi__you.cuisinejournal.culinary.ProfileManager;
@@ -53,7 +54,6 @@ public final class DailyRotation {
             return;
         }
         if(CulinaryRegistries.current().entries().isEmpty())return;
-        currentDay = day;
         DailyChallengeHistory.seed(server);
         var history=DailyChallengeHistory.get(server);
         if(history.day()!=day){
@@ -61,15 +61,16 @@ public final class DailyRotation {
                     com.chi__you.cuisinejournal.progression.TodayDishService.current(server),day));
         }
         install(history.tasks(),config);
+        currentDay = day;
 
         ProfileManager profiles = ProfileManager.get();
         if (profiles == null) {
             return;
         }
-        for(var player:server.getPlayerList().getPlayers()){
+        CatalogueObservers.forEach("daily challenge refresh", server.getPlayerList().getPlayers(), player -> {
             ChallengeManager.prepare(player,profiles.of(player));
             com.chi__you.cuisinejournal.network.ServerPacketHandler.sendExtras(player);
-        }
+        });
     }
 
     private static void roll(long day, ServerConfig config) {

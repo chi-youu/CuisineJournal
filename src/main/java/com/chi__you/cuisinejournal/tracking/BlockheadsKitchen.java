@@ -23,7 +23,7 @@ public final class BlockheadsKitchen {
     private static final ProductionFrames<Deque<Operation>> INPUTS=ProductionFrames.stack();
     private static final ProductionFrames<Deque<Tick>> TICKS=ProductionFrames.stack();
     private static final class Craft {
-        final Object owner;Set<String> ingredients;
+        final Object owner;List<ItemStack> ingredients;
         Craft(Object owner){this.owner=owner;}
     }
     private static final ProductionFrames<Deque<Craft>> CRAFT_INPUTS=ProductionFrames.stack();
@@ -111,13 +111,21 @@ public final class BlockheadsKitchen {
     public static void beginCraft(Object owner){CRAFT_INPUTS.get().push(new Craft(owner));}
     public static void craftingInputs(Object input){
         var frame=CRAFT_INPUTS.get().peek();if(frame==null||frame.owner!=input||!(input instanceof Container inventory))return;
-        var ingredients=new HashSet<String>();for(int i=0;i<inventory.getContainerSize();i++)if(!inventory.getItem(i).isEmpty())ingredients.add(identity(inventory.getItem(i)));
-        frame.ingredients=Set.copyOf(ingredients);
+        var ingredients = new ArrayList<ItemStack>();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (!stack.isEmpty()) ingredients.add(stack.copyWithCount(1));
+        }
+        frame.ingredients = ingredients;
     }
     public static void crafted(Object owner,Player user,ItemStack result){
         var frames=CRAFT_INPUTS.get();var frame=ProductionFrames.take(frames,value->value.owner==owner);if(frames.isEmpty())CRAFT_INPUTS.remove();
         if(!(user instanceof ServerPlayer player)||result.isEmpty()||frame==null||frame.ingredients==null)return;
-        ProductionTracker.claimBatch(player,result,new ProductionLedger.Batch(identity(result),result.getCount(),Set.of(player.getUUID()),frame.ingredients,"minecraft:crafting"),CulinaryCredit.Source.MENU);
+        var slots = frame.ingredients.stream().map(input -> BuiltInRegistries.ITEM.getKey(input.getItem())).toList();
+        if (CulinaryRegistries.current().isRepacking(BuiltInRegistries.ITEM.getKey(result.getItem()), result.getCount(), slots)) return;
+        var ingredients = new HashSet<String>();
+        for (var input : frame.ingredients) ingredients.add(identity(input));
+        ProductionTracker.claimBatch(player,result,new ProductionLedger.Batch(identity(result),result.getCount(),Set.of(player.getUUID()),ingredients,"minecraft:crafting"),CulinaryCredit.Source.MENU);
     }
     public static void claim(Player user,ItemStack result){
         if(!(user instanceof ServerPlayer player)||!result.hasTag()||!result.getTag().contains(ProductionTracker.PENDING,10))return;

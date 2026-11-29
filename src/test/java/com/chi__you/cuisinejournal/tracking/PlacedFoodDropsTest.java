@@ -37,13 +37,16 @@ public final class PlacedFoodDropsTest {
         var first=new ItemStack(Items.BREAD);budget.apply(first);budget.apply(first);
         var second=new ItemStack(Items.BREAD);budget.apply(second);
         check(stamp.equals(MealStamp.read(second)),"duplicate observer on the same stack does not spend another serving");
-        var pocky=new PlacedFoodDrops.DropIdentity(stamp,Map.of(id(Items.BREAD),8,id(Items.CHEST),1));
+        var pocky=new PlacedFoodDrops.DropIdentity(stamp,Map.of(id(Items.BREAD),8,id(Items.CAKE),1));
         var paper=new ItemStack(Items.PAPER);var contents=new ItemStack(Items.BREAD,8);contents.getOrCreateTag().putString("test:native","retained");
         pocky.apply(contents);pocky.apply(paper);
         check(stamp.equals(MealStamp.read(contents))&&contents.getCount()==8&&!paper.hasTag(),"box drops preserve all eight foods without stamping packaging");
         check(contents.getTag().getString("test:native").equals("retained"),"native output NBT remains intact");
-        var whole=new ItemStack(Items.CHEST);pocky.apply(whole);
+        var whole=new ItemStack(Items.CAKE);pocky.apply(whole);
         check(stamp.equals(MealStamp.read(whole))&&whole.getCount()==1,"silk-touch whole retains quality without multiplying count");
+        var chest = new ItemStack(Items.CHEST);
+        new PlacedFoodDrops.DropIdentity(stamp,Map.of(id(Items.CHEST),1)).apply(chest);
+        check(MealStamp.read(chest)==null && !chest.hasTag(),"placing a non-food container in the drop list cannot assign it food quality");
         savedStamp(stamp);
         System.out.println("PlacedFoodDropsTest: "+checks+" checks passed");
     }

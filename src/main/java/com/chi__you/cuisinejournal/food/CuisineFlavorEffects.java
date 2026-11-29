@@ -20,6 +20,7 @@ public final class CuisineFlavorEffects {
             this(flavors,effects,modifiers,problems,Map.of());
         }
     }
+    private static final Resolved EMPTY = new Resolved(List.of(), List.of(), FlavorModifiers.NONE, List.of());
     private static final ThreadLocal<Boolean> SUPPRESSED=ThreadLocal.withInitial(()->false);
 
     /** Runs {@code body} as if no ingredient had a flavor (the "before" column of the preview). */
@@ -29,9 +30,10 @@ public final class CuisineFlavorEffects {
     }
 
     public static Resolved resolveStack(ItemStack stack,boolean drink) {
-        if(SUPPRESSED.get() || !CuisineGameplayRules.flavorsEnabled())return new Resolved(List.of(),List.of(),FlavorModifiers.NONE,List.of());
+        if (SUPPRESSED.get() || !CuisineGameplayRules.flavorsEnabled()) return EMPTY;
+        int stars = CuisineFoodQuality.stars(stack);
+        if (stars < 0) return EMPTY;
         var sourceId=CuisineAlcohol.sourceId(stack);
-        MealStamp stamp=MealStamp.read(stack);
         ResourceLocation dish=sourceId==null?net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()):sourceId;
         List<String> sources = new ArrayList<>(sourcesFor(dish));
         var actual=com.chi__you.cuisinejournal.food.IngredientProvenance.sources(stack);
@@ -47,7 +49,7 @@ public final class CuisineFlavorEffects {
                 sources.add(jelly.toString());
                 sources.addAll(sourcesFor(jelly));
             }
-        return resolveSources(sources,CuisineFoodQuality.stars(stack),drink,FlavorPresets.all(),
+        return resolveSources(sources,stars,drink,FlavorPresets.all(),
                 !CuisineFoodRuntime.activeForCurrentThread());
     }
 
@@ -92,7 +94,7 @@ public final class CuisineFlavorEffects {
 
     public static Resolved resolveSources(List<String> references,int stars,boolean drink,
                                          Map<ResourceLocation,FlavorPresets.Preset> presets,boolean vanillaDuration) {
-        if (!CuisineGameplayRules.flavorsEnabled()) return new Resolved(List.of(),List.of(),FlavorModifiers.NONE,List.of());
+        if (stars < 0 || !CuisineGameplayRules.flavorsEnabled()) return EMPTY;
         Map<ResourceLocation, CuisineFoodDefinitions.Effect> effects = new LinkedHashMap<>();
         Set<String> resolved = new HashSet<>();
         Set<ResourceLocation> usedPresets=new LinkedHashSet<>();

@@ -1,9 +1,15 @@
 package com.chi__you.cuisinejournal.tracking;
 import java.util.*;
+import net.minecraft.nbt.CompoundTag;
 public final class ProductionLedgerTest {
     private static int checks;
     private static final UUID A=new UUID(0,1),B=new UUID(0,2),C=new UUID(0,3);
-    public static void main(String[] args){
+    public static void main(String[] args) throws Exception {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        var bootstrap = net.minecraft.server.Bootstrap.class.getDeclaredField("isBootstrapped");
+        bootstrap.setAccessible(true);
+        bootstrap.setBoolean(null, true);
+        net.minecraft.core.registries.BuiltInRegistries.bootStrap();
         iceBucketPersistence();
         ProductionLedger l=new ProductionLedger();
         l.syncInput(0,"meat",2,A);l.syncInput(1,"carrot",2,B);
@@ -34,6 +40,7 @@ public final class ProductionLedgerTest {
         check(l.peek(2).belongsTo(A)&&l.peek(2).belongsTo(B),"output additions preserve shared stack contributors");
         l.syncOutput(2,"other",1,"cooking");check(l.peek(2).identity().equals("other")&&l.peek(2).contributors().isEmpty(),"replaced output cannot inherit old maker");
         check(ProductionLedger.readBatch(ProductionLedger.writeBatch(batch)).equals(batch),"drop provenance serialization");
+        checkPickupBatchCount();
         check(l.take(2,0).isEmpty()&&l.peek(2).count()==1,"failed extraction commits no batch");
         l=new ProductionLedger();l.syncInput(0,"meat",1,A);l.syncInput(7,"custom_container",1,B);
         l.append(6,l.produce(Map.of(0,1),"soup",3,"cooking"));
@@ -53,6 +60,26 @@ public final class ProductionLedgerTest {
         check(HotSpringSource.contributors(Arrays.asList(A,null)).isEmpty(),"one untraceable consumed input makes hot spring output unowned");
         check(HotSpringSource.contributors(Collections.singletonList(null)).isEmpty(),"ambiguous merged input never guesses a thrower");
         System.out.println("ProductionLedgerTest: "+checks+" checks passed");
+    }
+    private static void checkPickupBatchCount(){
+        var batch=new ProductionLedger.Batch("food",3,Set.of(A),Set.of("ingredient"),"cooking");
+        var data=new CompoundTag();data.put(ProductionTracker.PENDING,ProductionLedger.writeBatch(batch));
+        int fallback=ProductionTracker.batchCountForPickup(data,batch);
+        check(fallback==3,"pending pickup falls back to the batch quantity before removing its marker");
+        data.remove(ProductionTracker.PENDING);
+        check(data.isEmpty()&&fallback==3,"captured fallback remains available after the last marker is removed");
+        data.put(ProductionTracker.PENDING,ProductionLedger.writeBatch(batch));
+        data.putInt(com.chi__you.cuisinejournal.food.FoodVariantIdentity.BATCH_COUNT,5);
+        int explicit=ProductionTracker.batchCountForPickup(data,batch);
+        check(explicit==5,"pending pickup preserves an explicit batch quantity");
+        data.remove(ProductionTracker.PENDING);
+        data.remove(com.chi__you.cuisinejournal.food.FoodVariantIdentity.BATCH_COUNT);
+        check(data.isEmpty()&&explicit==5,"captured explicit quantity remains available after all markers are removed");
+        var stack=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD);
+        stack.getOrCreateTag().put(ProductionTracker.PENDING,ProductionLedger.writeBatch(batch));
+        int stackFallback=ProductionTracker.batchCountForPickup(stack.getTag(),batch);
+        stack.removeTagKey(ProductionTracker.PENDING);
+        check(stack.getTag()==null&&stackFallback==3,"removing the last item tag leaves the previously captured quantity available");
     }
     private static void checkEtheriumInventories() {
         ProductionLedger ledger=new ProductionLedger();

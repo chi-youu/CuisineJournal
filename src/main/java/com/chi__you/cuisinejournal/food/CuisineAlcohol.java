@@ -74,6 +74,6 @@ public final class CuisineAlcohol {
 
     private static boolean listed(ResourceLocation id) {
         return id != null && (DEFAULT_ITEMS.contains(id.toString())
-                || CuisineFoodConfig.ALCOHOL_ITEMS.get().contains(id.toString()));
+                || CuisineFoodConfig.SPEC.isLoaded() && CuisineFoodConfig.ALCOHOL_ITEMS.get().contains(id.toString()));
     }
 }

@@ -1,6 +1,9 @@
 package com.chi__you.cuisinejournal.mixin.production;
 
+import com.chi__you.cuisinejournal.food.LegacyNonFoodStacks;
 import com.chi__you.cuisinejournal.food.PlacedFoodConsumption;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,6 +13,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Inventory.class)
 public abstract class PlacedFoodInventoryOutputMixin {
+    // Both add(stack) and add(slot, stack) enter here before comparing with resident stacks.
+    @Inject(method="add(ILnet/minecraft/world/item/ItemStack;)Z", at=@At("HEAD"))
+    private void cuisinejournal$cleanIncoming(int slot, ItemStack stack, CallbackInfoReturnable<Boolean> callback) {
+        LegacyNonFoodStacks.clean(((Inventory) (Object) this).player, stack);
+    }
+
+    // Menu transfers can place a stack into a player slot directly.
+    @Inject(method="setItem", at=@At("HEAD"))
+    private void cuisinejournal$cleanSlot(int slot, ItemStack stack, CallbackInfo callback) {
+        LegacyNonFoodStacks.clean(((Inventory) (Object) this).player, stack);
+    }
+
     @org.spongepowered.asm.mixin.Unique private int cuisinejournal$beforeCount;
     @org.spongepowered.asm.mixin.Unique private ItemStack cuisinejournal$original;
     @org.spongepowered.asm.mixin.Unique private com.chi__you.cuisinejournal.tracking.KaleidoscopeProduction.InventoryDelivery cuisinejournal$delivery;

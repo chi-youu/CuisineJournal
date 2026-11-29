@@ -29,9 +29,9 @@ public final class FlavorRepairTest {
         sourceFilterTests();
         drinkBonusTests();
         dishSearchPacketTests();
-        check(CuisineFlavorEffects.flavorStars(false,null)==2,"untracked ingredients use two flavor stars without a stamp");
+        check(CuisineFlavorEffects.flavorStars(false,null)==5,"untracked ingredients use five flavor stars without a stamp");
         check(CuisineFlavorEffects.flavorStars(true,null)==0,"unstamped dishes retain zero flavor stars");
-        check(CuisineFlavorEffects.flavorStars(false,new com.chi__you.cuisinejournal.culinary.MealStamp(5,false,5,null,""))==2,
+        check(CuisineFlavorEffects.flavorStars(false,new com.chi__you.cuisinejournal.culinary.MealStamp(1,false,5,null,""))==5,
                 "ingredient flavor baseline is fixed even if an old stamp exists");
         check(CuisineFlavorEffects.flavorStars(true,new com.chi__you.cuisinejournal.culinary.MealStamp(3,true,5,null,""))==4,
                 "dishes retain their true stars and perfect bonus");
@@ -195,7 +195,7 @@ public final class FlavorRepairTest {
         check(!FlavorAvailability.hasContent(zero,exists),"zero-duration effect without modifiers is empty");
     }
 
-    private static void storageCycleTests() {
+    private static void storageCycleTests() throws Exception {
         var food=id("jelly");var block=id("jelly_block");var bottle=ResourceLocation.parse("minecraft:glass_bottle");
         var packing=new IngredientStorageCycles.Production(true,1,List.of(slot(food),slot(food),slot(food)));
         var unpacking=new IngredientStorageCycles.Production(true,3,List.of(slot(block),slot(bottle),slot(bottle),slot(bottle)));
@@ -218,6 +218,38 @@ public final class FlavorRepairTest {
         production.put(block,List.of(packing));production.put(food,List.of(new IngredientStorageCycles.Production(true,1,List.of(slot(block)))));
         check(IngredientStorageCycles.hidden(production,uses,Set.of()).isEmpty(),
                 "single-output conversions are not assumed to be storage unpacking");
+        var cabbage=ResourceLocation.parse("farmersdelight:cabbage");
+        var crate=ResourceLocation.parse("farmersdelight:cabbage_crate");
+        var pack=new IngredientStorageCycles.Production(true,1,Collections.nCopies(9,slot(cabbage)));
+        var unpack=new IngredientStorageCycles.Production(true,9,List.of(slot(crate)));
+        var storage=Map.of(crate,List.of(pack),cabbage,List.of(unpack, new IngredientStorageCycles.Production(true,8,List.of(slot(crate),slot(crate))),
+                new IngredientStorageCycles.Production(false,1,List.of(slot(id("seed"))))));
+        var pairs=IngredientStorageCycles.pairs(storage);
+        check(pairs.equals(Map.of(crate,cabbage)),"nine-to-one reversible storage is recognized even with other food production routes");
+        check(IngredientStorageCycles.storage(cabbage,Set.of(crate),pairs)
+                &&IngredientStorageCycles.storage(crate,Set.of(cabbage),pairs),"packing and unpacking are both storage");
+        check(!IngredientStorageCycles.storage(cabbage,Set.of(crate,id("spice")),pairs),"an actual extra ingredient is not plain storage");
+        check(IngredientStorageCycles.pairs(Map.of(crate,List.of(pack),cabbage,List.of(
+                new IngredientStorageCycles.Production(true,8,unpack.inputs())))).isEmpty(),"lossy conversions are not mistaken for equal storage");
+        check(IngredientStorageCycles.pairs(Map.of(crate,List.of(
+                new IngredientStorageCycles.Production(false,1,pack.inputs())),cabbage,List.of(unpack))).isEmpty(),"non-crafting processing remains outside storage compression");
+        var constructor=CulinaryRegistry.class.getDeclaredConstructor(Map.class,List.class,CulinaryAudit.class,List.class,Map.class,Map.class,Map.class,Set.class);
+        constructor.setAccessible(true);
+        var registry=(CulinaryRegistry)constructor.newInstance(Map.of(),List.of(),CulinaryAudit.EMPTY,List.of(),Map.of(),Map.of(),storage,Set.of());
+        check(registry.isRepacking(crate,1,Collections.nCopies(9,cabbage)) && registry.isRepacking(cabbage,9,List.of(crate)),
+                "each exact storage direction is rejected");
+        check(!registry.isRepacking(cabbage,8,List.of(crate,crate)) && !registry.isRepacking(cabbage,8,List.of(crate))
+                && !registry.isRepacking(cabbage,9,List.of(crate,crate)), "both the input count and the full recipe yield must match");
+        check(!registry.isRepacking(cabbage,Set.of(crate)) && !registry.isRepacking(crate,Set.of(cabbage)),
+                "ingredients-only credit does not prove a storage craft");
+        var tracker=new org.objectweb.asm.tree.ClassNode();
+        try(var input=FlavorRepairTest.class.getResourceAsStream("/com/chi__you/cuisinejournal/tracking/ProductionTracker.class")){
+            new org.objectweb.asm.ClassReader(Objects.requireNonNull(input)).accept(tracker,0);
+        }
+        boolean guardsStamp=false;
+        for(var method:tracker.methods)if(method.name.equals("prepare"))for(var instruction:method.instructions)
+            if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.name.equals("isRepacking"))guardsStamp=true;
+        check(guardsStamp,"craft output rejects storage before rolling a fresh cooking stamp");
     }
     private static void singletonTagTests() {
         var jelly=ResourceLocation.parse("fruitsdelight:peach_jelly");

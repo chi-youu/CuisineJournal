@@ -23,6 +23,11 @@ public final class FoodVariantIdentityTest {
         check(!serving.getTag().contains(LetsDoFood.BEER_QUALITY),"plate policy does not indiscriminately clone all host data");
         check(!FoodVariantIdentity.sameProduct(original,new ItemStack(Items.APPLE),FoodVariantIdentity.PRODUCTION_BOOKKEEPING),
                 "native grade remains part of product equality");
+        var stone = new ItemStack(Items.SMOOTH_STONE);
+        FoodVariantIdentity.copyKeys(original, stone, FoodVariantIdentity.PLATE_SERVING);
+        FoodVariantIdentity.copyKeys(original, stone, FoodVariantIdentity.CLAIMED_RESULT);
+        check(ItemStack.isSameItemSameTags(stone, new ItemStack(Items.SMOOTH_STONE)),
+                "serving and claim adapters must leave ordinary outputs exactly stackable");
         var same=original.copy();same.getTag().putString(FoodVariantIdentity.PENDING_PRODUCTION,"different claim");
         check(FoodVariantIdentity.sameProduct(original,same,FoodVariantIdentity.PRODUCTION_BOOKKEEPING),
                 "bookkeeping differences do not masquerade as new native products");

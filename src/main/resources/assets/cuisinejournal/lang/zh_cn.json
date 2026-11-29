@@ -1096,6 +1096,7 @@
   "cuisinejournal.tooltip.level_bonus_value": "+%s级",
   "cuisinejournal.command.sample.not_food": "测试样品必须是可食用物品。",
   "cuisinejournal.command.sample.given": "已获得 %s 个 %s，基础星级为 %s。",
+  "cuisinejournal.command.quality.no_recipe": "只能给有料理制作配方的食物设置星级。",
   "cuisinejournal.command.quality.not_food": "请在主手持有需要修改的食物。",
   "cuisinejournal.command.quality.changed": "已修改 %s：基础星级 %s，完美状态 %s。",
   "cuisinejournal.effect.saturation.description": "立即进入脱战状态，接下来的6秒内攻击和受击都不会使你进入战斗。",

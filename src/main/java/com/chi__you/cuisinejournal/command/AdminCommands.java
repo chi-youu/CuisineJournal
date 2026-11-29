@@ -97,6 +97,10 @@ public final class AdminCommands {
         if(stack.isEmpty()||!com.chi__you.cuisinejournal.food.CuisineEdibility.isEdible(stack)) {
             context.getSource().sendFailure(Component.translatable("cuisinejournal.command.quality.not_food"));return 0;
         }
+        if (!com.chi__you.cuisinejournal.food.CuisineFoodQuality.rated(stack)) {
+            context.getSource().sendFailure(Component.translatable("cuisinejournal.command.quality.no_recipe"));
+            return 0;
+        }
         var previous=com.chi__you.cuisinejournal.culinary.MealStamp.read(stack);
         var stamp=com.chi__you.cuisinejournal.food.CuisineFoodQuality.editedStamp(previous,IntegerArgumentType.getInteger(context,"stars"),perfect);
         com.chi__you.cuisinejournal.food.CuisineFoodQuality.markQualitySample(stack,stamp.stars(),stamp.perfect(),stamp.cookId(),stamp.cookName());
@@ -112,6 +116,10 @@ public final class AdminCommands {
         var probe=item.createItemStack(1,false);
         if(!com.chi__you.cuisinejournal.food.CuisineEdibility.isEdible(probe)) {
             context.getSource().sendFailure(Component.translatable("cuisinejournal.command.sample.not_food"));return 0;
+        }
+        if (!com.chi__you.cuisinejournal.food.CuisineFoodQuality.rated(probe)) {
+            context.getSource().sendFailure(Component.translatable("cuisinejournal.command.quality.no_recipe"));
+            return 0;
         }
         int stars=IntegerArgumentType.getInteger(context,"stars");
         int remaining=count;

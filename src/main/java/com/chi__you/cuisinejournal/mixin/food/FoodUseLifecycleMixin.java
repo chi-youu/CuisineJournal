@@ -1,6 +1,8 @@
 package com.chi__you.cuisinejournal.mixin.food;
 
 import com.chi__you.cuisinejournal.food.CuisineAquaEffectWindow;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,12 +15,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(ItemStack.class)
-public abstract class AquaItemStackMixin {
-    @Redirect(method = "finishUsingItem", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/item/Item;finishUsingItem(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;"))
-    private ItemStack cuisinejournal$wrapAquaFinish(Item item, ItemStack stack, Level level,
-                                                     LivingEntity consumer) {
-        if(com.chi__you.cuisinejournal.food.LetsDoFood.roasting(stack)||com.chi__you.cuisinejournal.food.GrillingFoodCompat.nested())return item.finishUsingItem(stack,level,consumer);
+public abstract class FoodUseLifecycleMixin {
+    // Keep the Item.finishUsingItem invocation available to the host's own redirect.
+    @WrapMethod(method = "finishUsingItem")
+    private ItemStack cuisinejournal$wrapFoodFinish(Level level, LivingEntity consumer, Operation<ItemStack> original) {
+        ItemStack stack = (ItemStack) (Object) this;
+        if (com.chi__you.cuisinejournal.food.LetsDoFood.roasting(stack)
+                || com.chi__you.cuisinejournal.food.GrillingFoodCompat.nested()) {
+            return original.call(level, consumer);
+        }
         if(com.chi__you.cuisinejournal.food.CuisineFoodRuntime.activeForCurrentThread()
                 &&consumer instanceof net.minecraft.server.level.ServerPlayer player
                 &&com.chi__you.cuisinejournal.food.CuisineFoodService.definition(stack)!=null
@@ -34,7 +39,7 @@ public abstract class AquaItemStackMixin {
                 java.util.List<ItemStack> oldSlots=new java.util.ArrayList<>();
                 if(com.chi__you.cuisinejournal.food.LetsDoFood.kitchenStage(before)&&consumer instanceof Player player)
                     for(int i=0;i<player.getInventory().getContainerSize();i++)oldSlots.add(player.getInventory().getItem(i));
-                ItemStack result=item.finishUsingItem(stack, level, consumer);
+                ItemStack result = original.call(level, consumer);
                 com.chi__you.cuisinejournal.food.GrillingFoodCompat.finishHot(before,consumer);
                 if(com.chi__you.cuisinejournal.food.LetsDoFood.kitchenStage(before)&&consumer instanceof Player player){
                     int oldStage=before.hasTag()?before.getTag().getInt("CustomModelData"):0;
@@ -57,7 +62,7 @@ public abstract class AquaItemStackMixin {
 
     @Redirect(method = "use", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/item/Item;use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResultHolder;"))
-    private InteractionResultHolder<ItemStack> cuisinejournal$wrapAquaUse(Item item, Level level,
+    private InteractionResultHolder<ItemStack> cuisinejournal$wrapFoodUse(Item item, Level level,
                                                        Player player, InteractionHand hand) {
         CuisineAquaEffectWindow.begin((ItemStack) (Object) this, player);
         try {

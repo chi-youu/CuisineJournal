@@ -285,6 +285,14 @@ public final class PlacedFoodConsumption {
                 "dev.xkmc.fruitsdelight.content.block.MangosteenCakeBlock");
     }
 
+    /** Whole dishes that are eaten or served after placement. */
+    static boolean servesFood(ItemStack stack) {
+        if (!(stack.getItem() instanceof BlockItem placed)) return false;
+        var block = placed.getBlock();
+        // Tableware serves the food stored in its inventory; the tableware itself is not food.
+        return !CustomPlacedFoods.table(block) && !DelightPlacedFoods.is(block, LetsDoPlacedFoods.TABLE) && known(block);
+    }
+
     /** Maps a placed-food block item to the serving item used by the journal. */
     public static ItemStack identityForProduction(ItemStack source) {
         if(source==null||source.isEmpty())return ItemStack.EMPTY;

@@ -14,6 +14,7 @@ public final class GrowthRulesTest {
         var config = new ServerConfig();
         verifySocialAndSpeed();
         verifyBatchXp();
+        verifyDailyPortions();
         check(config.mastery.bonuses.masteryPerMealServedToOthers==1 && XpEngine.servedToOthersXp(config)==8,
                 "another player's meal rewards one mastery point and eight cooking XP by default");
         config.mastery.enabled=false; config.mastery.bonuses.enabled=false;
@@ -213,6 +214,48 @@ public final class GrowthRulesTest {
             });
         } catch(IllegalStateException expected) {}
         check(restored[0]&&!com.chi__you.cuisinejournal.food.CuisineVanillaBonuses.applyingItem(),"nested and failed host nutrition clear the exact scope");
+    }
+    private static void verifyDailyPortions() throws Exception {
+        var dish=ResourceLocation.parse("farmersdelight:cabbage_rolls");
+        var other=ResourceLocation.parse("minecraft:bread");
+        var profile=new CulinaryProfile(new UUID(0,123));
+        var config=new ServerConfig();
+        var update=ProgressionService.class.getDeclaredMethod("updateStreaksAndRecords",CulinaryProfile.class,
+                ServerConfig.class,ResourceLocation.class,long.class,int.class);
+        update.setAccessible(true);
+        update.invoke(null,profile,config,dish,0L,3);
+        update.invoke(null,profile,config,dish,0L,8);
+        check(profile.streaks().mealsOn(0)==11,"three plus eight portions means eleven today, not two extraction operations");
+        check(profile.records().mostMealsInOneDay()==11,"single-day record also counts actual batch portions");
+        check(profile.streaks().uniqueMealsToday()==1&&profile.streaks().cookingStreak()==1,
+                "same-dish batches do not multiply distinct dishes or consecutive days");
+        var restored=CulinaryProfile.load(profile.playerId(),profile.save());
+        check(restored.streaks().mealsOn(0)==11&&restored.records().mostMealsInOneDay()==11,"daily portions and record survive profile persistence");
+        update.invoke(null,restored,config,other,0L,2);
+        check(restored.streaks().mealsOn(0)==13&&restored.streaks().uniqueMealsToday()==2,"different dishes add portions and one distinct kind");
+        check(restored.streaks().mealsOn(1)==0,"next-day read hides yesterday count");
+        update.invoke(null,restored,config,dish,1L,8);
+        check(restored.streaks().mealsOn(1)==8&&restored.streaks().uniqueMealsToday()==1&&restored.streaks().cookingStreak()==2,
+                "new day resets daily count without corrupting streak days");
+        check(restored.records().mostMealsInOneDay()==13,"smaller new-day batch does not lower historical record");
+        var daily=restored.streaks();daily.recordDailyMeal(1,dish);
+        check(daily.mealsOn(1)==9,"legacy two-argument daily API still means one portion");
+        daily.recordDailyMeal(1,other,0);daily.recordDailyMeal(1,other,-1);
+        check(daily.mealsOn(1)==9&&daily.uniqueMealsToday()==1,"empty and rejected quantities cannot add portions or kinds");
+        daily.recordDailyMeal(1,dish,Integer.MAX_VALUE);
+        check(daily.mealsOn(1)==Integer.MAX_VALUE,"daily quantity saturates instead of overflowing");
+        var node=new org.objectweb.asm.tree.ClassNode();
+        try(var input=GrowthRulesTest.class.getResourceAsStream("/com/chi__you/cuisinejournal/progression/ProgressionService.class")){
+            new org.objectweb.asm.ClassReader(Objects.requireNonNull(input)).accept(node,0);
+        }
+        boolean passesAmount=false;
+        for(var method:node.methods)if(method.name.equals("apply"))for(var instruction:method.instructions)
+            if(instruction instanceof org.objectweb.asm.tree.MethodInsnNode call&&call.name.equals("updateStreaksAndRecords")){
+                var previous=instruction.getPrevious();while(previous!=null&&previous.getOpcode()<0)previous=previous.getPrevious();
+                passesAmount=previous instanceof org.objectweb.asm.tree.MethodInsnNode amount
+                        &&amount.owner.endsWith("/CulinaryCredit")&&amount.name.equals("amount");
+            }
+        check(passesAmount,"actual progression passes accepted credit amount to daily statistics");
     }
     private static void checkInvalid(String json,String message) {
         try { FlavorStage.read(JsonParser.parseString(json).getAsJsonArray()); }

@@ -1,6 +1,7 @@
 package com.chi__you.cuisinejournal.client.tooltip;
 
 import com.chi__you.cuisinejournal.food.CuisineAlcohol;
+import com.chi__you.cuisinejournal.food.CuisineFoodQuality;
 import com.chi__you.cuisinejournal.food.tooltip.FoodTooltipComponent;
 import com.chi__you.cuisinejournal.client.ClientJournalState;
 import com.chi__you.cuisinejournal.culinary.MealStamp;
@@ -21,6 +22,7 @@ import static com.chi__you.cuisinejournal.food.tooltip.TooltipText.*;
 public final class MasteryTooltip {
     private MasteryTooltip() {}
 
+    private static final String HEADER_MARKER = "cuisinejournal:mastery_header";
     /** Placeholder line swapped for the keycap {@link FoodTooltipComponent.HintLine} when tooltip components are gathered. */
     public static final String HINT_MARKER = "cuisinejournal:hint";
 
@@ -36,7 +38,8 @@ public final class MasteryTooltip {
     /** Whether the text tooltip carries the classification/stars header at all. */
     public static boolean showsHeader(ItemStack stack) {
         if (!enabled(stack)) return false;
-        return ClientJournalState.dish(itemId(stack)) != null || meaningfulStamp(stack) != null;
+        return CuisineFoodQuality.food(stack) && (ClientJournalState.dish(itemId(stack)) != null
+                || meaningfulStamp(stack) != null || CuisineFoodQuality.rated(stack));
     }
 
     public static String kind(ItemStack stack) {
@@ -50,10 +53,22 @@ public final class MasteryTooltip {
      * Tooltips already shows it beside the rarity as "普通 · 食物") and then the stars.
      */
     public static void insertHeader(List<Component> lines, ItemStack stack, String kind) {
-        List<Component> header = new ArrayList<>();
-        if (!obscureTooltips()) header.add(classification(stack, kind));
-        header.add(stars(displayStamp(stack)));
+        insertRows(lines, obscureTooltips() ? null : classification(stack, kind), displayStamp(stack));
+    }
+
+    static void insertRows(List<Component> lines, Component classification, MealStamp display) {
+        List<Component> header = new ArrayList<>(2);
+        if (classification != null) header.add(classification);
+        if (display != null) header.add(stars(display));
+        header.replaceAll(line -> line.copy().withStyle(style -> style.withInsertion(HEADER_MARKER)));
         lines.addAll(Math.min(1, lines.size()), header);
+    }
+
+    /** Nutrition follows the rows CJ actually inserted, before any host description. */
+    static int afterHeader(List<Component> lines) {
+        int i = Math.min(1, lines.size());
+        while (i < lines.size() && HEADER_MARKER.equals(lines.get(i).getStyle().getInsertion())) i++;
+        return i;
     }
 
     /** The text tooltip (not the Valheim panel) shows this item's header. */
@@ -76,6 +91,7 @@ public final class MasteryTooltip {
 
     /** Display-only stamp for food that has no recorded cook. Never writes NBT. */
     public static MealStamp displayStamp(ItemStack stack) {
+        if (!CuisineFoodQuality.rated(stack)) return null;
         if(!com.chi__you.cuisinejournal.food.CuisineGameplayRules.starsEnabled()) {
             var previous=MealStamp.read(stack);
             return new MealStamp(2,false,5,previous==null?null:previous.cookId(),previous==null?"":previous.cookName());
@@ -87,9 +103,6 @@ public final class MasteryTooltip {
             boolean perfect=original!=null&&original.perfect();
             return new MealStamp(hostStars,perfect,hostStars,original==null?null:original.cookId(),original==null?"":original.cookName());
         }
-        ResourceLocation source = CuisineAlcohol.sourceId(stack);
-        if (!com.chi__you.cuisinejournal.food.CuisineFoodQuality.craftable(source == null ? itemId(stack) : source))
-            return new MealStamp(2, false, MasteryRank.highestIndex(), null, "");
         MealStamp stamp = meaningfulStamp(stack);
         return stamp != null
                 ? stamp
@@ -97,7 +110,7 @@ public final class MasteryTooltip {
     }
 
     public static void colorName(ItemStack stack, List<Component> lines) {
-        if (!com.chi__you.cuisinejournal.food.CuisineGameplayRules.starsEnabled()) return;
+        if (!CuisineFoodQuality.rated(stack) || !com.chi__you.cuisinejournal.food.CuisineGameplayRules.starsEnabled()) return;
         MealStamp stamp = meaningfulStamp(stack);
         if (stamp != null && stamp.perfect() && !lines.isEmpty()) {
             // Apply the color to every run, including explicit rarity/name colors.
@@ -118,7 +131,7 @@ public final class MasteryTooltip {
         List<Component> parts = new ArrayList<>();
         parts.add(muted("kind." + kind));
         MealStamp stamp = meaningfulStamp(stack);
-        if (stamp != null && stamp.perfect() && com.chi__you.cuisinejournal.food.CuisineGameplayRules.starsEnabled())
+        if (stamp != null && stamp.perfect() && CuisineFoodQuality.rated(stack) && com.chi__you.cuisinejournal.food.CuisineGameplayRules.starsEnabled())
             parts.add(colored(text("perfect"), PERFECT));
         return parts;
     }
@@ -170,7 +183,7 @@ public final class MasteryTooltip {
                 summary.add(muted("first_cooked", colored(Component.literal(Long.toString(record.firstPreparedDay())), LABEL)));
             }
             if (!summary.isEmpty()) lines.add(join(summary));
-            appendOdds(lines, id, meaningfulStamp(stack));
+            if (CuisineFoodQuality.rated(stack)) appendOdds(lines, id, meaningfulStamp(stack));
         }
         return lines;
     }

@@ -29,10 +29,7 @@ public final class NutritionTooltip {
 
     public static void append(ItemStack stack, List<Component> lines) {
         if (row(stack) == null) return;
-        int index = Math.min(1, lines.size());
-        if (MasteryTooltip.showsHeader(stack) || com.chi__you.cuisinejournal.food.CuisineFoodTooltip.hasPanel(stack))
-            index = Math.min(lines.size(), index + (MasteryTooltip.obscureTooltips() ? 1 : 2));
-        lines.add(index, Component.empty().withStyle(style -> style.withInsertion(MARKER)));
+        lines.add(MasteryTooltip.afterHeader(lines), Component.empty().withStyle(style -> style.withInsertion(MARKER)));
     }
 
     public static String saturationText(float modifier) {

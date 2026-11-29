@@ -6,7 +6,10 @@ import com.chi__you.cuisinejournal.mastery.MasteryRank;
 import com.chi__you.cuisinejournal.mastery.CategoryMastery;
 import com.chi__you.cuisinejournal.network.Packets;
 import com.chi__you.cuisinejournal.network.JournalSyncPackets;
+import com.chi__you.cuisinejournal.food.CuisineFoodQuality;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -39,6 +42,7 @@ public final class ClientJournalState {
     }
 
     private static final Map<ResourceLocation, Packets.DishView> CATALOGUE = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, Boolean> RATED_DISHES = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Packets.RecordView> RECORDS = new LinkedHashMap<>();
     private static final Map<ResourceLocation, CategoryProgress> CATEGORY_PROGRESS = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Packets.SyncDishDetail> DETAILS = new LinkedHashMap<>();
@@ -102,6 +106,7 @@ public final class ClientJournalState {
     // ------------------------------------------------------------- catalogue
 
     public static synchronized void acceptCatalogue(Packets.SyncCatalogue packet) {
+        RATED_DISHES.clear(); // A later page can supply the recipe for an earlier serving.
         if (packet.first()) {
             CATALOGUE.clear();
             DETAILS.clear();
@@ -276,6 +281,12 @@ public final class ClientJournalState {
         return record != null && record.discovered();
     }
 
+    /** Journal rows have an ID, not the player's physical stack. Recheck on catalogue updates. */
+    public static synchronized boolean ratedDish(ResourceLocation id) {
+        if (id == null) return false;
+        return RATED_DISHES.computeIfAbsent(id, item -> CuisineFoodQuality.rated(new ItemStack(BuiltInRegistries.ITEM.get(item))));
+    }
+
     /** True when stars belong to each dish rather than to its subcategory (server config). */
     public static boolean perDishMastery() {
         return rules != null && rules.perDishMastery();
@@ -289,19 +300,24 @@ public final class ClientJournalState {
         int earned = 0, max = 0, full = 0, top = MasteryRank.highestIndex();
         if (perDishMastery()) {
             for (ResourceLocation dish : CATALOGUE.keySet()) {
+                if (!ratedDish(dish)) continue;
+                max += top;
                 int rank = rank(dish).ordinal();
                 earned += rank;
                 if (rank >= top) full++;
             }
-            max = CATALOGUE.size() * top;
         } else {
-            for (CategoryProgress progress : CATEGORY_PROGRESS.values()) {
+            var ratedGroups = new java.util.HashSet<ResourceLocation>();
+            for (var dish : CATALOGUE.values()) if (ratedDish(dish.target())) ratedGroups.add(dish.subcategory());
+            for (ResourceLocation group : ratedGroups) {
+                CategoryProgress progress = CATEGORY_PROGRESS.get(group);
+                if (progress == null) continue;
+                max += top;
                 int rank = skillLimit(CategoryMastery.rank(progress.preparations(), progress.discovered(),
                         progress.total(), masteryCurve)).ordinal();
                 earned += rank;
                 if (rank >= top) full++;
             }
-            max = CATEGORY_PROGRESS.size() * top;
         }
         return new int[]{earned, max, full};
     }
@@ -614,6 +630,7 @@ public final class ClientJournalState {
         skills=null;
         todayDish=null;
         CATALOGUE.clear();
+        RATED_DISHES.clear();
         RECORDS.clear();
         CATEGORY_PROGRESS.clear();
         DETAILS.clear();

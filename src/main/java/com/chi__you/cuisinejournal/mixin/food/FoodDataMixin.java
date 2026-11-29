@@ -13,6 +13,9 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.chi__you.cuisinejournal.skills.VanillaSkillNutrition;
+import com.chi__you.cuisinejournal.skills.SaturatedHealingScope;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -134,8 +137,13 @@ public abstract class FoodDataMixin implements VanillaSkillNutrition.NutritionOw
     @ModifyConstant(method="tick",constant=@Constant(intValue=20))
     private int cuisinejournal$fullFood(int original) { return VanillaSkillNutrition.hungerCap(cuisinejournal$player); }
 
-    @ModifyArg(method="tick",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Player;heal(F)V",ordinal=0),index=0)
-    private float cuisinejournal$saturatedHealing(float amount) {
-        return amount*VanillaSkillNutrition.recovery(cuisinejournal$player);
+    @WrapMethod(method="tick")
+    private void cuisinejournal$healingScope(Player player, Operation<Void> original) {
+        SaturatedHealingScope.during(player, () -> original.call(player));
+    }
+
+    @Inject(method="tick",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Player;heal(F)V",ordinal=0))
+    private void cuisinejournal$markSaturatedHealing(Player player, CallbackInfo ci) {
+        SaturatedHealingScope.mark(player);
     }
 }

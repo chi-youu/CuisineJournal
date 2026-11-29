@@ -22,7 +22,7 @@ public final class CuisineVanillaBonuses {
         return new Nutrition(adjusted, coefficient);
     }
     private static ServerConfig.Bonuses rules() {
-        if (CuisineFoodRuntime.activeForCurrentThread()) return null;
+        if (!CuisineFoodConfig.SPEC.isLoaded() || CuisineFoodRuntime.activeForCurrentThread()) return null;
         if (CuisineFoodRuntime.isClientThread()) {
             return ClientFoodRuleView.current().vanillaBonuses();
         }
@@ -30,18 +30,27 @@ public final class CuisineVanillaBonuses {
         return config.mastery.enabled && config.mastery.bonuses.enabled ? config.mastery.bonuses : null;
     }
     public static Nutrition calculate(int nutrition, float coefficient, ItemStack stack) {
-        if(KaleidoscopeFood.quality(stack)||LetsDoFood.mapped(stack))return new Nutrition(nutrition,coefficient);
         var rules = rules();
-        return rules == null ? new Nutrition(nutrition, coefficient) : calculate(nutrition, coefficient,
-                MealStamp.read(stack),rules.vanillaSaturationMultiplierPerStar,rules.vanillaMaxStarSaturation,
+        if (rules == null || !CuisineFoodQuality.food(stack)) return new Nutrition(nutrition, coefficient);
+        return calculateForFood(nutrition, coefficient, stack, rules);
+    }
+    private static Nutrition calculateForFood(int nutrition, float coefficient, ItemStack stack, ServerConfig.Bonuses rules) {
+        // Craftable drinks and dishes with native quality already scale their own nutrition.
+        if ((KaleidoscopeFood.quality(stack) || LetsDoFood.mapped(stack)) && CuisineFoodQuality.craftableFood(stack)) {
+            return new Nutrition(nutrition, coefficient);
+        }
+        return calculate(nutrition, coefficient, CuisineFoodQuality.calculationStampForFood(stack),
+                rules.vanillaSaturationMultiplierPerStar, rules.vanillaMaxStarSaturation,
                 rules.vanillaPerfectNutritionMultiplier);
     }
     public static FoodProperties properties(ItemStack stack, FoodProperties original) {
+        if (original == null || !CuisineFoodConfig.SPEC.isLoaded() || CuisineFoodQuality.probingFood(stack)) return original;
         // Placed hosts often read serving properties and then call eat(int,float) directly.
         if(PlacedFoodConsumption.eatingContext()&&!applyingItem())return original;
+        var rules = rules();
+        if (rules == null || !CuisineEdibility.isFood(original)) return original;
         stack=PlacedFoodConsumption.qualityStack(stack);
-        if (original == null || MealStamp.read(stack) == null) return original;
-        var value = calculate(original.getNutrition(), original.getSaturationModifier(), stack);
+        var value = calculateForFood(original.getNutrition(), original.getSaturationModifier(), stack, rules);
         if (value.nutrition() == original.getNutrition() && value.saturationModifier() == original.getSaturationModifier()) return original;
         var builder = new FoodProperties.Builder().nutrition(value.nutrition()).saturationMod(value.saturationModifier());
         if (original.isMeat()) builder.meat();

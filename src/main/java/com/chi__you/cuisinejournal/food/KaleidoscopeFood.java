@@ -75,6 +75,7 @@ public final class KaleidoscopeFood {
         return base.getItem().getFoodProperties(base,null);
     }
     public static void stamp(ItemStack stack,MealStamp original,boolean today) {
+        if (!CuisineFoodQuality.food(stack)) return;
         if(quality(stack)) {
             int q=Math.max(0,Math.min(3,stack.getTag().getInt(QUALITY)));
             q=Math.max(0,q-(today?1:0)-(original.perfect()?1:0));stack.getOrCreateTag().putInt(QUALITY,q);

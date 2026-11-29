@@ -59,6 +59,7 @@ public final class CulinaryRegistry {
 
     private final Map<ResourceLocation, MealEntry> byTarget;
     private Map<ResourceLocation,ResourceLocation> portionOrigins=Map.of();
+    private final Set<IngredientStorageCycles.Route> storageRoutes;
     private Map<ResourceLocation,MealEntry> preparationOnly=Map.of();
     public ResourceLocation preparationTarget(ResourceLocation item) {
         return portionOrigins.getOrDefault(item,item);
@@ -136,6 +137,7 @@ public final class CulinaryRegistry {
         this.audit = audit;
         this.processingParents = Map.copyOf(processingParents);
         this.aliases = Map.copyOf(aliases);
+        this.storageRoutes = IngredientStorageCycles.routes(productions);
         List<IngredientJournalIndex.Input> ingredientInputs = new ArrayList<>();
         for (MealEntry entry : ordered) for (RecipeEntry recipe : entry.recipes())
             for (int slot = 0; slot < recipe.ingredients().size(); slot++)
@@ -378,6 +380,15 @@ public final class CulinaryRegistry {
                 || portion.equals(dishIdentity(output));
     }
 
+    /** Uses one input item per occupied crafting slot and the complete result of one recipe. */
+    public boolean isRepacking(ResourceLocation output, int outputCount, List<ResourceLocation> slots) {
+        Set<ResourceLocation> inputs = Set.copyOf(slots);
+        if (inputs.size() == 1 && storageRoutes.contains(new IngredientStorageCycles.Route(
+                slots.get(0), slots.size(), output, outputCount))) return true;
+        return isRepacking(output, inputs);
+    }
+
+    /** A credit's distinct ingredients prove portion reassembly, but carry no storage quantities. */
     public boolean isRepacking(ResourceLocation whole, Set<ResourceLocation> inputs) {
         return !inputs.isEmpty() && inputs.stream().allMatch(item -> !item.equals(whole)
                 && preparationTarget(item).equals(whole));

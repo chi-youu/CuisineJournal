@@ -12,4 +12,6 @@ Gradle 基础构建不依赖 Python。建议 Python 3.10+，公开 Python 工具
 | generate_nutrition_icons.ps1 -MinecraftJar <JAR> -AppleSkinJar <JAR> | Windows 营养图标生成 |
 
 PowerShell 图像工具依赖 Windows System.Drawing。宿主资源不随仓库分发，工具结果不是实机结论。
+维护者工作区另有本地工具 `update_compat_inventory.py`（Python 3.11+），用于扫描本版实例并更新三份兼容表，也可用 `--from-snapshot` 读取已有快照。
+
 不要未经许可再分发原始素材。其他留在本机的旧调查工具不在公开范围，可能有机器路径或实例操作。

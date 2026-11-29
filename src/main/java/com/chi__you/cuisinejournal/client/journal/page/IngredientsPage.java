@@ -3,6 +3,7 @@ package com.chi__you.cuisinejournal.client.journal.page;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.chi__you.cuisinejournal.client.compat.CuisineUiSoundCompat;
 import com.chi__you.cuisinejournal.client.ClientJournalState;
+import com.chi__you.cuisinejournal.mastery.MasteryRank;
 import com.chi__you.cuisinejournal.client.FlavorClientState;
 import com.chi__you.cuisinejournal.client.journal.FlavorUi;
 import com.chi__you.cuisinejournal.client.journal.edit.SchemeModal;
@@ -597,18 +598,20 @@ public final class IngredientsPage extends BasePage {
             icon(g, meal, cx, rowCenter - DISH_ICON / 2, DISH_ICON, known, iconBg);
             // Dish rows use the small tier so the names sit in proportion to the icons.
             Component unknown = tr("cuisinejournal.ingredients.dish_unknown");
-            int reserveWidth = known ? (int) Math.ceil(45 * SMALL_TEXT_SCALE) : scaledWidth(unknown, SMALL_TEXT_SCALE);
+            boolean showStars = known && ClientJournalState.ratedDish(meal);
+            int reserveWidth = !known ? scaledWidth(unknown, SMALL_TEXT_SCALE)
+                    : showStars ? (int) Math.ceil(45 * SMALL_TEXT_SCALE) : 0;
             int textY = rowCenter - 3;
             clippedScaled(g, JournalText.nameOf(meal), cx + DISH_ICON + 4, textY,
                     available - DISH_ICON - 4 - reserveWidth - 4, known ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT,
                     SMALL_TEXT_SCALE);
-            if (known) {
+            if (showStars) {
                 g.pose().pushPose();
                 g.pose().translate(rightEdge - reserveWidth, textY, 0);
                 g.pose().scale(SMALL_TEXT_SCALE, SMALL_TEXT_SCALE, 1.0F);
                 stars(g, meal, 0, 0);
                 g.pose().popPose();
-            } else valueScaled(g, unknown, rightEdge, textY, reserveWidth, JournalTheme.TEXT_FAINT, SMALL_TEXT_SCALE);
+            } else if (!known) valueScaled(g, unknown, rightEdge, textY, reserveWidth, JournalTheme.TEXT_FAINT, SMALL_TEXT_SCALE);
             if (cursor + DISH_ROW_HEIGHT > b.y() + 1 && cursor < b.y() + b.height() - 1) {
                 int top = Math.max(cursor, b.y() + 1), end = Math.min(cursor + DISH_ROW_HEIGHT, b.y() + b.height() - 1);
                 dishHits.add(new DishHit(new Box(cx, top, available, end - top), meal));
@@ -960,11 +963,12 @@ public final class IngredientsPage extends BasePage {
             addFlavorHit(cx, cursor, available, 11, () -> send(Packets.FlavorEditRequest.Action.BIND, value, !on, info.flavors()));
             cursor += 13;
         }
+        boolean showStages = value.tag() || ClientJournalState.ratedDish(value.item());
         if (info.source() || edit) {
             for (ResourceLocation id : info.flavors()) {
                 if (!edit && !FlavorUi.visible(id)) continue;
                 List<ResourceLocation> without = new ArrayList<>(info.flavors()); without.remove(id);
-                cursor = flavorRow(g, id, cx, cursor, available, mx, my, edit,
+                cursor = flavorRow(g, id, showStages, cx, cursor, available, mx, my, edit,
                         () -> send(Packets.FlavorEditRequest.Action.BIND, value, info.source(), without), !info.source(),
                         "own/" + id);
             }
@@ -977,7 +981,7 @@ public final class IngredientsPage extends BasePage {
             if (!edit && inherited.flavors().stream().noneMatch(FlavorUi::visible)) continue;
             for (ResourceLocation id : inherited.flavors())
                 if (edit || FlavorUi.visible(id))
-                cursor = flavorRow(g, id, cx, cursor, available, mx, my, false, null, false, inherited.tag() + "/" + id);
+                cursor = flavorRow(g, id, showStages, cx, cursor, available, mx, my, false, null, false, inherited.tag() + "/" + id);
             Component from = tr(edit ? "cuisinejournal.flavor.from_tag_edit" : "cuisinejournal.flavor.from_tag", tagName(inherited.tag()));
             int fw = Math.min(scaledWidth(from, SMALL_TEXT_SCALE), available - 16);
             boolean hover = inside(mx, my, cx + 16, cursor - 2, fw, 9) && detail.contains(mx, my);
@@ -1016,7 +1020,7 @@ public final class IngredientsPage extends BasePage {
      * One flavor: icon, name and a ▾ on the right; nothing else until clicked. A click opens
      * the stage table underneath (★N and its effects, wrapped to the panel width).
      */
-    private int flavorRow(GuiGraphics g, ResourceLocation id, int cx, int cursor, int available, int mx, int my,
+    private int flavorRow(GuiGraphics g, ResourceLocation id, boolean showStages, int cx, int cursor, int available, int mx, int my,
                           boolean removable, Runnable remove, boolean dimmed, String rowKey) {
         FlavorClientState.Entry entry = FlavorClientState.get(id);
         int right = cx + available;
@@ -1045,8 +1049,10 @@ public final class IngredientsPage extends BasePage {
         cursor += FLAVOR_ROW;
         if (!open) return cursor;
         // Stage table: a gold rule on the left, "★N  effects" per stage, wrapped.
+        // These thresholds belong to the downstream dish, not to the ingredient supplying the flavor.
         var stages = entry.preset().stages();
-        int labelW = font().width("\u26050") + 5, textX = cx + 5 + labelW, textW = Math.max(1, right - textX);
+        String threshold = showStages ? "\u2605" : "≥";
+        int labelW = font().width(threshold + "0") + 5, textX = cx + 5 + labelW, textW = Math.max(1, right - textX);
         int top = cursor, height = 3;
         List<List<net.minecraft.util.FormattedCharSequence>> bodies = new ArrayList<>();
         for (var stage : stages) {
@@ -1063,7 +1069,7 @@ public final class IngredientsPage extends BasePage {
         g.fill(cx, top, cx + 1, top + height, 0x99E8A93C);
         int ty = top + 3;
         for (int i = 0; i < stages.size(); i++) {
-            clippedScaled(g, Component.literal("\u2605" + stages.get(i).minStars()), cx + 5, ty, labelW,
+            clippedScaled(g, Component.literal(threshold + stages.get(i).minStars()), cx + 5, ty, labelW,
                     JournalTheme.TEXT_ACCENT, SMALL_TEXT_SCALE);
             for (var line : bodies.get(i)) {
                 g.pose().pushPose();
@@ -1084,12 +1090,14 @@ public final class IngredientsPage extends BasePage {
         List<ResourceLocation> meals = sortedMeals(value);
         previewIndex = Math.floorMod(previewIndex, meals.size());
         ResourceLocation dish = meals.get(previewIndex);
-        String key = dish + "@" + previewStars;
+        boolean rated = ClientJournalState.ratedDish(dish);
+        int requestedStars = rated ? previewStars : MasteryRank.highestIndex();
+        String key = dish + "@" + requestedStars;
         Packets.FlavorPreview preview = FlavorClientState.preview();
-        boolean ready = preview != null && preview.dish().equals(dish) && preview.stars() == previewStars;
+        boolean ready = preview != null && preview.dish().equals(dish) && preview.stars() == requestedStars;
         if (!key.equals(requestedPreview)) {
             requestedPreview = key;
-            Network.toServer(new Packets.FlavorPreviewRequest(dish, previewStars));
+            Network.toServer(new Packets.FlavorPreviewRequest(dish, requestedStars));
         }
         int top = cursor + 2;
         boolean visibleFlavors = ready && preview.flavors().stream().anyMatch(FlavorUi::visible);
@@ -1102,17 +1110,19 @@ public final class IngredientsPage extends BasePage {
         clippedScaled(g, tr("cuisinejournal.flavor.preview"), lx, ly + 1, 30, JournalTheme.TEXT_DIM, SMALL_TEXT_SCALE);
         lx += scaledWidth(tr("cuisinejournal.flavor.preview"), SMALL_TEXT_SCALE) + 4;
         Component dishName = Component.literal("‹ ").append(JournalText.nameOf(dish)).append(" ›");
-        int dw = Math.min(scaledWidth(dishName, SMALL_TEXT_SCALE) + 4, available - (lx - cx) - 30);
+        int dw = Math.min(scaledWidth(dishName, SMALL_TEXT_SCALE) + 4, available - (lx - cx) - (rated ? 30 : 6));
         boolean dishHover = inside(mx, my, lx, ly - 1, dw, 10) && detail.contains(mx, my);
         g.fill(lx, ly - 1, lx + dw, ly + 9, dishHover ? 0xFF2A2018 : 0xFF1B140E);
         clippedScaled(g, dishName, lx + 2, ly + 1, dw - 4, JournalTheme.TEXT, SMALL_TEXT_SCALE);
         addFlavorHit(lx, ly - 1, dw, 10, () -> previewIndex++);
-        Component stars = Component.literal("★" + previewStars);
-        int sw = scaledWidth(stars, SMALL_TEXT_SCALE) + 6, sx = cx + available - 4 - sw;
-        boolean starHover = inside(mx, my, sx, ly - 1, sw, 10) && detail.contains(mx, my);
-        g.fill(sx, ly - 1, sx + sw, ly + 9, starHover ? 0xFF2A2018 : 0xFF1B140E);
-        clippedScaled(g, stars, sx + 3, ly + 1, sw - 4, JournalTheme.TEXT_ACCENT, SMALL_TEXT_SCALE);
-        addFlavorHit(sx, ly - 1, sw, 10, () -> previewStars = (previewStars + 1) % 6);
+        if (rated) {
+            Component stars = Component.literal("★" + previewStars);
+            int sw = scaledWidth(stars, SMALL_TEXT_SCALE) + 6, sx = cx + available - 4 - sw;
+            boolean starHover = inside(mx, my, sx, ly - 1, sw, 10) && detail.contains(mx, my);
+            g.fill(sx, ly - 1, sx + sw, ly + 9, starHover ? 0xFF2A2018 : 0xFF1B140E);
+            clippedScaled(g, stars, sx + 3, ly + 1, sw - 4, JournalTheme.TEXT_ACCENT, SMALL_TEXT_SCALE);
+            addFlavorHit(sx, ly - 1, sw, 10, () -> previewStars = (previewStars + 1) % 6);
+        }
         ly += 13;
         if (!ready) {
             clippedScaled(g, tr("cuisinejournal.flavor.preview_wait"), cx + 4, ly, available - 8, JournalTheme.TEXT_FAINT, SMALL_TEXT_SCALE);
@@ -1427,7 +1437,7 @@ public final class IngredientsPage extends BasePage {
     private List<ResourceLocation> sortedMeals(Packets.IngredientView value) {
         List<ResourceLocation> meals = new ArrayList<>(value.meals());
         meals.sort(IngredientOrder.mealComparator(ClientJournalState::isDiscovered,
-                meal -> ClientJournalState.rank(meal).ordinal(),
+                meal -> ClientJournalState.ratedDish(meal) ? ClientJournalState.rank(meal).ordinal() : -1,
                 creativeOrder.comparator(List.of("minecraft", "farmersdelight"))));
         return meals;
     }

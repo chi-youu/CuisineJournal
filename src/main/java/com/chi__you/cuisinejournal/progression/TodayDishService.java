@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.progression;
 
+import com.chi__you.cuisinejournal.data.CatalogueObservers;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.food.CuisineFoodDefinitions;
 import com.chi__you.cuisinejournal.recipe.CulinaryRegistries;
@@ -44,6 +45,6 @@ public final class TodayDishService {
             return;
         }
         state.select(day,TodayDishSelection.choose(day,server.overworld().getSeed(),ConfigManager.server().todayDish,candidates,state.visited()));
-        for(var player:server.getPlayerList().getPlayers())sync(player);
+        CatalogueObservers.forEach("today dish sync", server.getPlayerList().getPlayers(), TodayDishService::sync);
     }
 }

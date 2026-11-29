@@ -39,10 +39,11 @@ public final class CulinaryHooks {
         com.chi__you.cuisinejournal.progression.TodayDishService.tick(server);
         com.chi__you.cuisinejournal.progression.DiscoveryService.tick(server);
         com.chi__you.cuisinejournal.challenge.DailyRotation.tick(server);
-        if(server.getTickCount()%20==0&&com.chi__you.cuisinejournal.culinary.ProfileManager.get()!=null)
-            for(var player:server.getPlayerList().getPlayers())com.chi__you.cuisinejournal.challenge.ChallengeManager.prepare(player,
-                    com.chi__you.cuisinejournal.culinary.ProfileManager.get().of(player));
+        com.chi__you.cuisinejournal.challenge.ChallengeManager.tickOnline(
+                server.getTickCount(), server.getPlayerList().getPlayers());
         com.chi__you.cuisinejournal.network.ServerPacketHandler.flushDiscoveryUpdates();
+        com.chi__you.cuisinejournal.network.ServerPacketHandler.refreshDailyStatistics(
+                com.chi__you.cuisinejournal.culinary.CulinaryClock.day(server), server.getPlayerList().getPlayers());
         com.chi__you.cuisinejournal.culinary.ProfileManager manager =
                 com.chi__you.cuisinejournal.culinary.ProfileManager.get();
         if (manager != null) {

@@ -81,7 +81,7 @@ public final class B002CompatibilityTest {
                 "no native-to-managed-reserve entry point remains");
         check(calls(own("food/CuisineFoodEffects"),"com/chi__you/cuisinejournal/food/CuisineEffectAdapters","nativeFoodUse"),
                 "adding native same-ID effect releases flavor ownership even without stronger level");
-        var bridge=own("mixin/food/AquaLivingEntityMixin");
+        var bridge=own("mixin/food/NativeFoodEffectApplicationMixin");
         check(!calls(bridge,"com/chi__you/cuisinejournal/food/CuisineEffectAdapters","captureTemporaryEffect")
                 &&!calls(bridge,"com/chi__you/cuisinejournal/food/CuisineEffectAdapters","blocksManagedOneShot"),
                 "native addEffect executes instead of being replayed as a food effect");

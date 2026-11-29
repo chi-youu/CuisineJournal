@@ -224,6 +224,13 @@ public final class FlavorUi {
         return level >= 1 && level <= values.length ? values[level - 1] : Integer.toString(level);
     }
 
+    /** Unrated items use only the effective flavor stage. Its threshold isn't an item rating. */
+    public static List<FlavorStage> itemStages(List<FlavorStage> stages, boolean rated) {
+        if (rated) return stages;
+        FlavorStage active = FlavorStage.selectStage(stages, com.chi__you.cuisinejournal.mastery.MasteryRank.highestIndex());
+        return active == null ? List.of() : List.of(active);
+    }
+
     /** Full stage table for a hover tooltip; {@code current} (or -1) is highlighted. */
     public static List<Component> tooltip(FlavorPresets.Preset preset, int current) {
         List<Component> lines = new ArrayList<>();

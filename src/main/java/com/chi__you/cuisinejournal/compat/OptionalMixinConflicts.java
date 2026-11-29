@@ -16,7 +16,8 @@ public final class OptionalMixinConflicts {
     public static String incompatibility(ClassNode host, List<ClassNode> own, List<ClassNode> others) {
         if (protectedTarget(host.name) || own.isEmpty() || own.stream().anyMatch(m -> !OptionalMixinContracts.optional(m))) return null;
         for (var adapter : own) for (var handler : adapter.methods) for (var injection : annotations(handler)) {
-            if (!injection.desc.startsWith(MIXIN + "injection/")) continue;
+            if (!injection.desc.startsWith(MIXIN + "injection/")
+                    &&!injection.desc.equals("Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;")) continue;
             for (String selector : strings(value(injection, "method"))) for (var target : host.methods) {
                 if (!matches(target, selector)) continue;
                 for (var merged : annotations(target)) if (merged.desc.equals(MIXIN + "transformer/meta/MixinMerged;")) {
@@ -36,7 +37,8 @@ public final class OptionalMixinConflicts {
                             if (ours.isEmpty()) continue;
                             for (var theirPoint : points(value(redirect, "at"))) {
                                 var theirs = references(target, theirPoint);
-                                if (theirs.stream().anyMatch(ours::contains))
+                                if (theirs.stream().anyMatch(point -> ours.contains(point)
+                                        && !typedArgumentSurvives(handler, injection, foreign, point)))
                                     return other.name + " redirects an instruction used by " + adapter.name
                                             + " in " + target.name + target.desc;
                             }
@@ -46,6 +48,26 @@ public final class OptionalMixinConflicts {
             }
         }
         return null;
+    }
+
+    private static boolean typedArgumentSurvives(MethodNode handler, AnnotationNode injection,
+                                                 MethodNode redirect, AbstractInsnNode point) {
+        if (!injection.desc.equals(MIXIN + "injection/ModifyArg;")
+                || number(value(injection, "index"), -1) != -1
+                || !(point instanceof MethodInsnNode call)) return false;
+        var result = org.objectweb.asm.Type.getReturnType(handler.desc);
+        var parameters = org.objectweb.asm.Type.getArgumentTypes(handler.desc);
+        if (parameters.length != 1 || !parameters[0].equals(result)) return false;
+        var original = new ArrayList<>(List.of(org.objectweb.asm.Type.getArgumentTypes(call.desc)));
+        if (original.stream().filter(result::equals).count() != 1) return false;
+        if (call.getOpcode() != org.objectweb.asm.Opcodes.INVOKESTATIC)
+            original.add(0, org.objectweb.asm.Type.getObjectType(call.owner));
+        // Only exact signature-preserving redirects are safe; captured target args stay conservative.
+        return original.stream().filter(result::equals).count() == 1
+                && Arrays.equals(original.toArray(org.objectweb.asm.Type[]::new),
+                    org.objectweb.asm.Type.getArgumentTypes(redirect.desc))
+                && org.objectweb.asm.Type.getReturnType(call.desc)
+                    .equals(org.objectweb.asm.Type.getReturnType(redirect.desc));
     }
 
     private static Set<AbstractInsnNode> references(MethodNode method, AnnotationNode at) {

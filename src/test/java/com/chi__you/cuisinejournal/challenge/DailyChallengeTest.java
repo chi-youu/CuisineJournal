@@ -93,7 +93,51 @@ public final class DailyChallengeTest {
             check(DailyRotation.generate(registry,config,Set.of(used.id()),today,8).size()==3,"default task count is preserved");
         }finally{current.set(null,previous);}
         contracts();
+        ironChefCountingTests();
         System.out.println("DailyChallengeTest: "+checks+" checks passed");
+    }
+    private static void ironChefCountingTests() throws Exception {
+        var definition=ChallengeDefinition.fromJson(ResourceLocation.parse("cuisinejournal:iron_chef"),
+                com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/data/cuisinejournal/cuisinejournal/challenges/iron_chef.json"))).getAsJsonObject());
+        check(definition.scope()==ChallengeDefinition.Scope.PERMANENT
+                &&definition.objectives().get(0).type()==ChallengeObjective.Type.UNIQUE_RECIPES_IN_ONE_DAY
+                &&definition.objectives().get(0).amount()==10,"actual Iron Chef requires ten distinct dishes within one day");
+        var handler=Arrays.stream(ChallengeManager.class.getDeclaredMethods())
+                .filter(method->method.getName().startsWith("lambda$onMealPrepared$")
+                    &&Arrays.asList(method.getParameterTypes()).contains(ChallengeDefinition.class)).findFirst().orElseThrow();
+        handler.setAccessible(true);
+        var profile=new CulinaryProfile(new UUID(42,17));
+        var state=profile.challenge(definition.id(),1);
+        for(int i=0;i<10;i++){
+            check(state.prepareAutomatic(4,100+i,Long.MAX_VALUE,0,true)==(i==0),"same-day prepare preserves attempt "+i);
+            var event=new com.chi__you.cuisinejournal.event.CulinaryEvents.MealPrepared(
+                    null,profile,id("iron_food_"+i),64,CookingMethod.CRAFTING,true,4);
+            invokePreparation(handler,event,definition,state);invokePreparation(handler,event,definition,state);
+            check(state.progress(0)==i+1,"real callback counts each new dish once regardless of batch size "+i);
+            check(state.satisfies(definition.objectives())==(i==9),"tenth distinct dish completes Iron Chef "+i);
+            profile=CulinaryProfile.load(profile.playerId(),profile.save());state=profile.challenge(definition.id(),1);
+            check(state.progress(0)==i+1,"save/load retains distinct dishes "+i);
+        }
+        state.complete(4);state.prepareAutomatic(5,1000,Long.MAX_VALUE,0,true);
+        check(state.isCompleted()&&state.progress(0)==10,"completed Iron Chef survives rollover");
+        state=new ChallengeState(1);state.prepareAutomatic(4,100,Long.MAX_VALUE,0,true);
+        for(int i=0;i<3;i++)invokePreparation(handler,new com.chi__you.cuisinejournal.event.CulinaryEvents.MealPrepared(
+                null,profile,id("yesterday_"+i),1,CookingMethod.CRAFTING,true,4),definition,state);
+        state.prepareAutomatic(5,1000,Long.MAX_VALUE,0,true);
+        check(state.progress(0)==0,"unfinished Iron Chef clears yesterday progress");
+        invokePreparation(handler,new com.chi__you.cuisinejournal.event.CulinaryEvents.MealPrepared(
+                null,profile,id("today_a"),1,CookingMethod.CRAFTING,true,5),definition,state);
+        invokePreparation(handler,new com.chi__you.cuisinejournal.event.CulinaryEvents.MealPrepared(
+                null,profile,id("today_b"),8,CookingMethod.SMOKING,true,5),definition,state);
+        check(state.progress(0)==2,"different dishes and methods accumulate after rollover");
+    }
+    private static void invokePreparation(java.lang.reflect.Method handler,
+            com.chi__you.cuisinejournal.event.CulinaryEvents.MealPrepared event,ChallengeDefinition definition,ChallengeState state) throws Exception {
+        Object[] args=Arrays.stream(handler.getParameterTypes()).map(type->
+                type==ChallengeDefinition.class?definition:type==ChallengeState.class?state:
+                type==com.chi__you.cuisinejournal.event.CulinaryEvents.MealPrepared.class?event:null).toArray();
+        handler.invoke(null,args);
     }
     private static void contracts()throws Exception{
         check(calls("tracking/EatingTracker","onItemEaten","isFood")&&calls("tracking/EatingTracker","onItemEaten","fire"),

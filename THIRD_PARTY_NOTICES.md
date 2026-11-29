@@ -28,6 +28,14 @@ The Forge MDK's original license is preserved in [docs/third-party/forge-mdk/LIC
 Its CREDITS.txt is also retained; these notices do not license Cuisine Journal's original additions.
 See LICENSE.md for the scope of Cuisine Journal's own rights declaration.
 
+## Embedded Runtime Library
+
+MixinExtras for Forge 0.5.5 by LlamaLad7 is included as an unmodified nested JAR
+under its MIT license (including its original license notice). It provides a
+composable method wrapper for cooking lifecycle tracking; compatible newer
+0.5 installations can be selected by Forge Jar-in-Jar resolution.
+Source: https://github.com/LlamaLad7/MixinExtras.
+
 ## Nutrition HUD Artwork
 
 The overflow hunger sprites are a recoloring of Minecraft's hunger icons;

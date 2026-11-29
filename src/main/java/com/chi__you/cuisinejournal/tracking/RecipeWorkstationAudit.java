@@ -39,7 +39,7 @@ public final class RecipeWorkstationAudit {
         for(Recipe<?> recipe:recipes) {
             ResourceLocation recipeId=null,type=null,output=null,toastBlock=null,toastItem=null;
             List<String> failures=new ArrayList<>();String toastEvidence="none";
-            try {recipeId=recipe.getId();type=BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());}
+            try {recipeId=recipe.getId();type=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(recipe.getType());}
             catch(RuntimeException|LinkageError failure){failures.add("identity: "+failure.getClass().getSimpleName());}
             try {
                 ItemStack result=recipe.getResultItem(access);

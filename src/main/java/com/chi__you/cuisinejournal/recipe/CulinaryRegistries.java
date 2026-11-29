@@ -36,9 +36,18 @@ public final class CulinaryRegistries {
                                RegistryAccess registryAccess,
                                EligibilityRules rules,
                                List<FoodCategory> dishCategories) {
+        publish(prepare(recipes, registryAccess, rules, dishCategories));
+    }
+
+    public static void publish(CulinaryRegistry prepared) { current = prepared; }
+
+    public static CulinaryRegistry prepare(Collection<? extends Recipe<?>> recipes,
+                               RegistryAccess registryAccess,
+                               EligibilityRules rules,
+                               List<FoodCategory> dishCategories) {
         Runnable restoreHost=HostItemAvailability.rollbackPoint(), restoreFluids=FluidRecipeBridge.rollbackPoint();
         try {
-            current = CulinaryRegistry.build(recipes, registryAccess, rules, dishCategories);
+            return CulinaryRegistry.build(recipes, registryAccess, rules, dishCategories);
         } catch (RuntimeException | LinkageError failure) {
             restoreHost.run(); restoreFluids.run();
             CuisineJournalLog.LOGGER.error(

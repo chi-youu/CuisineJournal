@@ -89,7 +89,7 @@ public final class CuisineFoodConfig {
 
     /** True when the Valheim-style food system is selected (ignoring mod conflicts). */
     public static boolean cuisineFoodSelected() {
-        return "valheim".equals(FOOD_SYSTEM.get());
+        return SPEC.isLoaded() && "valheim".equals(FOOD_SYSTEM.get());
     }
 
     private static boolean validId(Object value) {

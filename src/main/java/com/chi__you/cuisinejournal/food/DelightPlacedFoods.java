@@ -2,7 +2,6 @@ package com.chi__you.cuisinejournal.food;
 
 import com.chi__you.cuisinejournal.compat.HostReflection;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -39,19 +38,19 @@ public final class DelightPlacedFoods {
     public static final String KING_CRAB="cloudmeow.untameddelight.block.SteamedKingCrabBlock";
     public static final String KRABBY="club.someoneice.jellyfishingdelight.block.KrabbyPatty";
     public static final String COLORFUL_KRABBY="club.someoneice.jellyfishingdelight.block.ColorfulKrabbyPattys";
-    private static final java.util.Set<String> MODS=java.util.Set.of("rusticdelight","pineapple_delight","luncheonmeatsdelight","sunflowerdelight","culturaldelights","moredelight","braziliandelight","unusual_delight","oceanic_delight","oceansdelight","corn_delight","seeddelight","vintagedelight","crabbersdelight","ubesdelight","collectorsreap","jadensnetherexpansiondelight","mynethersdelight");
     private DelightPlacedFoods() {}
     public static boolean is(Object object,String... names){
         if(object==null)return false;
         for(Class<?> type=object.getClass();type!=null;type=type.getSuperclass())for(String name:names)if(type.getName().equals(name))return true;
         return false;
     }
-    public static boolean known(Block block){return is(block,KING_CRAB,KRABBY,COLORFUL_KRABBY)||ordinaryAddonFeast(block)||FarmersSpellFoods.known(block)||UnusualServingRelations.get(block)!=null||is(block,PANCAKE,EGGPLANT,DRINK,LEAF,LARGE_LEAF,UNIVERSAL_LEAF,UBE_CAKE,FLAN,BRAZIL_PIE,BRAZIL_CAKE,BRAZIL_CANDLE,BRAZIL_FEAST,EFFECT_CAKE,EFFECT_CANDLE,MAGMA,SPONGE,BREAD,HOGLIN,CAN,EGG,RICE,TOAST,POPCORN,PANETTONE)
-            ||(MODS.contains(BuiltInRegistries.BLOCK.getKey(block).getNamespace())||ModFoodCompat.hostNamespace(BuiltInRegistries.BLOCK.getKey(block).getNamespace())
-                ||BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("farmers_spell"))&&is(block,FD_FEAST,FD_PIE);}
-    private static boolean ordinaryAddonFeast(Block block){
-        String namespace=BuiltInRegistries.BLOCK.getKey(block).getNamespace();
-        return java.util.Set.of("untameddelight","delighto_flight").contains(namespace)&&is(block,FD_FEAST,FD_PIE);
+    public static boolean known(Block block) {
+        // Standard Delight food subclasses expose the same serving API across addon namespaces.
+        return FarmersSpellFoods.known(block) || UnusualServingRelations.get(block) != null
+                || is(block, KING_CRAB, KRABBY, COLORFUL_KRABBY, PANCAKE, EGGPLANT, DRINK,
+                LEAF, LARGE_LEAF, UNIVERSAL_LEAF, UBE_CAKE, FLAN, BRAZIL_PIE, BRAZIL_CAKE,
+                BRAZIL_CANDLE, BRAZIL_FEAST, EFFECT_CAKE, EFFECT_CANDLE, MAGMA, SPONGE, BREAD,
+                HOGLIN, CAN, EGG, RICE, TOAST, POPCORN, PANETTONE, FD_FEAST, FD_PIE);
     }
     public static ItemStack serving(Block block,BlockState state){
         if(is(block,KING_CRAB))return switch(value(state,"servings")){

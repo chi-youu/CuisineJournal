@@ -1,6 +1,8 @@
 // Regression entry points stay explicit so existing task names remain stable.
 def regressionTests = [
     verifyFoodMath: 'com.chi__you.cuisinejournal.food.CuisineFoodMathTest',
+    verifyFoodQualityBonuses: 'com.chi__you.cuisinejournal.food.FoodQualityBonusesTest',
+    verifySaturatedHealing: 'com.chi__you.cuisinejournal.skills.SaturatedHealingTest',
     verifySolMigration: 'com.chi__you.cuisinejournal.food.CuisineSolMigrationTest',
     verifyJournalBrowser: 'com.chi__you.cuisinejournal.network.JournalBrowserTest',
     verifyDishExclusionRules: 'com.chi__you.cuisinejournal.recipe.DishExclusionRuleTest',
@@ -14,6 +16,7 @@ def regressionTests = [
     verifyProductionLedger: 'com.chi__you.cuisinejournal.tracking.ProductionLedgerTest',
     verifyWorkstationDefinitions: 'com.chi__you.cuisinejournal.tracking.WorkstationDefinitionsTest',
     verifyRecipeWorkstationAudit: 'com.chi__you.cuisinejournal.tracking.RecipeWorkstationAuditTest',
+    verifyRecipeTypeIds: 'com.chi__you.cuisinejournal.recipe.RecipeTypeIdsTest',
     verifyProductionHooks: 'com.chi__you.cuisinejournal.tracking.ProductionHookContractTest',
     verifyB005Compatibility: 'com.chi__you.cuisinejournal.tracking.B005CompatibilityTest',
     verifyB006Compatibility: 'com.chi__you.cuisinejournal.tracking.B006CompatibilityTest',
@@ -39,6 +42,9 @@ def regressionTests = [
     verifyRegenCombatSync: 'com.chi__you.cuisinejournal.food.RegenCombatSyncTest',
     verifyDiscovery: 'com.chi__you.cuisinejournal.progression.DiscoveryTest',
     verifyFoodModeDefaults: 'com.chi__you.cuisinejournal.config.FoodModeDefaultsTest',
+    verifyConfigInitialization: 'com.chi__you.cuisinejournal.config.ConfigInitializationTest',
+    verifyProfileStorage: 'com.chi__you.cuisinejournal.data.ProfileStorageTest',
+    verifyEarlyFoodConfig: 'com.chi__you.cuisinejournal.config.EarlyFoodConfigTest',
     verifyHonors: 'com.chi__you.cuisinejournal.challenge.HonorsTest',
     verifyTodayDish: 'com.chi__you.cuisinejournal.progression.TodayDishTest',
     verifyDailyChallenges: 'com.chi__you.cuisinejournal.challenge.DailyChallengeTest',
@@ -69,8 +75,13 @@ def regressionTests = [
     verifyLayerDependencies: 'com.chi__you.cuisinejournal.compat.LayerDependenciesTest',
     verifyOptionalMixinContracts: 'com.chi__you.cuisinejournal.compat.OptionalMixinContractsTest',
     verifyOptionalMixinConflicts: 'com.chi__you.cuisinejournal.compat.OptionalMixinConflictsTest',
+    verifyYoukaiRedirectCompatibility: 'com.chi__you.cuisinejournal.compat.YoukaiRedirectCompatibilityTest',
     verifyProductionFrames: 'com.chi__you.cuisinejournal.tracking.ProductionFramesTest',
+    verifyStoveOwnership: 'com.chi__you.cuisinejournal.tracking.StoveOwnershipTest',
+    verifyPotCookingScope: 'com.chi__you.cuisinejournal.tracking.PotCookingScopeTest',
+    verifyVanillaNutritionTooltip: 'com.chi__you.cuisinejournal.client.VanillaNutritionTooltipTest',
     verifyFoodVariantIdentity: 'com.chi__you.cuisinejournal.food.FoodVariantIdentityTest',
+    verifyCatalogueReload: 'com.chi__you.cuisinejournal.CatalogueReloadTest',
     verifyCatalogueEditCoordinator: 'com.chi__you.cuisinejournal.data.CatalogueEditCoordinatorTest',
     verifyUnificationExpansion: 'com.chi__you.cuisinejournal.compat.UnificationExpansionTest',
     verifyTeaSkewerUnification: 'com.chi__you.cuisinejournal.compat.TeaSkewerUnificationTest',
@@ -138,6 +149,15 @@ tasks.register('verifyProductionArtifact') {
             }
         }.toSet()
         new java.util.zip.ZipFile(tasks.jar.archiveFile.get().asFile).withCloseable { zip ->
+            def metadata = zip.getEntry('META-INF/jarjar/metadata.json')
+            if (metadata == null) throw new GradleException('Missing embedded MixinExtras metadata')
+            def libraries = new groovy.json.JsonSlurper().parse(zip.getInputStream(metadata)).jars
+            def extras = libraries.find { it.identifier.group == 'io.github.llamalad7' && it.identifier.artifact == 'mixinextras-forge' }
+            if (extras?.version?.artifactVersion != '0.5.5' || zip.getEntry(extras.path) == null)
+                throw new GradleException('Missing pinned MixinExtras supporting coerced method wrappers')
+            ['META-INF/LICENSE.md', 'META-INF/MEAL_MASTERY_LICENSE', 'META-INF/THIRD_PARTY_NOTICES.md'].each {
+                if (zip.getEntry(it) == null) throw new GradleException('Missing production notice: ' + it)
+            }
             zip.entries().each { entry ->
                 if (entry.name.startsWith('com/chi__you/cuisinejournal/food/mixin/')) {
                     throw new GradleException('Old flat Mixin package remains in artifact: ' + entry.name)

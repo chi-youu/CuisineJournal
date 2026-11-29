@@ -13,7 +13,7 @@ public final class JournalSyncTest {
     private static int checks;
     private static final ResourceLocation ITEM = id("ingredient"), ROOT = id("category");
     public static void main(String[] args) throws Exception {
-        fragments(); largeDirectory(); progress(); directoryCache(); earlyExtras(); contracts();
+        fragments(); largeDirectory(); progress(); challengeProgress(); directoryCache(); earlyExtras(); contracts();
         System.out.println("JournalSyncTest: " + checks + " checks passed");
     }
     private static void fragments() {
@@ -185,6 +185,31 @@ public final class JournalSyncTest {
                 "full recovery resets delta baseline");
         ClientJournalState.clear();
         check(!ClientJournalState.directoryReady() && ClientJournalState.ingredients().isEmpty(), "disconnect clears catalogue progress");
+    }
+    private static void challengeProgress() {
+        ClientJournalState.clear();
+        ClientJournalState.acceptDirectory(directory(1));
+        var challenge = ResourceLocation.parse("cuisinejournal:iron_chef");
+        for (int count = 1; count <= 10; count++) {
+            var view = new Packets.ChallengeView(challenge, "iron.title", "iron.description", count == 10,
+                    count, 10, "PERMANENT", false, true, false, false, -1,
+                    List.of(new Packets.ChallengeView.ObjectiveView("UNIQUE_RECIPES_IN_ONE_DAY", "", count, 10)),
+                    200, challenge);
+            var packet = new JournalSyncPackets.Progress(1, count, count == 1,
+                    List.of(), List.of(), List.of(view), List.of(), List.of());
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                packet.write(buffer);
+                ClientJournalState.acceptProgress((JournalSyncPackets.Progress) Network.decode(packet.id(), buffer));
+                check(!buffer.isReadable(), "challenge progress consumes the complete packet");
+            } finally { buffer.release(); }
+            var received = ClientJournalState.challenges().get(0);
+            check(received.progress() == count && received.objectives().get(0).progress() == count
+                    && received.completed() == (count == 10), "client retains Iron Chef count " + count);
+        }
+        ClientJournalState.acceptProgress(progress(1, 1, false, 0));
+        check(ClientJournalState.challenges().get(0).progress() == 10, "stale packet cannot revert completed challenge");
+        ClientJournalState.clear();
     }
     private static void earlyExtras() throws Exception {
         JournalSyncServer.clear(); ClientJournalState.clear();

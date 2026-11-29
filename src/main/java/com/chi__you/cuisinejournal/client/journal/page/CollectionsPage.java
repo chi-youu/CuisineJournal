@@ -47,27 +47,33 @@ public final class CollectionsPage extends BasePage {
     private enum Status { ALL, DISCOVERED, UNDISCOVERED }
     private enum Sort { CREATIVE, PREPARED, NUTRITION_ASC, NUTRITION_DESC, CATEGORY }
     private record Key(ResourceLocation category, ResourceLocation subcategory) { }
-    private record Group(Packets.SubcategoryView view, List<ResourceLocation> foods,
+    private record Group(Packets.SubcategoryView view, List<ResourceLocation> foods, List<ResourceLocation> ratedFoods,
                          long prepared, int discovered) {
+        Group(Packets.SubcategoryView view, List<ResourceLocation> foods, long prepared, int discovered) {
+            this(view, foods, foods.stream().filter(ClientJournalState::ratedDish).toList(), prepared, discovered);
+        }
         int cap() { return CategoryMastery.rankCap(discovered, foods.size()); }
         int rank() { return CategoryMastery.rank(prepared, discovered, foods.size(),
                 ClientJournalState.masteryCurve()).ordinal(); }
         /** Stars this group contributes: its own rank, or (per-dish scope) the sum of its dishes' ranks. */
         int stars() {
+            if (ratedFoods.isEmpty()) return 0;
             if (!ClientJournalState.perDishMastery()) return rank();
             int sum = 0;
-            for (ResourceLocation food : foods) sum += ClientJournalState.rank(food).ordinal();
+            for (ResourceLocation food : ratedFoods) sum += ClientJournalState.rank(food).ordinal();
             return sum;
         }
         /** Maximum of {@link #stars()}: five, or five per dish in per-dish scope. */
         int maxStars() {
-            return ClientJournalState.perDishMastery() ? foods.size() * MasteryRank.highestIndex()
+            if (ratedFoods.isEmpty()) return 0;
+            return ClientJournalState.perDishMastery() ? ratedFoods.size() * MasteryRank.highestIndex()
                     : MasteryRank.highestIndex();
         }
         /** Whether more stars can still be earned right now. */
         boolean canRankUp() {
+            if (ratedFoods.isEmpty()) return false;
             if (!ClientJournalState.perDishMastery()) return cap() > rank();
-            for (ResourceLocation food : foods) {
+            for (ResourceLocation food : ratedFoods) {
                 if (ClientJournalState.isDiscovered(food)
                         && ClientJournalState.rank(food).ordinal() < MasteryRank.highestIndex()) return true;
             }
@@ -780,7 +786,7 @@ public final class CollectionsPage extends BasePage {
         JournalTheme.border(g, cx, cy, cw, ch, selected ? JournalTheme.TEXT_ACCENT
                 : hover ? JournalTheme.TEXT_DIM : 0xFF3A2C1F);
         // Per-dish scope: a row of five 1px-tall pips along the cell bottom shows the dish's stars.
-        if (ClientJournalState.perDishMastery() && ClientJournalState.isDiscovered(food)) {
+        if (ClientJournalState.perDishMastery() && ClientJournalState.isDiscovered(food) && ClientJournalState.ratedDish(food)) {
             int rank = ClientJournalState.rank(food).ordinal();
             g.pose().pushPose(); g.pose().translate(0, 0, 240);
             for (int i = 0; i < MasteryRank.highestIndex(); i++) {
@@ -1432,7 +1438,7 @@ public final class CollectionsPage extends BasePage {
         int found = small ? group.discovered() : found(category), total = small ? group.foods().size() : total(category);
         int countWidth = Math.min(width / 2, font().width(tr("cuisinejournal.category.progress", found, total)));
         Component name = small ? groupName(group.view()) : rootName(root);
-        int nameWidth = Math.max(1, width - countWidth - 27 - (small ? (ClientJournalState.perDishMastery()
+        int nameWidth = Math.max(1, width - countWidth - 27 - (small && group.maxStars() > 0 ? (ClientJournalState.perDishMastery()
                 ? font().width(totalStars(group.stars(), group.maxStars(), JournalTheme.TEXT_FAINT)) : starsWidth()) + 6 : 0));
         int titleY = y + 19;
         clipped(g, name, x + 21, titleY, nameWidth, JournalTheme.TEXT);
@@ -1463,6 +1469,7 @@ public final class CollectionsPage extends BasePage {
             }
             g.fill(x, y + 39, right(), y + 40, editing ? JournalTheme.EDIT_TINT : JournalTheme.DIVIDER);
         }
+        if (small && group.maxStars() == 0) return;
         int starX = x + 21 + Math.min(nameWidth, font().width(name)) + 6;
         if (small && ClientJournalState.perDishMastery()) {
             // Per-dish scope: the subcategory shows its dishes' star total; each dish's own
@@ -1493,6 +1500,7 @@ public final class CollectionsPage extends BasePage {
         }
     }
     private int stars(GuiGraphics g, Group group, int sx, int sy) {
+        if (group.ratedFoods().isEmpty()) return sx;
         int cursor = sx;
         for (int i = 1; i <= MasteryRank.highestIndex(); i++) {
             int slot = i - 1;
@@ -1626,6 +1634,7 @@ public final class CollectionsPage extends BasePage {
         g.drawString(font(), totalStars(current, maximum, JournalTheme.TEXT_FAINT), x, y, JournalTheme.TEXT_FAINT, false);
     }
     private MutableComponent totalStars(int current, int maximum, int dim) {
+        if (maximum == 0) return Component.empty();
         return Component.empty().append(glyph("\uE001", JournalTheme.TEXT_ACCENT)).append(" ")
                 .append(tr("cuisinejournal.category.star_total",
                         Component.literal(Integer.toString(current)).withStyle(s -> s.withColor(JournalTheme.TEXT_ACCENT)),

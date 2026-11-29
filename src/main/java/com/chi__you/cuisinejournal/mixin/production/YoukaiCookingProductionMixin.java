@@ -21,8 +21,9 @@ public abstract class YoukaiCookingProductionMixin {
     private void cuisinejournal$begin(CallbackInfo ci){YoukaiCookingProduction.begin((BlockEntity)(Object)this,"youkaishomecoming:pot_cooking");}
     @Inject(method="finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/cooking/core/PotCookingRecipe;)V",at=@At("RETURN"),remap=false)
     private void cuisinejournal$end(CallbackInfo ci){YoukaiCookingProduction.end((BlockEntity)(Object)this);}
-    @ModifyArg(method="finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/cooking/core/PotCookingRecipe;)V",at=@At(value="INVOKE",target="Lnet/minecraft/world/level/Level;m_46597_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",remap=false),index=1,remap=false)
+    // A redirect can add Level to the argument list; BlockState remains the unique typed argument.
+    @ModifyArg(method="finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/cooking/core/PotCookingRecipe;)V",at=@At(value="INVOKE",target="Lnet/minecraft/world/level/Level;m_46597_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",remap=false),remap=false)
     private BlockState cuisinejournal$placed(BlockState state){YoukaiCookingProduction.placed((BlockEntity)(Object)this,state);return state;}
-    @ModifyArg(method="finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/cooking/core/PotCookingRecipe;)V",at=@At(value="INVOKE",target="Lnet/minecraft/world/level/block/Block;m_49840_(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V",remap=false),index=2,remap=false)
+    @ModifyArg(method="finishRecipe(Lnet/minecraft/world/level/Level;Ldev/xkmc/youkaishomecoming/content/pot/cooking/core/PotCookingRecipe;)V",at=@At(value="INVOKE",target="Lnet/minecraft/world/level/block/Block;m_49840_(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V",remap=false),remap=false)
     private ItemStack cuisinejournal$drop(ItemStack stack){return YoukaiCookingProduction.output(stack);}
 }

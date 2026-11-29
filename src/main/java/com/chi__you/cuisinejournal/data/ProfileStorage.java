@@ -29,9 +29,21 @@ public final class ProfileStorage {
     private static final String DIRECTORY = "cuisinejournal/players";
 
     private final Path root;
+    private final java.util.Set<UUID> writeProtected=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final QuarantineMover quarantineMover;
+
+    @FunctionalInterface
+    interface QuarantineMover {
+        void move(Path file,Path backup) throws IOException;
+    }
 
     public ProfileStorage(Path worldDataDirectory) {
+        this(worldDataDirectory,Files::move);
+    }
+
+    ProfileStorage(Path worldDataDirectory,QuarantineMover quarantineMover) {
         this.root = worldDataDirectory.resolve(DIRECTORY);
+        this.quarantineMover=quarantineMover;
     }
 
     public Path root() {
@@ -40,7 +52,8 @@ public final class ProfileStorage {
 
     public CulinaryProfile load(UUID playerId) {
         Path file = fileFor(playerId);
-        if (!Files.exists(file)) {
+        // Unknown existence (e.g. a denied lookup) must take the protected read-failure path.
+        if (Files.notExists(file)) {
             return new CulinaryProfile(playerId);
         }
         try (InputStream input = Files.newInputStream(file)) {
@@ -54,12 +67,16 @@ public final class ProfileStorage {
             // the player restarts empty but their history is still recoverable.
             CuisineJournalLog.LOGGER.error("Could not read the culinary profile for {}; "
                     + "the file has been kept for recovery.", playerId, failure);
-            quarantine(file);
+            if(!quarantine(file))writeProtected.add(playerId);
             return new CulinaryProfile(playerId);
         }
     }
 
     public boolean save(CulinaryProfile profile) {
+        if(writeProtected.contains(profile.playerId())){
+            CuisineJournalLog.LOGGER.error("Refusing to overwrite unreadable culinary profile {} because its recovery copy could not be created",profile.playerId());
+            return false;
+        }
         if(profile.schemaVersion()>com.chi__you.cuisinejournal.Constants.PROFILE_SCHEMA_VERSION){
             CuisineJournalLog.LOGGER.error("Refusing to downgrade newer profile {} (schema {})",profile.playerId(),profile.schemaVersion());
             return false;
@@ -88,7 +105,9 @@ public final class ProfileStorage {
 
     public boolean delete(UUID playerId) {
         try {
-            return Files.deleteIfExists(fileFor(playerId));
+            boolean deleted=Files.deleteIfExists(fileFor(playerId));
+            writeProtected.remove(playerId);
+            return deleted;
         } catch (IOException failure) {
             CuisineJournalLog.LOGGER.error("Could not delete the culinary profile for {}",
                     playerId, failure);
@@ -100,7 +119,7 @@ public final class ProfileStorage {
         Path recovery=root.resolve(profile.playerId()+".unsaved-"+UUID.randomUUID()+".dat");
         try {
             Files.createDirectories(root);
-            try(OutputStream output=Files.newOutputStream(recovery)){NbtIo.writeCompressed(profile.save(),output);}
+            try(OutputStream output=Files.newOutputStream(recovery, java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE)){NbtIo.writeCompressed(profile.save(),output);}
             CuisineJournalLog.LOGGER.error("Normal profile save failed; unsaved progress preserved for manual recovery at {}",recovery);
             return true;
         }catch(IOException|RuntimeException failure){CuisineJournalLog.LOGGER.error("Cannot preserve unsaved profile {}",profile.playerId(),failure);return false;}
@@ -110,11 +129,13 @@ public final class ProfileStorage {
         return root.resolve(playerId + ".dat");
     }
 
-    private static void quarantine(Path file) {
+    private boolean quarantine(Path file) {
         try {
-            Files.move(file, file.resolveSibling(file.getFileName() + ".corrupt-" + UUID.randomUUID()));
+            quarantineMover.move(file, file.resolveSibling(file.getFileName() + ".corrupt-" + UUID.randomUUID()));
+            return true;
         } catch (IOException failure) {
-            CuisineJournalLog.LOGGER.error("Could not set the unreadable profile aside", failure);
+            CuisineJournalLog.LOGGER.error("Could not set unreadable profile {} aside; writes for this profile are disabled",file.getFileName(),failure);
+            return false;
         }
     }
 }

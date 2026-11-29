@@ -40,6 +40,7 @@ public final class EatingTracker {
         // The stamp travels with the stack, so who cooked it survives being
         // traded, dropped or stored in a chest before it is eaten.
         ProgressionService.recordMeal(player, itemId,
-                com.chi__you.cuisinejournal.culinary.MealStamp.read(stack));
+                com.chi__you.cuisinejournal.food.CuisineFoodQuality.rated(stack)
+                        ? com.chi__you.cuisinejournal.culinary.MealStamp.read(stack) : null);
     }
 }

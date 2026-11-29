@@ -119,6 +119,7 @@ minecraft {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
+    mavenCentral { content { includeGroup 'io.github.llamalad7' } }
     maven {
         name = 'Modrinth'
         url = 'https://api.modrinth.com/maven'
@@ -131,6 +132,12 @@ configurations {
 }
 
 dependencies {
+    implementation 'io.github.llamalad7:mixinextras-forge:0.5.5'
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.5.5'
+    testImplementation 'io.github.llamalad7:mixinextras-common:0.5.5'
+    jarJar('io.github.llamalad7:mixinextras-forge:[0.5.5,0.6)') {
+        jarJar.pin(it, '0.5.5')
+    }
     // Optional JEI API: the client plugin is only discovered when JEI is installed.
     // Immutable Modrinth version IDs; see docs/BUILDING.md for versions and licenses.
     compileOnly 'maven.modrinth:u6dRKJwZ:hVXQAD0D'
@@ -139,6 +146,7 @@ dependencies {
     skillsLegacy fg.deobf('maven.modrinth:skills:eLDXb816')
     compileOnly 'maven.modrinth:EO27GKs1:6zbEptBe'
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.5.5'
     // Specify the version of Minecraft to use.
     // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.
     // The "userdev" classifier will be requested and setup by ForgeGradle.
@@ -202,6 +210,23 @@ tasks.named('jar', Jar).configure {
     finalizedBy 'reobfJar'
 }
 
+jarJar.enable()
+tasks.named('jarJar', Jar).configure {
+    archiveClassifier = ''
+    destinationDirectory = layout.buildDirectory.dir('embedded')
+    from(files('LICENSE.md', 'MEAL_MASTERY_LICENSE', 'THIRD_PARTY_NOTICES.md')) { into 'META-INF' }
+}
+tasks.configureEach {
+    if (name == 'reobfJar') {
+        dependsOn tasks.named('jarJar')
+        doFirst {
+            java.nio.file.Files.copy(tasks.named('jarJar', Jar).get().archiveFile.get().asFile.toPath(),
+                    tasks.named('jar', Jar).get().archiveFile.get().asFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+}
+
 // However if you are in a multi-project build, dev time needs unobfed jar files, so you can delay the obfuscation until publishing by doing:
 // tasks.named('publish').configure {
 //     dependsOn 'reobfJar'
@@ -247,6 +272,13 @@ tasks.register('verifyPackagedRefmap') {
             def data = new groovy.json.JsonSlurper().parse(zip.getInputStream(entry))
             if (!data.mappings || !data.mappings.keySet().any { it.endsWith('PlayerMixin') }) {
                 throw new GradleException('Cuisine Journal refmap is empty or lacks PlayerMixin mappings')
+            }
+            def lifecycle = 'com/chi__you/cuisinejournal/mixin/food/FoodUseLifecycleMixin'
+            def finish = 'Lnet/minecraft/world/item/ItemStack;m_41671_(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;'
+            for (def mappings : [data.mappings, data.data?.searge]) {
+                if (mappings?.get(lifecycle)?.get('finishUsingItem') != finish) {
+                    throw new GradleException('Missing ItemStack.finishUsingItem mapping for the food lifecycle wrapper')
+                }
             }
             def removal = data.mappings.find { key, value -> key.endsWith('IceBucketRemovalMixin') }?.value
             if (!removal?.get('onRemove')?.contains('m_6810_')) {

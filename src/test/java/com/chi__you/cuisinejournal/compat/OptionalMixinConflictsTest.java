@@ -65,6 +65,9 @@ public final class OptionalMixinConflictsTest {
         targetRemoval(host, adapter, foreign);
         previouslyMerged();
         libraryContracts();
+        selectedRegistryWithoutAccessor();
+        connectorLibrary(System.getenv("CUISINEJOURNAL_CONNECTOR_JAR"));
+        installedCookingPot(System.getenv("CUISINEJOURNAL_CONNECTOR_JAR"));
         realInstalledConflict(System.getenv("CUISINEJOURNAL_CONFLICT_MODS"));
         System.out.println("OptionalMixinConflictsTest: " + checks + " checks passed");
     }
@@ -131,6 +134,8 @@ public final class OptionalMixinConflictsTest {
         var classInfo = own("org/spongepowered/asm/mixin/transformer/ClassInfo");
         var getMixins = classInfo.methods.stream().filter(m -> m.name.equals("getMixins") && m.desc.equals("()Ljava/util/Set;")).findFirst().orElseThrow();
         check(fields(getMixins).contains("mixins") && !fields(getMixins).contains("appliedMixins"), "pinned registry exposes selected target adapters");
+        check(calls(reader,"getDeclaredMethod").isEmpty()&&calls(reader,"getDeclaredField").size()==1,
+                "selected registry does not depend on the accessor removed by Connector's Mixin");
         var config = own("org/spongepowered/asm/mixin/transformer/MixinConfig");
         var live = config.methods.stream().filter(m -> m.name.equals("getTargetsSet")).findFirst().orElseThrow();
         check(fields(live).contains("mixinMapping") && calls(live, "keySet").size() == 1, "acceptTargets receives the live configuration mapping keys");
@@ -141,6 +146,102 @@ public final class OptionalMixinConflictsTest {
         var forClass = config.methods.stream().filter(m -> m.name.equals("getMixinsFor")).findFirst().orElseThrow();
         check(fields(forClass).contains("mixinMapping") || calls(forClass, "mixinsFor").size() == 1,
                 "application retrieves adapters from the filtered mapping");
+    }
+
+    private static void selectedRegistryWithoutAccessor() throws Exception {
+        String classInfo="org/spongepowered/asm/mixin/transformer/ClassInfo";
+        String registry="com/chi__you/cuisinejournal/compat/SelectedTargetMixins";
+        var fixture=new ClassWriter(0);
+        fixture.visit(Opcodes.V17,Opcodes.ACC_PUBLIC,classInfo,null,"java/lang/Object",null);
+        fixture.visitField(Opcodes.ACC_PRIVATE,"mixins","Ljava/util/Set;",null,null).visitEnd();
+        fixture.visitField(Opcodes.ACC_PRIVATE,"appliedMixins","Ljava/util/Set;",null,null).visitEnd();
+        fixture.visitField(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC,"instance","L"+classInfo+";",null,null).visitEnd();
+        var constructor=fixture.visitMethod(Opcodes.ACC_PUBLIC,"<init>","()V",null,null);
+        constructor.visitCode();constructor.visitVarInsn(Opcodes.ALOAD,0);
+        constructor.visitMethodInsn(Opcodes.INVOKESPECIAL,"java/lang/Object","<init>","()V",false);
+        constructor.visitInsn(Opcodes.RETURN);constructor.visitMaxs(1,1);constructor.visitEnd();
+        var lookup=fixture.visitMethod(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC,"fromCache","(Ljava/lang/String;)L"+classInfo+";",null,null);
+        lookup.visitCode();lookup.visitFieldInsn(Opcodes.GETSTATIC,classInfo,"instance","L"+classInfo+";");
+        lookup.visitInsn(Opcodes.ARETURN);lookup.visitMaxs(1,1);lookup.visitEnd();fixture.visitEnd();
+        byte[] registryBytes;try(var input=OptionalMixinConflictsTest.class.getClassLoader().getResourceAsStream(registry+".class")){
+            registryBytes=Objects.requireNonNull(input).readAllBytes();
+        }
+        var definitions=Map.of(classInfo.replace('/','.'),fixture.toByteArray(),registry.replace('/','.'),registryBytes);
+        var loader=new ClassLoader(OptionalMixinConflictsTest.class.getClassLoader()){
+            @Override protected Class<?> loadClass(String name,boolean resolve)throws ClassNotFoundException {
+                if(!definitions.containsKey(name))return super.loadClass(name,resolve);
+                synchronized(getClassLoadingLock(name)){
+                    Class<?> type=findLoadedClass(name);
+                    if(type==null){byte[] data=definitions.get(name);type=defineClass(name,data,0,data.length);}
+                    if(resolve)resolveClass(type);return type;
+                }
+            }
+        };
+        var target=loader.loadClass(classInfo.replace('/','.'));
+        Object targetInstance=target.getConstructor().newInstance();target.getField("instance").set(null,targetInstance);
+        var selected=target.getDeclaredField("mixins");selected.setAccessible(true);
+        var applied=target.getDeclaredField("appliedMixins");applied.setAccessible(true);
+        var first=info(type("third/A",false));var last=info(type("third/Z",false));
+        var values=new LinkedHashSet<>(List.of(last,first));selected.set(targetInstance,values);applied.set(targetInstance,Set.of(info(type("applied/Only",false))));
+        var read=loader.loadClass(registry.replace('/','.')).getDeclaredMethod("of",String.class);read.setAccessible(true);
+        check(read.invoke(null,"test.Host").equals(List.of(first,last)),"actual reader works with a selected registry but no getMixins method, and never reads appliedMixins");
+        check(new ArrayList<>(values).equals(List.of(last,first)),"registry lookup sorts a copy without changing selected registrations");
+        selected.set(targetInstance,Set.of());check(read.invoke(null,"test.Host").equals(List.of()),"empty selected registry remains empty");
+        selected.set(targetInstance,Set.of("invalid entry"));
+        boolean rejected=false;try{read.invoke(null,"test.Host");}catch(java.lang.reflect.InvocationTargetException failure){rejected=failure.getCause() instanceof IllegalStateException;}
+        check(rejected,"unexpected registry entries remain a safe failure, not unchecked compatibility");
+    }
+
+    private static void connectorLibrary(String path) throws Exception {
+        if(path==null){System.out.println("SKIPPED: actual Connector Mixin; set CUISINEJOURNAL_CONNECTOR_JAR");return;}
+        ClassNode classInfo=null,config=null,processor=null;
+        try(var outer=new JarFile(path)){
+            var nested=outer.getJarEntry("fabric-mixin.jar");check(nested!=null,"selected Connector supplies its embedded Mixin library");
+            try(var input=new JarInputStream(outer.getInputStream(nested))){
+                JarEntry entry;while((entry=input.getNextJarEntry())!=null){
+                    if(entry.getName().equals("org/spongepowered/asm/mixin/transformer/ClassInfo.class"))classInfo=read(input);
+                    if(entry.getName().equals("org/spongepowered/asm/mixin/transformer/MixinConfig.class"))config=read(input);
+                    if(entry.getName().equals("org/spongepowered/asm/mixin/transformer/MixinProcessor.class"))processor=read(input);
+                }
+            }
+        }
+        check(classInfo!=null&&config!=null&&processor!=null,"actual failing library's registry and lifecycle are inspectable");
+        check(classInfo.methods.stream().noneMatch(m->m.name.equals("getMixins")),"actual Connector reproduces missing accessor despite reporting Mixin0.8.5");
+        check(classInfo.fields.stream().anyMatch(f->f.name.equals("mixins")&&f.desc.equals("Ljava/util/Set;")),"actual Connector retains the selected Set field used by the repair");
+        var add=classInfo.methods.stream().filter(m->m.name.equals("addMixin")).findFirst().orElseThrow();
+        check(fields(add).contains("mixins")&&!fields(add).contains("appliedMixins"),"actual host target registrations enter the selected field, not the already-applied set");
+        var live=config.methods.stream().filter(m->m.name.equals("getTargetsSet")).findFirst().orElseThrow();
+        check(fields(live).contains("mixinMapping")&&calls(live,"keySet").size()==1,"Connector retains the live target-removal contract");
+        var prepare=processor.methods.stream().filter(m->m.name.equals("prepareConfigs")).findFirst().orElseThrow();
+        check(index(prepare,"prepare")<index(prepare,"acceptTargets")&&index(prepare,"acceptTargets")<index(prepare,"postInitialise"),"Connector selected-registry check still runs before validation/application");
+    }
+
+    private static void installedCookingPot(String connector) throws Exception {
+        if(connector==null)return;
+        String hostPath="vectorwing/farmersdelight/common/block/entity/CookingPotBlockEntity.class";
+        Set<String> expected=Set.of("snownee/autochefsdelight/mixin/CookingPotBlockEntityMixin.class",
+                "dev/xkmc/twilightdelight/mixin/CookingPotBlockEntityMixin.class",
+                "com/github/wallev/maidsoulkitchen/mixin/compat/farmersdelight/CookingPotBlockEntityMixin.class",
+                "org/lab_11/modsunified/mixin/cookingforblockheads/CookingPotBlockEntityMixin.class");
+        Map<String,ClassNode> found=new HashMap<>();ClassNode host=null;
+        try(var files=Files.list(Path.of(connector).getParent())){
+            for(var file:files.filter(p->p.toString().endsWith(".jar")).toList())try(var jar=new JarFile(file.toFile())){
+                var target=jar.getJarEntry(hostPath);
+                if(target!=null)try(var input=jar.getInputStream(target)){host=read(input);}
+                for(String path:expected){var entry=jar.getJarEntry(path);if(entry!=null)try(var input=jar.getInputStream(entry)){found.put(path,read(input));}}
+            }
+        }
+        check(host!=null&&found.keySet().equals(expected),"reported cooking-pot host and all four selected companion Mixins found in the actual instance");
+        var ours=List.of(own(ROOT+"production/ProductionPotMixin"),own(ROOT+"speed/FdPotSpeedMixin"));
+        check(OptionalMixinConflicts.incompatibility(host,ours,new ArrayList<>(found.values()))==null,
+                "four actual cooking-pot companions do not require destructive-conflict downgrade");
+        var selected=new ArrayList<IMixinInfo>();ours.forEach(n->selected.add(info(n)));found.values().forEach(n->selected.add(info(n)));
+        final ClassNode actualHost=host;
+        var plugin=new CuisineMixinPlugin(name->selected,name->actualHost);
+        String target=host.name.replace('/','.');
+        for(var adapter:ours)check(plugin.shouldApplyMixin(target,adapter.name.replace('/','.')),"actual cooking-pot adapter passes native contract: "+adapter.name);
+        var retained=new HashSet<>(Set.of(target));plugin.acceptTargets(retained,Set.of(target));
+        check(retained.contains(target),"actual cooking-pot production and speed hooks remain registered when the selected registry is readable");
     }
 
     private static void realInstalledConflict(String directory) throws Exception {

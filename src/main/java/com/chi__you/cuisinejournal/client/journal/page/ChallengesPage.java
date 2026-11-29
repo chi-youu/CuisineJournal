@@ -175,9 +175,11 @@ public final class ChallengesPage extends BasePage {
         JournalTheme.divider(g, cx + 6, cy + 37, cw - 12);
         // Data band, centred between the hairline and the card's bottom edge
         // (cy+38 .. cy+56, so a 6px line starts at cy+44): "星级 +1   完美概率 +20%"
-        MutableComponent bonus = tr("today_stars").append(Component.literal(" +1").withStyle(s -> s.withColor(JournalTheme.TEXT_ACCENT)))
-                .append("   ").append(tr("today_perfect")).append(Component.literal(" +20%").withStyle(s -> s.withColor(JournalTheme.TEXT_ACCENT)));
-        scaled(g, bonus, cx + 6, cy + 44, SMALL, JournalTheme.TEXT_DIM);
+        if (ClientJournalState.ratedDish(dish)) {
+            MutableComponent bonus = tr("today_stars").append(Component.literal(" +1").withStyle(s -> s.withColor(JournalTheme.TEXT_ACCENT)))
+                    .append("   ").append(tr("today_perfect")).append(Component.literal(" +20%").withStyle(s -> s.withColor(JournalTheme.TEXT_ACCENT)));
+            scaled(g, bonus, cx + 6, cy + 44, SMALL, JournalTheme.TEXT_DIM);
+        }
         // A real second way into the dish detail, right-aligned in the band. It reacts on hover:
         // brighter text, a 1px nudge and a hairline underline, so it reads as clickable.
         Component more = tr("today_more");

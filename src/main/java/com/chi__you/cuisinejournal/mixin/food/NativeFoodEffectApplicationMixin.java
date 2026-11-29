@@ -11,16 +11,16 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
-public abstract class AquaLivingEntityMixin {
+public abstract class NativeFoodEffectApplicationMixin {
     @ModifyVariable(method = {"addEffect(Lnet/minecraft/world/effect/MobEffectInstance;)Z",
             "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z"},
             at = @At("HEAD"), argsOnly = true)
-    private MobEffectInstance cuisinejournal$limitTemporaryEffect(MobEffectInstance effect) {
+    private MobEffectInstance cuisinejournal$adjustNativeFoodEffect(MobEffectInstance effect) {
         return com.chi__you.cuisinejournal.food.CuisineEffectAdapters.limitNativeEffect((LivingEntity)(Object)this,effect);
     }
     @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;)Z",
             at = @At("HEAD"), cancellable = true)
-    private void cuisinejournal$blockAquaEffect(MobEffectInstance effect,
+    private void cuisinejournal$blockNativeFoodEffect(MobEffectInstance effect,
             CallbackInfoReturnable<Boolean> cir) {
         if (CuisineAquaEffectWindow.blocks((LivingEntity) (Object) this)
                 ||com.chi__you.cuisinejournal.food.CuisineEffectAdapters.blocksDigestedNative((LivingEntity)(Object)this)
@@ -31,7 +31,7 @@ public abstract class AquaLivingEntityMixin {
 
     @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
             at = @At("HEAD"), cancellable = true)
-    private void cuisinejournal$blockAquaEffectWithSource(MobEffectInstance effect, Entity source,
+    private void cuisinejournal$blockNativeFoodEffectWithSource(MobEffectInstance effect, Entity source,
             CallbackInfoReturnable<Boolean> cir) {
         if (CuisineAquaEffectWindow.blocks((LivingEntity) (Object) this)
                 ||com.chi__you.cuisinejournal.food.CuisineEffectAdapters.blocksDigestedNative((LivingEntity)(Object)this)

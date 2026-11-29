@@ -4,6 +4,7 @@ import com.chi__you.cuisinejournal.compat.HostReflection;
 import com.chi__you.cuisinejournal.food.FoodVariantIdentity;
 
 import com.chi__you.cuisinejournal.culinary.MealStamp;
+import com.chi__you.cuisinejournal.food.IngredientProvenance;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.progression.CookingRewards;
 import com.chi__you.cuisinejournal.progression.ProgressionService;
@@ -29,6 +30,7 @@ public final class ProductionTracker {
     public static final String PENDING = com.chi__you.cuisinejournal.food.FoodVariantIdentity.PENDING_PRODUCTION;
     private static final Map<Object,ProductionLedger> CRAFTING = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ProductionFrames<Deque<Operation>> OPERATIONS = ProductionFrames.stack();
+    private static final ProductionFrames<Deque<Operation>> STOVE_INPUTS = ProductionFrames.stack();
     private static final ProductionFrames<Deque<Cooking>> COOKING = ProductionFrames.stack();
     private ProductionTracker() {}
 
@@ -89,6 +91,7 @@ public final class ProductionTracker {
         if(be instanceof AbstractFurnaceBlockEntity)return WorkstationDefinitions.Adapter.FURNACE;
         if(be instanceof CampfireBlockEntity)return WorkstationDefinitions.Adapter.CAMPFIRE;
         if(CookingPotCompatibility.methodFor(be.getClass())!=null)return WorkstationDefinitions.Adapter.COOKING_POT;
+        if(StoveWorkstations.supports(be))return WorkstationDefinitions.Adapter.STOVE;
         for(Class<?> type=be.getClass();type!=null;type=type.getSuperclass()) {
             String name=type.getName();if(!name.startsWith("vectorwing.farmersdelight."))continue;
             if(name.endsWith("CookingPotBlockEntity"))return WorkstationDefinitions.Adapter.COOKING_POT;
@@ -119,7 +122,7 @@ public final class ProductionTracker {
                         potMethod==null?CookingMethod.COOKING_POT:potMethod);
             case SKILLET: return new Station(be,new int[]{0},new int[0],CookingMethod.CAMPFIRE);
             case CUTTING_BOARD: return new Station(be,new int[]{0},new int[0],CookingMethod.CUTTING_BOARD);
-            case STOVE: return new Station(be,range(0,6),new int[0],CookingMethod.CAMPFIRE);
+            case STOVE: return new Station(be,range(0,StoveWorkstations.slots(be)),new int[0],CookingMethod.CAMPFIRE);
             default: break;
         }
         return null;
@@ -146,11 +149,8 @@ public final class ProductionTracker {
         if(s.owner instanceof BlockEntity be&&VerifiedWorkstations.find(be.getClass())!=null)return VerifiedWorkstations.stack(be,slot);
         if(s.owner instanceof Container c) return slot<c.getContainerSize()?c.getItem(slot):ItemStack.EMPTY;
         if(s.owner instanceof CampfireBlockEntity c) return c.getItems().get(slot);
+        if(StoveWorkstations.supports(s.owner))return StoveWorkstations.stack(s.owner,slot);
         try {
-            if(s.owner instanceof BlockEntity be&&adapterFor(be)==WorkstationDefinitions.Adapter.STOVE) {
-                IItemHandler h=(IItemHandler)s.owner.getClass().getMethod("getItems").invoke(s.owner);
-                return slot<h.getSlots()?h.getStackInSlot(slot):ItemStack.EMPTY;
-            }
             IItemHandler h=(IItemHandler)s.owner.getClass().getMethod("getInventory").invoke(s.owner);
             return slot<h.getSlots()?h.getStackInSlot(slot):ItemStack.EMPTY;
         } catch(ReflectiveOperationException | RuntimeException failure) { return ItemStack.EMPTY; }
@@ -181,6 +181,19 @@ public final class ProductionTracker {
         begin(player,stationOrNull(be),be);
     }
     private static Station stationOrNull(BlockEntity be) { return be==null?null:station(be); }
+    public static void beginStoveInput(net.minecraft.world.entity.Entity actor,BlockEntity stove) {
+        if(!(actor instanceof ServerPlayer player))return;
+        Station station=stationOrNull(stove);
+        if(station!=null){var l=ledger(station);reconcile(station,l);save(station,l);}
+        STOVE_INPUTS.get().push(new Operation(player,station,station==null?Map.of():snapshot(station,station.inputs),null));
+    }
+    public static void endStoveInput(net.minecraft.world.entity.Entity actor) {
+        if(!(actor instanceof ServerPlayer player))return;
+        var frames=STOVE_INPUTS.get();
+        var op=FrameStacks.finish(frames,frame->frame.player==player);
+        if(frames.isEmpty())STOVE_INPUTS.remove();
+        if(op!=null)recordInputs(op);
+    }
     private static void begin(Player player,Station station,BlockEntity be) {
         if(!(player instanceof ServerPlayer server)) return;
         BlockheadsKitchen.beginInput(server,be);
@@ -202,6 +215,9 @@ public final class ProductionTracker {
             BlockheadsKitchen.endInput(op.player);
             operations.pop();if(operations.isEmpty())OPERATIONS.remove();
         }
+        recordInputs(op);
+    }
+    private static void recordInputs(Operation op) {
         if(op.station==null)return;
         ProductionLedger l=ledger(op.station);
         for(int slot:op.station.inputs) {
@@ -235,7 +251,8 @@ public final class ProductionTracker {
     }
     public static void beginApplePress(BlockEntity be,net.minecraft.world.item.crafting.Recipe<?> recipe){
         if(be.getLevel()==null||be.getLevel().isClientSide)return;
-        boolean mashing=net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).getPath().equals("apple_mashing");
+        var type=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(recipe.getType());
+        boolean mashing=type!=null&&type.getPath().equals("apple_mashing");
         beginCooking(new Station(be,new int[]{mashing?0:1},new int[]{mashing?1:3},CookingMethod.of("vinery",mashing?"apple_mashing":"apple_fermenting")));
     }
     private static void beginCooking(Station s){
@@ -321,7 +338,8 @@ public final class ProductionTracker {
                     if(com.chi__you.cuisinejournal.food.LetsDoFood.beer(result)&&batch.contributors().size()==1)
                         CookingRewards.stampProduced(be.getLevel().getServer(),result,batch.contributors().iterator().next(),gained);
                     batch=new ProductionLedger.Batch(identity(result),gained,batch.contributors(),batch.ingredients(),batch.method());
-                    if(Set.of("farm_and_charm:crafting_bowl","farm_and_charm:mincer","farm_and_charm:drying").contains(batch.method()))
+                    if(Set.of("farm_and_charm:crafting_bowl","farm_and_charm:mincer","farm_and_charm:drying").contains(batch.method())
+                            && IngredientProvenance.acceptsProcessedOutput(result))
                         {sourceFromBatch(result,batch);pending(result,batch);
                         batch=new ProductionLedger.Batch(identity(result),gained,batch.contributors(),batch.ingredients(),batch.method());}
                     LetsDoStations.replaceOutput(be,output,result);
@@ -352,14 +370,21 @@ public final class ProductionTracker {
         if(!allows(c.station,WorkstationDefinitions.Capability.DIRECT_DROP))return;
         for(int slot:c.station.inputs) {
             if((c.emitted.containsKey(slot)&&!c.station.method.equals(CookingMethod.CUTTING_BOARD))||c.before.get(slot).isEmpty())continue;
+            // Identical foods can finish out of order on different stove positions.
+            if(StoveWorkstations.supports(c.station.owner)&&!StoveWorkstations.ready(c.station.owner,slot))continue;
             if(!matches(c.station,c.before.get(slot),output))continue;
             var previous=c.emitted.get(slot);
             var b=previous==null?l.produce(Map.of(slot,1),identity(output),output.getCount(),c.station.method.id().toString())
                     :new ProductionLedger.Batch(identity(output),output.getCount(),previous.contributors(),previous.ingredients(),previous.method());
             c.emitted.put(slot,b);
-            if(c.station.owner instanceof BlockEntity be&&LetsDoStations.host(be))
+            boolean processing = IngredientCatalogueConfig.current().processing(c.station.method.id());
+            if (!IngredientProvenance.acceptsProcessedOutput(output)) {
+                save(c.station,l);
+                return;
+            }
+            if (processing || c.station.owner instanceof BlockEntity be && LetsDoStations.host(be))
                 com.chi__you.cuisinejournal.food.IngredientProvenance.sources(output,List.of(c.before.get(slot)));
-            if(IngredientCatalogueConfig.current().processing(c.station.method.id())) {
+            if (processing) {
                 MealStamp stamp=MealStamp.read(c.before.get(slot));if(stamp!=null)stamp.write(output);
                 save(c.station,l);return;
             }
@@ -382,7 +407,7 @@ public final class ProductionTracker {
     private static boolean matches(Station s,ItemStack input,ItemStack output) {
         if(!(s.owner instanceof BlockEntity be)||be.getLevel()==null)return false;
         for(Recipe<?> recipe:be.getLevel().getRecipeManager().getRecipes()) {
-            ResourceLocation recipeType=BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+            ResourceLocation recipeType=com.chi__you.cuisinejournal.recipe.RecipeTypeIds.resolve(recipe.getType());
             if(recipeType==null||!accepts(s,recipeType)||!CookingMethod.fromRecipeType(recipeType).equals(s.method))continue;
             if(com.chi__you.cuisinejournal.recipe.RecipeClassifier.outputs(recipe,be.getLevel().registryAccess())
                     .stream().anyMatch(result -> ItemStack.isSameItem(result,output))
@@ -451,6 +476,9 @@ public final class ProductionTracker {
         ProductionLedger.Batch batch;Map<Integer,Integer> consumed=new TreeMap<>();
         if(craft||isPreview(s)) {
             for(int i:s.inputs)if(!stack(s,i).isEmpty()&&(!isPreview(s)||VerifiedWorkstations.previewConsumes(s.owner,i,stack(s,i))))consumed.put(i,1);
+            if(craft && s.method.equals(CookingMethod.CRAFTING) && CulinaryRegistries.current().isRepacking(
+                    BuiltInRegistries.ITEM.getKey(original.getItem()), original.getCount(), consumed.keySet().stream()
+                            .map(i -> BuiltInRegistries.ITEM.getKey(stack(s,i).getItem())).toList())) return null;
             // Preview without consuming; commit consumes exactly one recipe on a successful take.
             var preview=ProductionLedger.load(l.save());batch=preview.produce(consumed,identity(original),original.getCount(),s.method.id().toString());
         } else if(s.owner instanceof BlockEntity be&&FluidProductionTracker.supports(be))batch=FluidProductionTracker.extractionPreview(be,source);
@@ -610,7 +638,12 @@ public final class ProductionTracker {
         save(station,ledger);sourceFromBatch(result,batch);pending(result,batch);
     }
     private static void sourceFromBatch(ItemStack output,ProductionLedger.Batch batch){
-        if(batch.ingredients().isEmpty())return;List<ItemStack> inputs=new ArrayList<>();
+        if (batch.ingredients().isEmpty()) return;
+        if ((IngredientCatalogueConfig.current().processing(ResourceLocation.parse(batch.method()))
+                || batch.method().equals("bountifulfares:milling") || batch.method().equals("ltc2:mill")
+                || batch.method().equals("kitchenkarrot:air_compressing"))
+                && !IngredientProvenance.acceptsProcessedOutput(output)) return;
+        List<ItemStack> inputs=new ArrayList<>();
         for(String raw:batch.ingredients().stream().sorted().toList()){var id=net.minecraft.resources.ResourceLocation.tryParse(itemId(raw));
             if(id==null||!BuiltInRegistries.ITEM.containsKey(id))continue;ItemStack input=new ItemStack(BuiltInRegistries.ITEM.get(id));
             int separator=raw.indexOf('|');if(separator>=0&&raw.length()>separator+1)try{input.setTag(net.minecraft.nbt.TagParser.parseTag(raw.substring(separator+1)));}
@@ -637,10 +670,11 @@ public final class ProductionTracker {
 
     public static boolean pickup(net.minecraft.world.entity.player.Inventory inventory,ItemStack stack) {
         if(!(inventory.player instanceof ServerPlayer player)||!stack.hasTag()||!stack.getTag().contains(PENDING))return inventory.add(stack);
-        var batch=ProductionLedger.readBatch(stack.getTag().getCompound(PENDING));
+        var stackData=stack.getTag();
+        var batch=ProductionLedger.readBatch(stackData.getCompound(PENDING));
         if (!batch.belongsTo(player.getUUID())) return inventory.add(stack);
+        int batchCount=batchCountForPickup(stackData,batch);
         stack.removeTagKey(PENDING);
-        int batchCount=stack.getTag().contains(FoodVariantIdentity.BATCH_COUNT)?stack.getTag().getInt(FoodVariantIdentity.BATCH_COUNT):batch.count();
         stack.removeTagKey(FoodVariantIdentity.BATCH_COUNT);
         CookingRewards.stampOutput(player,stack,true,false,batchCount);
         ItemStack marked=stack.copy();int before=stack.getCount();boolean added=inventory.add(stack);
@@ -651,6 +685,10 @@ public final class ProductionTracker {
             stack.getOrCreateTag().put(PENDING,ProductionLedger.writeBatch(new ProductionLedger.Batch(batch.identity(),stack.getCount(),batch.contributors(),batch.ingredients(),batch.method())));
         }
         return added;
+    }
+    static int batchCountForPickup(CompoundTag stackData,ProductionLedger.Batch batch) {
+        return stackData.contains(FoodVariantIdentity.BATCH_COUNT)
+                ?stackData.getInt(FoodVariantIdentity.BATCH_COUNT):batch.count();
     }
     public static void machinePickup(ItemStack stack) {
         HotSpringSource.clean(stack);
