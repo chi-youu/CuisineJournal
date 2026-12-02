@@ -72,7 +72,7 @@ public final class ForgeClientBridge {
     public static void onScreenRender(ScreenEvent.Render.Post event) {
         if (event.getScreen() instanceof AbstractContainerScreen<?> screen) {
             StatsSidePanel.render(event.getGuiGraphics(),
-                    screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(),
+                    screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(), screen.getYSize(),
                     screen.width, screen.height, screen.getMenu());
         }
     }

@@ -11,7 +11,9 @@ public final class ConfigEnums {
 
     /** How a dish becomes discovered. */
     public enum DiscoveryMode {
-        /** Default: the player has to actually prepare it. */
+        /** Default: preparing or eating a dish discovers it. */
+        COOK_OR_EAT,
+        /** The player has to actually prepare it. */
         COOK_RECIPE,
         /** Eating the dish counts, however it was obtained. */
         EAT_OUTPUT,

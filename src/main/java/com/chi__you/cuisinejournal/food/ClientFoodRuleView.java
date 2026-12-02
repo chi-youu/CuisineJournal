@@ -11,7 +11,7 @@ public interface ClientFoodRuleView {
     boolean nativeEffects();
     boolean craftable(ResourceLocation item);
     ServerConfig.Bonuses vanillaBonuses();
-    default com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills() { return null; }
+    default com.chi__you.cuisinejournal.skills.SkillPackets.SyncState skills() { return null; }
 
     static ClientFoodRuleView current() { return Holder.current; }
     static void install(ClientFoodRuleView view) { Holder.current = java.util.Objects.requireNonNull(view); }

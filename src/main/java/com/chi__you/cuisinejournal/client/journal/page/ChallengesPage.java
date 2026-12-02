@@ -93,16 +93,15 @@ public final class ChallengesPage extends BasePage {
 
         if (maxScroll() > 0) {
             int trackX = x + width - 3;
-            g.fill(trackX, y, trackX + 3, y + height, JournalTheme.BAR_TRACK);
             int thumb = Math.max(12, height * height / Math.max(1, contentHeight));
             int thumbY = y + (height - thumb) * scroll / maxScroll();
-            g.fill(trackX, thumbY, trackX + 3, thumbY + thumb, JournalTheme.TEXT_FAINT);
+            JournalTheme.scrollbar(g, trackX, y, 3, height, thumbY, thumb, dragging);
         }
         if (mx >= x && mx < x + width && my >= y && my < y + height) {
             for (Hover hover : hovers) {
                 if (!hover.contains(mx, my)) continue;
                 if (hover.item() != null) JournalText.renderItemTooltip(g, font(), hover.item(), hover.text(), mx, my);
-                else if (!hover.text().isEmpty()) g.renderComponentTooltip(font(), hover.text(), mx, my);
+                else if (!hover.text().isEmpty()) g.renderComponentTooltip(font(), JournalTheme.tip(hover.text()), mx, my);
                 break;
             }
         }
@@ -113,6 +112,11 @@ public final class ChallengesPage extends BasePage {
     private static final int SQUARE_H = 56;
 
     private int squares(GuiGraphics g, int cursor, int w, Packets.ChallengeView daily) {
+        if (w < 340) {
+            dailyCard(g,x,cursor,w,daily);
+            todayCard(g,x,cursor+SQUARE_H+GAP,w);
+            return cursor+SQUARE_H*2+GAP;
+        }
         int colW = (w - GAP) / 2;
         dailyCard(g, x, cursor, colW, daily);
         todayCard(g, x + colW + GAP, cursor, w - colW - GAP);
@@ -121,8 +125,8 @@ public final class ChallengesPage extends BasePage {
 
     private void dailyCard(GuiGraphics g, int cx, int cy, int cw, Packets.ChallengeView daily) {
         boolean done = daily != null && daily.completed();
-        g.fill(cx, cy, cx + cw, cy + SQUARE_H, JournalTheme.CARD);
-        if (done) JournalTheme.border(g, cx, cy, cw, SQUARE_H, 0x668FBF5E);
+        JournalTheme.rounded(g, cx, cy, cw, SQUARE_H, JournalTheme.CARD);
+        if (done) JournalTheme.outline(g, cx, cy, cw, SQUARE_H, JournalTheme.good(0x66));
         scaled(g, tr("daily"), cx + 6, cy + 5, SMALL, JournalTheme.TEXT_FAINT);
         if (daily == null) {
             scaled(g, tr("daily_none"), cx + 6, cy + 24, 1F, JournalTheme.TEXT_FAINT);
@@ -137,22 +141,22 @@ public final class ChallengesPage extends BasePage {
         ItemStack icon = objective == null ? new ItemStack(Items.BOOK) : objectiveIcon(objective);
         growIcon(g, "daily", icon, cx + 6, cy + 18, 1F, objectiveItem(objective), List.of());
         Component goal = objective == null ? title(daily) : goalWithAmount(objective);
-        clipped(g, goal, cx + 6 + ICON + 6, cy + 20, cw - ICON - 18, done ? 0xFF86A862 : JournalTheme.TEXT);
+        clipped(g, goal, cx + 6 + ICON + 6, cy + 20, cw - ICON - 18, done ? JournalTheme.GOOD_MUTED : JournalTheme.TEXT);
 
         // Data band: everything below this hairline is progress, and it is centred in it.
         JournalTheme.divider(g, cx + 6, cy + 37, cw - 12);
         int progress = objective == null ? daily.progress() : objective.progress();
         int target = objective == null ? daily.goal() : objective.goal();
         // Unified count format
-        MutableComponent count = Component.literal(String.valueOf(Math.min(progress, target))).withStyle(s -> s.withColor(done ? 0xFF86A862 : JournalTheme.TEXT))
+        MutableComponent count = Component.literal(String.valueOf(Math.min(progress, target))).withStyle(s -> s.withColor(done ? JournalTheme.GOOD_MUTED : JournalTheme.TEXT))
                 .append(Component.literal(" / " + target).withStyle(s -> s.withColor(JournalTheme.TEXT_FAINT)));
         int countW = font().width(count);
-        thinBar(g, cx + 6, cy + SQUARE_H - 11, cw - 18 - countW, target <= 0 ? 0F : (float) progress / target, done, done ? 0xFF6F9147 : 0);
+        thinBar(g, cx + 6, cy + SQUARE_H - 11, cw - 18 - countW, target <= 0 ? 0F : (float) progress / target, done, done ? JournalTheme.GOOD_DEEP : 0);
         g.drawString(font(), count, cx + cw - 6 - countW, cy + SQUARE_H - 13, JournalTheme.TEXT, false);
     }
 
     private void todayCard(GuiGraphics g, int cx, int cy, int cw) {
-        g.fill(cx, cy, cx + cw, cy + SQUARE_H, JournalTheme.CARD);
+        JournalTheme.rounded(g, cx, cy, cw, SQUARE_H, JournalTheme.CARD);
         Packets.SyncTodayDish today = ClientJournalState.todayDish();
         scaled(g, tr("today"), cx + 6, cy + 5, SMALL, JournalTheme.TEXT_FAINT);
         if (today == null || today.dish() == null) {
@@ -207,11 +211,12 @@ public final class ChallengesPage extends BasePage {
         List<Packets.ChallengeView> locked = list.stream().filter(c -> !c.completed() && c.locked()).toList();
 
         // In progress: full cards, two columns; each row as tall as its taller card.
-        int colW = (w - GAP) / 2;
-        for (int i = 0; i < active.size(); i += 2) {
-            int h = Math.max(cardHeight(active.get(i)), i + 1 < active.size() ? cardHeight(active.get(i + 1)) : 0);
+        int columns=w<340?1:2;
+        int colW = columns==1?w:(w - GAP) / 2;
+        for (int i = 0; i < active.size(); i += columns) {
+            int h = Math.max(cardHeight(active.get(i)), columns==2 && i + 1 < active.size() ? cardHeight(active.get(i + 1)) : 0);
             card(g, "c" + i, x, cursor, colW, h, active.get(i));
-            if (i + 1 < active.size()) card(g, "c" + (i + 1), x + colW + GAP, cursor, w - colW - GAP, h, active.get(i + 1));
+            if (columns==2 && i + 1 < active.size()) card(g, "c" + (i + 1), x + colW + GAP, cursor, w - colW - GAP, h, active.get(i + 1));
             cursor += h + GAP;
         }
         // Completed: one-line cards, two columns, four shown.
@@ -221,10 +226,10 @@ public final class ChallengesPage extends BasePage {
             cursor += 9;
             int shown = doneOpen ? done.size() : Math.min(DONE_SHOWN, done.size());
             for (int i = 0; i < shown; i++) {
-                int cx = x + (i % 2) * (colW + GAP), cy = cursor + (i / 2) * (DONE_H + GAP);
-                doneCard(g, "d" + i, cx, cy, i % 2 == 0 ? colW : w - colW - GAP, done.get(i));
+                int cx = x + (i % columns) * (colW + GAP), cy = cursor + (i / columns) * (DONE_H + GAP);
+                doneCard(g, "d" + i, cx, cy, i % columns == 0 ? colW : w - colW - GAP, done.get(i));
             }
-            cursor += (shown + 1) / 2 * (DONE_H + GAP);
+            cursor += (shown + columns - 1) / columns * (DONE_H + GAP);
             if (done.size() > DONE_SHOWN) {
                 Component more = doneOpen ? tr("done_less") : tr("done_more", done.size() - DONE_SHOWN);
                 int mw = font().width(more);
@@ -258,9 +263,9 @@ public final class ChallengesPage extends BasePage {
     }
 
     private void card(GuiGraphics g, String slot, int cx, int cy, int cw, int ch, Packets.ChallengeView c) {
-        g.fill(cx, cy, cx + cw, cy + ch, JournalTheme.CARD);
-        // 2px gold edge on the left for in-progress
-        g.fill(cx, cy, cx + 2, cy + ch, 0x8CE8A93C);
+        JournalTheme.rounded(g, cx, cy, cw, ch, JournalTheme.CARD);
+        // 2px accent edge on the left for in-progress
+        g.fill(cx, cy + 3, cx + 2, cy + ch - 3, JournalTheme.accent(0x8C));
 
         int rewardW = rewardsWidth(c);
         Component name = title(c);
@@ -272,7 +277,7 @@ public final class ChallengesPage extends BasePage {
         if (daySpan) {
             int tx = cx + 8 + Math.min(font().width(name), nameMax - tagW) + 4;
             int boxW = tagW - 2;
-            JournalTheme.border(g, tx, cy + 5, boxW, 10, JournalTheme.TEXT_DIM);
+            JournalTheme.outline(g, tx, cy + 5, boxW, 10, JournalTheme.TEXT_DIM);
             // Centre the tag by its glyph ink: font.width() counts the 1px gap after the
             // last glyph, so centring by it alone shifts the text ~0.6px left.
             float inkW = font().width(tag) * SMALL - SMALL;
@@ -311,9 +316,9 @@ public final class ChallengesPage extends BasePage {
     }
 
     private void doneCard(GuiGraphics g, String slot, int cx, int cy, int cw, Packets.ChallengeView c) {
-        g.fill(cx, cy, cx + cw, cy + DONE_H, 0x1A6F9147); // muted green fill
+        JournalTheme.rounded(g, cx, cy, cw, DONE_H, JournalTheme.withAlpha(JournalTheme.GOOD_DEEP, 0x1C)); // muted green fill
         int rewardW = rewardsWidth(c);
-        MutableComponent text = Component.literal("✔ ").withStyle(s -> s.withColor(0xFF86A862)).append(title(c));
+        MutableComponent text = Component.literal("✔ ").withStyle(s -> s.withColor(JournalTheme.GOOD_MUTED)).append(title(c));
         if (!c.objectives().isEmpty()) text.append(Component.literal(" · ").withStyle(s -> s.withColor(JournalTheme.TEXT_FAINT)))
                 .append(objectiveText(c.objectives().get(0)).copy().withStyle(s -> s.withColor(JournalTheme.TEXT_FAINT)));
         clippedScaled(g, text, cx + 5, cy + 5, cw - 10 - rewardW - 4, JournalTheme.TEXT_DIM);
@@ -359,8 +364,8 @@ public final class ChallengesPage extends BasePage {
     private void rewards(GuiGraphics g, String slot, int rx, int ry, Packets.ChallengeView c, boolean done) {
         int cx = rx;
         if (c.cookingXp() > 0) {
-            Component xp = xpText(c, done ? 0xFF86A862 : JournalTheme.TEXT_ACCENT,
-                    done ? 0xFF86A862 : JournalTheme.TEXT_DIM);
+            Component xp = xpText(c, done ? JournalTheme.GOOD_MUTED : JournalTheme.TEXT_ACCENT,
+                    done ? JournalTheme.GOOD_MUTED : JournalTheme.TEXT_DIM);
             scaled(g, xp, cx, ry + 3, SMALL, JournalTheme.TEXT_ACCENT);
             cx += (int) Math.ceil(font().width(xp) * SMALL) + 3;
         }
@@ -433,7 +438,7 @@ public final class ChallengesPage extends BasePage {
                     .orElse(group.get(group.size() - 1).amount());
             boolean all = group.stream().allMatch(Packets.SyncStatistics.Achievement::earned);
             MutableComponent count = all
-                    ? Component.literal("✔ " + JournalText.number(current)).withStyle(s -> s.withColor(0xFF86A862))
+                    ? Component.literal("✔ " + JournalText.number(current)).withStyle(s -> s.withColor(JournalTheme.GOOD_MUTED))
                     : Component.literal(JournalText.number(current)).withStyle(s -> s.withColor(JournalTheme.TEXT))
                     .append(Component.literal(" / " + JournalText.number(next)).withStyle(s -> s.withColor(JournalTheme.TEXT_FAINT)));
             countCol = Math.max(countCol, font().width(count));
@@ -443,25 +448,26 @@ public final class ChallengesPage extends BasePage {
         int row = 0;
         for (var group : groups.values()) {
             milestoneRow(g, "m" + row++, x, cursor, w, group, nameW, countCol);
-            cursor += MILESTONE_H + GAP;
+            cursor += (w<300?34:MILESTONE_H) + GAP;
         }
         return cursor - GAP;
     }
 
     private void milestoneRow(GuiGraphics g, String slot, int rx, int ry, int rw, List<Packets.SyncStatistics.Achievement> steps, int nameW, int countCol) {
-        g.fill(rx, ry, rx + rw, ry + MILESTONE_H, JournalTheme.CARD);
+        boolean compact=rw<300;
+        JournalTheme.rounded(g, rx, ry, rw, compact?34:MILESTONE_H, JournalTheme.CARD);
         var first = steps.get(0);
         long current = steps.stream().mapToLong(Packets.SyncStatistics.Achievement::progress).max().orElse(0);
         boolean all = steps.stream().allMatch(Packets.SyncStatistics.Achievement::earned);
 
         Component name = first.condition().endsWith("method_preparations") ? StatisticsPage.achievementLabel(first)
                 : Component.translatable(first.condition());
-        clipped(g, name, rx + 6, ry + 7, nameW, all ? 0xFF9FA09F : JournalTheme.TEXT_DIM);
+        clipped(g, name, rx + 6, ry + 7, nameW, all ? JournalTheme.mix(JournalTheme.TEXT_DIM, JournalTheme.TEXT_FAINT, 0.5F) : JournalTheme.TEXT_DIM);
 
         long next = steps.stream().filter(s -> !s.earned()).mapToLong(Packets.SyncStatistics.Achievement::amount).min()
                 .orElse(steps.get(steps.size() - 1).amount());
         MutableComponent count = all
-            ? Component.literal("✔ " + JournalText.number(current)).withStyle(s -> s.withColor(0xFF86A862))
+            ? Component.literal("✔ " + JournalText.number(current)).withStyle(s -> s.withColor(JournalTheme.GOOD_MUTED))
             : Component.literal(JournalText.number(current)).withStyle(s -> s.withColor(JournalTheme.TEXT))
                 .append(Component.literal(" / " + JournalText.number(next)).withStyle(s -> s.withColor(JournalTheme.TEXT_FAINT)));
         int countW = font().width(count);
@@ -470,7 +476,9 @@ public final class ChallengesPage extends BasePage {
 
         // The bar stops 12px short of the count column so a threshold number centred on the
         // last tick cannot run into the count.
-        int barX = rx + 6 + nameW + 8, barW = rw - (barX - rx) - countCol - 18, barY = ry + 14;
+        int barX = compact?rx+12:rx+6+nameW+8;
+        int barW = compact?rw-28:rw-(barX-rx)-countCol-18;
+        int barY = ry+(compact?28:14);
         if (barW < 20) return;
         int n = steps.size();
         // Equally spaced ticks; the fill is interpolated inside the segment the value falls in.
@@ -483,7 +491,7 @@ public final class ChallengesPage extends BasePage {
             fill = from + (at - from) * Math.max(0F, (float) (current - previous) / Math.max(1, threshold - previous));
             break;
         }
-        thinBar(g, barX, barY, barW, fill, all, all ? 0xFF6F9147 : 0);
+        thinBar(g, barX, barY, barW, fill, all, all ? JournalTheme.GOOD_DEEP : 0);
         for (int i = 0; i < n; i++) {
             var step = steps.get(i);
             int tabX = barX + Math.round(barW * (float) (i + 1) / n);
@@ -505,9 +513,10 @@ public final class ChallengesPage extends BasePage {
         int hx = numX - (badge ? 12 : 2), hw = textW + (badge ? 14 : 4);
         // The whole mark is one hover target: hovering the digits grows the badge too.
         boolean hovered = inside(hx, barY - 12, hw, 12);
-        int ink = earned ? (allReached ? 0xFFB89452 : JournalTheme.TEXT_ACCENT) : JournalTheme.TEXT_FAINT;
-        int rule = earned ? (allReached ? 0x806B5630 : 0xB3E8A93C) : 0xC04A3A2A;
-        int stem = earned ? (allReached ? 0x806B5630 : 0xD9E8A93C) : 0xC04A3A2A;
+        int ink = earned ? (allReached ? JournalTheme.ACCENT_MUTED : JournalTheme.TEXT_ACCENT) : JournalTheme.TEXT_FAINT;
+        int faded = JournalTheme.withAlpha(JournalTheme.ACCENT_MUTED, 0x80), unreached = JournalTheme.withAlpha(JournalTheme.LINE_STRONG, 0xC0);
+        int rule = earned ? (allReached ? faded : JournalTheme.accent(0xB3)) : unreached;
+        int stem = earned ? (allReached ? faded : JournalTheme.accent(0xD9)) : unreached;
         if (badge) {
             Packets.SyncStatistics.Achievement info = badgeInfo(step.reward());
             ResourceLocation icon = info == null || info.icon() == null ? ResourceLocation.parse("minecraft:gold_nugget") : info.icon();
@@ -635,31 +644,19 @@ public final class ChallengesPage extends BasePage {
     }
 
     private static void thinBar(GuiGraphics g, int bx, int by, int bw, float fraction, boolean good) {
-        thinBar(g, bx, by, bw, fraction, good, good ? 0xFF6F9147 : 0);
+        thinBar(g, bx, by, bw, fraction, good, good ? JournalTheme.GOOD_DEEP : 0);
     }
 
     private static void thinBar(GuiGraphics g, int bx, int by, int bw, float fraction, boolean good, int muteColor) {
         if (bw <= 0) return;
-        g.fill(bx, by, bx + bw, by + 3, JournalTheme.BAR_TRACK);
-        int fill = Math.round(Math.max(0F, Math.min(1F, fraction)) * bw);
-        for (int i = 0; i < fill; i++) {
-            float t = fill <= 1 ? 0 : (float) i / (fill - 1);
-            int color = muteColor != 0 ? muteColor : good ? JournalTheme.TEXT_GOOD : blend(JournalTheme.BAR_FILL_START, JournalTheme.BAR_FILL_END, t);
-            g.fill(bx + i, by, bx + i + 1, by + 3, color);
-        }
+        int from = muteColor != 0 ? muteColor : good ? JournalTheme.TEXT_GOOD : JournalTheme.BAR_FILL_START;
+        int to = muteColor != 0 ? muteColor : good ? JournalTheme.TEXT_GOOD : JournalTheme.BAR_FILL_END;
+        JournalTheme.gradientBar(g, bx, by, bw, 3, fraction, from, to);
     }
 
-    private static int blend(int a, int b, float t) {
-        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
-        int gr = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
-        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
-        return 0xFF000000 | r << 16 | gr << 8 | bl;
-    }
-
-    /** Darken a rectangular area by drawing a semi-transparent black overlay. */
+    /** Dim a reward icon towards the card it sits on. */
     private static void wash(GuiGraphics g, int x, int y, int w, float darkness) {
-        int alpha = (int) (darkness * 255);
-        g.fill(x, y, x + w, y + w, (alpha << 24));
+        g.fill(x, y, x + w, y + w, JournalTheme.cardWash((int) (darkness * 255)));
     }
 
     private boolean inside(int bx, int by, int bw, int bh) {
@@ -675,7 +672,7 @@ public final class ChallengesPage extends BasePage {
 
     private static void washIcon(GuiGraphics g, int ix, int iy, int size, float alpha) {
         g.pose().pushPose(); g.pose().translate(0, 0, 250);
-        g.fill(ix, iy, ix + size, iy + size, ((int) ((1F - alpha) * 200) << 24) | 0x1A140F);
+        g.fill(ix, iy, ix + size, iy + size, JournalTheme.cardWash((int) ((1F - alpha) * 200)));
         g.pose().popPose();
     }
 

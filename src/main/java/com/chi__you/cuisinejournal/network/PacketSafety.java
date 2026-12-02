@@ -13,8 +13,10 @@ public final class PacketSafety {
     }
     private static final Set<ResourceLocation> CLIENT_REQUESTS = Set.of(
             JournalSyncPackets.Request.ID, JournalSyncPackets.TagRequest.ID,
-            JournalFeaturePackets.Track.ID, JournalFeaturePackets.Signature.ID,
-            com.chi__you.cuisinejournal.skills.SkillPackets.Open.ID,
+            TrackingTreePackets.Query.ID, JournalFeaturePackets.Track.ID, JournalFeaturePackets.Signature.ID,
+            com.chi__you.cuisinejournal.skills.SkillPackets.Upgrade.ID,
+            com.chi__you.cuisinejournal.skills.SkillPackets.Downgrade.ID,
+            com.chi__you.cuisinejournal.skills.SkillPackets.Reset.ID,
             com.chi__you.cuisinejournal.food.CuisineFoodInfoPackets.FruitRequest.ID,
             com.chi__you.cuisinejournal.food.CuisineFoodInfoPackets.HostRequest.ID,
             Packets.RequestProfile.ID, Packets.RequestDishDetail.ID,

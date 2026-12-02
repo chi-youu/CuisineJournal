@@ -129,9 +129,9 @@ public final class JournalFeaturesTest {
             p.selectSignature(dish,1);close(.1,SignatureDishService.bonus(p,dish));close(0,SignatureDishService.bonus(p,id("other")));
             close(.28,ProductionQuality.chance(.08+SignatureDishService.bonus(p,dish),true,11,.01));
             config.mastery.enabled=false;close(0,SignatureDishService.bonus(p,dish));
-            config.mastery.enabled=true;p.setSkillsActive(true);p.setSkillBonuses(new net.minecraft.nbt.CompoundTag());
-            check(!SignatureDishService.eligible(p,dish),"lowered skill ceiling pauses signature bonus without deleting selection");
-            check(p.signatureDish().equals(dish),"inactive signature remains selected");
+            check(p.signatureDish().equals(dish),"disabling stars pauses the bonus without clearing the selected dish");
+            config.mastery.enabled=true;
+            close(.1,SignatureDishService.bonus(p,dish));
             var parse=Toml.read("[signatureDish]\nperfectChanceBonus = 0.2\nchangeExperienceLevels = 7\n",ServerConfig.class);parse.validate();
             check(parse.signatureDish.perfectChanceBonus==.2&&parse.signatureDish.changeExperienceLevels==7,"signature bonus and fee configurable");
         }finally{config.mastery.scope=oldScope;config.mastery.enabled=enabled;config.signatureDish.perfectChanceBonus=bonus;field.set(null,old);}

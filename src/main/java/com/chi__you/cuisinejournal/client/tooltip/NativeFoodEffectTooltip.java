@@ -15,7 +15,8 @@ public final class NativeFoodEffectTooltip {
     private NativeFoodEffectTooltip() {}
 
     public static void append(ItemStack stack, List<Component> lines) {
-        if (!stack.isEmpty() && !com.chi__you.cuisinejournal.food.CuisineFoodTooltip.hasPanel(stack)
+        if (!com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(stack)) return;
+        if (!com.chi__you.cuisinejournal.food.CuisineFoodTooltip.hasPanel(stack)
                 && com.chi__you.cuisinejournal.food.DirectFoodHealing.points(stack) > 0) {
             float healing = com.chi__you.cuisinejournal.food.DirectFoodHealing.total(stack, null);
             lines.add(com.chi__you.cuisinejournal.food.tooltip.TooltipText.colored(
@@ -26,7 +27,7 @@ public final class NativeFoodEffectTooltip {
                             com.chi__you.cuisinejournal.food.tooltip.TooltipText.HEALTH))
                     .append(com.chi__you.cuisinejournal.food.tooltip.TooltipText.heart(com.chi__you.cuisinejournal.food.tooltip.TooltipText.HEALTH)));
         }
-        if(stack.isEmpty() || !com.chi__you.cuisinejournal.food.CuisineGameplayRules.nativeEffectsEnabled()) return;
+        if(!com.chi__you.cuisinejournal.food.CuisineGameplayRules.nativeEffectsEnabled()) return;
         var food=stack.getFoodProperties(null);
         if(!CuisineEdibility.isFood(food)) return;
         int insertion=lines.size();

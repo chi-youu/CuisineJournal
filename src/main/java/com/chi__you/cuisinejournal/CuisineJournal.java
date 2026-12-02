@@ -20,7 +20,6 @@ public final class CuisineJournal {
         com.chi__you.foodinteractions.FoodInteractionRecipes.register(false);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, CuisineFoodConfig.SPEC);
         CuisineJournalBootstrap.initialize();
-        com.chi__you.cuisinejournal.skills.SkillsIntegration.install();
         ForgeNetwork.register();
         if (net.minecraftforge.fml.ModList.get().isLoaded("jeed")) {
             com.chi__you.cuisinejournal.compat.jeed.CuisineJeedCompat.register();

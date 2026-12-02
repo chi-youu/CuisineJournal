@@ -59,7 +59,7 @@ public final class VanillaNutritionHud {
         } finally { graphics.setColor(1,1,1,1); com.mojang.blaze3d.systems.RenderSystem.disableBlend(); }
         gui.rightHeight += Math.max(0, rows-1)*10;
         int y=barY-Math.max(1,rows)*10-2;
-        if(skills!=null&&skills.active()&&skills.shield()>0&&client.screen==null){
+        if(skills!=null&&skills.shield()>0&&client.screen==null){
             String text=String.format(java.util.Locale.ROOT,"%.1f",skills.shield()/2);
             graphics.renderFakeItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD),right-38,y-4);
             graphics.drawString(client.font,text,right-client.font.width(text),y,0xFFD4EAF4,true);

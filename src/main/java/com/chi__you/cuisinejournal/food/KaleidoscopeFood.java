@@ -1,6 +1,7 @@
 package com.chi__you.cuisinejournal.food;
 
 import com.chi__you.cuisinejournal.compat.HostReflection;
+import java.util.function.BiConsumer;
 
 import com.chi__you.cuisinejournal.culinary.MealStamp;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -104,21 +105,36 @@ public final class KaleidoscopeFood {
         }catch(ReflectiveOperationException|LinkageError ignored){}
         return List.of();
     }
-    public static List<MobEffectInstance> effects(ItemStack stack,boolean guaranteed){
-        List<MobEffectInstance> result=new ArrayList<>();
-        if(com.chi__you.cuisinejournal.compat.HostClasses.matches(stack.getItem(),COOKERY+"TeacupItem")){
-            Object raw=HostReflection.field(stack.getItem(),"effects");
-            if(raw instanceof List<?> list)for(Object value:list)if(value instanceof com.mojang.datafixers.util.Pair<?,?> pair
-                    &&pair.getFirst() instanceof java.util.function.Supplier<?> supplier&&pair.getSecond() instanceof Number chance
-                    &&chance.floatValue()>0&&(!guaranteed||chance.floatValue()>=1)&&supplier.get() instanceof MobEffectInstance effect)result.add(new MobEffectInstance(effect));
-        }else for(Object row:effectRows(stack)){
-            Object chance=HostReflection.invoke(row,"probability"),effect=HostReflection.invoke(row,"effect");
-            Object seconds=HostReflection.invoke(row,"duration"),level=HostReflection.invoke(row,"amplifier");
-            if(chance instanceof Number p&&p.floatValue()>0&&(!guaranteed||p.floatValue()>=1)&&effect instanceof MobEffect mob&&seconds instanceof Number duration&&level instanceof Number amplifier)
-                result.add(new MobEffectInstance(mob,Math.max(1,duration.intValue()*20),amplifier.intValue()));
-        }
+    public static List<MobEffectInstance> effects(ItemStack stack, boolean guaranteed) {
+        List<MobEffectInstance> result = new ArrayList<>();
+        collectEffects(stack, guaranteed, (effect, chance) -> result.add(effect));
         return result;
     }
+
+    /** Retain host probabilities for journal rows, applying the usual guaranteed-only filter for existing callers. */
+    public static void collectEffects(ItemStack stack, boolean guaranteed, BiConsumer<MobEffectInstance, Float> consumer) {
+        if (com.chi__you.cuisinejournal.compat.HostClasses.matches(stack.getItem(), COOKERY + "TeacupItem")) {
+            Object raw = HostReflection.field(stack.getItem(), "effects");
+            if (raw instanceof List<?> list) for (Object value : list) {
+                if (value instanceof com.mojang.datafixers.util.Pair<?, ?> pair
+                        && pair.getFirst() instanceof java.util.function.Supplier<?> supplier
+                        && pair.getSecond() instanceof Number chance && chance.floatValue() > 0
+                        && (!guaranteed || chance.floatValue() >= 1) && supplier.get() instanceof MobEffectInstance effect) {
+                    consumer.accept(new MobEffectInstance(effect), chance.floatValue());
+                }
+            }
+            return;
+        }
+        for (Object row : effectRows(stack)) {
+            Object chance = HostReflection.invoke(row, "probability"), effect = HostReflection.invoke(row, "effect");
+            Object seconds = HostReflection.invoke(row, "duration"), level = HostReflection.invoke(row, "amplifier");
+            if (chance instanceof Number p && p.floatValue() > 0 && (!guaranteed || p.floatValue() >= 1)
+                    && effect instanceof MobEffect mob && seconds instanceof Number duration && level instanceof Number amplifier) {
+                consumer.accept(new MobEffectInstance(mob, Math.max(1, duration.intValue() * 20), amplifier.intValue()), p.floatValue());
+            }
+        }
+    }
+
     public static boolean useAllowed(net.minecraft.world.entity.player.Player player,ItemStack stack) {
         return !CuisineFoodRuntime.activeForCurrentThread()||(player.level().isClientSide?CuisineFoodClientState.canConsume(stack)
                 :player instanceof ServerPlayer server&&CuisineFoodService.canConsume(server,stack));

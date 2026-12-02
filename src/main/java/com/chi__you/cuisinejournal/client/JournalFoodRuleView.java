@@ -6,8 +6,8 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Reads the current packet on each query; reconnects never retain a previous world's rules. */
 public final class JournalFoodRuleView implements ClientFoodRuleView {
-    public com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills() { return ClientJournalState.skills(); }
-    public boolean flavors() { var value=ClientJournalState.rules();return value==null||value.flavorsEnabled(); }
+    public com.chi__you.cuisinejournal.skills.SkillPackets.SyncState skills() { return ClientJournalState.skills(); }
+    public boolean flavors() { var value=ClientJournalState.rules();return stars()&&(value==null||value.flavorsEnabled()); }
     public boolean nutrition() { var value=ClientJournalState.rules();return value==null||value.nutritionDisplayEnabled(); }
     public boolean stars() { var value=ClientJournalState.rules();return value==null||value.starsEnabled(); }
     public boolean nativeEffects() { var value=ClientJournalState.rules();return value==null||value.foodEffectsEnabled(); }

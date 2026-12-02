@@ -35,6 +35,14 @@ public final class JournalText {
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 
+    /** Placed-food adapters also expose per-bite properties on non-consumable items. */
+    public static boolean canConsumeInHand(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        var animation = stack.getUseAnimation();
+        return animation == net.minecraft.world.item.UseAnim.EAT
+                || animation == net.minecraft.world.item.UseAnim.DRINK;
+    }
+
     /**
      * The item's full tooltip, exactly as inventories show it (name, effects, mod tooltips,
      * cuisine panel), with optional journal-only lines appended underneath.
@@ -45,7 +53,7 @@ public final class JournalText {
         if (stack.isEmpty()) {
             java.util.List<Component> lines = new java.util.ArrayList<>();
             lines.add(nameOf(id));
-            if (extra != null) lines.addAll(extra);
+            if (extra != null) lines.addAll(JournalTheme.tip(extra));
             g.renderComponentTooltip(font, lines, mx, my);
             return;
         }
@@ -63,7 +71,7 @@ public final class JournalText {
         }
         java.util.List<Component> lines = new java.util.ArrayList<>(
                 net.minecraft.client.gui.screens.Screen.getTooltipFromItem(net.minecraft.client.Minecraft.getInstance(), stack));
-        if (extra != null) lines.addAll(extra);
+        if (extra != null) lines.addAll(JournalTheme.tip(extra));
         g.renderTooltip(font, lines, stack.getTooltipImage(), stack, mx, my);
     }
 

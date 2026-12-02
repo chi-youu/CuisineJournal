@@ -231,7 +231,6 @@
   "client": [
     "client.JournalAdvancementToastMixin",
     "client.FancyJournalToastMixin",
-    "client.JournalSkillsReturnMixin",
     "client.TwilightOverflowHudMixin",
     "client.TwilightAppleSkinOverflowMixin",
     "client.UnificationCreativeTabsAccessor",

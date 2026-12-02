@@ -1,6 +1,8 @@
 package com.chi__you.cuisinejournal.client.journal;
 
 import com.chi__you.cuisinejournal.client.ClientJournalState;
+import com.chi__you.cuisinejournal.client.hud.CookingExperienceHud;
+import com.chi__you.cuisinejournal.client.hud.SidePanelLayout;
 import com.chi__you.cuisinejournal.food.CuisineFoodQuality;
 import com.chi__you.cuisinejournal.client.FlavorClientState;
 import com.chi__you.cuisinejournal.config.ClientConfig;
@@ -38,7 +40,6 @@ import java.util.List;
 public final class StatsSidePanel {
 
     private static final int WIDTH = 130;
-    private static final int GAP = 6;
     private static final int PADDING = 6;
     private static final int HEAD = 16;
     private static final float SMALL = 0.75F;
@@ -46,24 +47,45 @@ public final class StatsSidePanel {
     private StatsSidePanel() {
     }
 
-    /**
-     * @param guiLeft/guiTop/guiWidth the container GUI's box, in screen pixels
-     * @param screenWidth/screenHeight the window, in the same scaled pixels
-     */
-    public static void render(GuiGraphics graphics, int guiLeft, int guiTop, int guiWidth,
+    public static void render(GuiGraphics graphics, int guiLeft, int guiTop, int guiWidth, int guiHeight,
                               int screenWidth, int screenHeight, AbstractContainerMenu menu) {
-        Rect2i area = extraArea(menu, guiLeft, guiTop, guiWidth, screenWidth, screenHeight);
-        if (area == null) return;
+        if (!visible(menu) || screenWidth <= 0 || screenHeight <= 0) return;
         ItemStack focus = focusedDish(menu);
+        var container = new SidePanelLayout.Box(guiLeft, guiTop, guiWidth, guiHeight);
+        drawAt(graphics, placement(container, screenWidth, screenHeight, focus), focus, ClientJournalState.menuMethod());
+    }
+
+    public static CookingExperienceHud.Preview renderPreview(GuiGraphics graphics, SidePanelLayout.Box container,
+                                                             int screenWidth, int screenHeight) {
+        var placement = placement(container, screenWidth, screenHeight, ItemStack.EMPTY);
+        drawAt(graphics, placement, ItemStack.EMPTY, null);
+        return new CookingExperienceHud.Preview(placement.position(), placement.scale());
+    }
+
+    private static void drawAt(GuiGraphics graphics, SidePanelLayout.Placement placement, ItemStack focus, ResourceLocation method) {
+        var p = placement.position();
+        float scale = placement.scale();
+        Rect2i area = screenArea(placement);
+        graphics.enableScissor(area.getX(), area.getY(), area.getX() + area.getWidth(), area.getY() + area.getHeight());
+        graphics.pose().pushPose();
+        graphics.pose().scale(scale, scale, 1F);
+        graphics.pose().translate(p.x(), p.y(), 0);
+        try {
+            draw(graphics, focus, method, p.height());
+        } finally {
+            graphics.pose().popPose();
+            graphics.disableScissor();
+        }
+    }
+
+    private static void draw(GuiGraphics graphics, ItemStack focus, ResourceLocation method, int height) {
         Font font = Minecraft.getInstance().font;
-        int x = area.getX(), y = area.getY(), height = area.getHeight();
+        JournalTheme.panel(graphics, 0, 0, WIDTH, height);
+        int left = PADDING;
+        int right = WIDTH - PADDING;
+        int cursorY = PADDING;
 
-        JournalTheme.panel(graphics, x, y, WIDTH, height);
-        int left = x + PADDING;
-        int right = x + WIDTH - PADDING;
-        int cursorY = y + PADDING;
-
-        cursorY = renderHeader(graphics, font, left, right, cursorY);
+        cursorY = renderHeader(graphics, font, left, right, cursorY, method);
         if (!focus.isEmpty()) {
             JournalTheme.divider(graphics, left, cursorY + 2, right - left);
             cursorY = renderDish(graphics, font, left, right, cursorY + 6, focus);
@@ -74,27 +96,28 @@ public final class StatsSidePanel {
 
     /** The rectangle reported to JEI as an area it must leave unobstructed. */
     public static Rect2i extraArea(AbstractContainerMenu menu, int guiLeft, int guiTop,
-                                   int guiWidth, int screenWidth, int screenHeight) {
-        ClientConfig config = ConfigManager.client();
-        if (config.journal.sidePanel == ClientConfig.SidePanel.OFF
-                || !ClientJournalState.isCatalogueComplete()
-                || isPersonalScreen(menu)) {
-            return null;
-        }
-        if (config.journal.sidePanel == ClientConfig.SidePanel.CULINARY
-                && !ClientJournalState.isMenuCulinary()
-                && !isVanillaCookingMenu(menu)) {
-            return null;
-        }
-        ItemStack focus = focusedDish(menu);
-        int height = measure(focus);
-        int x = guiLeft + guiWidth + GAP;
-        if (x + WIDTH > screenWidth) {
-            int onLeft = guiLeft - WIDTH - GAP;
-            x = onLeft >= 0 ? onLeft : Math.max(0, screenWidth - WIDTH);
-        }
-        int y = Math.max(0, Math.min(guiTop, screenHeight - height));
-        return new Rect2i(x, y, WIDTH, height);
+                                   int guiWidth, int guiHeight, int screenWidth, int screenHeight) {
+        if (!visible(menu) || screenWidth <= 0 || screenHeight <= 0) return null;
+        var container = new SidePanelLayout.Box(guiLeft, guiTop, guiWidth, guiHeight);
+        return screenArea(placement(container, screenWidth, screenHeight, focusedDish(menu)));
+    }
+
+    private static boolean visible(AbstractContainerMenu menu) {
+        return menu != null && ConfigManager.client().journal.sidePanel != ClientConfig.SidePanel.OFF
+                && ClientJournalState.isCatalogueComplete() && !isPersonalScreen(menu)
+                && ClientJournalState.isMenuCulinary(menu.containerId);
+    }
+
+    private static SidePanelLayout.Placement placement(SidePanelLayout.Box container, int sw, int sh, ItemStack focus) {
+        return SidePanelLayout.place(ConfigManager.client().sidePanelHud, container, sw, sh, WIDTH, measure(focus));
+    }
+
+    private static Rect2i screenArea(SidePanelLayout.Placement placement) {
+        var p = placement.position();
+        float scale = placement.scale();
+        int left = (int) Math.floor(p.x() * scale), top = (int) Math.floor(p.y() * scale);
+        return new Rect2i(left, top, (int) Math.ceil((p.x() + p.width()) * scale) - left,
+                (int) Math.ceil((p.y() + p.height()) * scale) - top);
     }
 
     /** Height is computed up front, with the same steps the renderer takes, so nothing clips. */
@@ -122,8 +145,7 @@ public final class StatsSidePanel {
     // ------------------------------------------------------------------ header
 
     /** Station icon and name (the panel's title), level on the right, then a thin XP bar. */
-    private static int renderHeader(GuiGraphics graphics, Font font, int left, int right, int cursorY) {
-        ResourceLocation method = ClientJournalState.menuMethod();
+    private static int renderHeader(GuiGraphics graphics, Font font, int left, int right, int cursorY, ResourceLocation method) {
         ItemStack station = JournalText.station(method);
         Component level = Component.literal("Lv." + ClientJournalState.cookingLevel());
         int levelWidth = font.width(level);
@@ -167,8 +189,7 @@ public final class StatsSidePanel {
             Component tag = Component.translatable("cuisinejournal.panel.new");
             int tagWidth = font.width(tag) + 6;
             int tagX = right - tagWidth;
-            graphics.fill(tagX, cursorY + 2, right, cursorY + 14, 0x1FE8A93C);
-            JournalTheme.border(graphics, tagX, cursorY + 2, tagWidth, 12, 0x80E8A93C);
+            JournalTheme.tag(graphics, tagX, cursorY + 2, tagWidth, 12, JournalTheme.TEXT_ACCENT);
             graphics.drawString(font, tag, tagX + 3, cursorY + 4, JournalTheme.TEXT_ACCENT, false);
             nameRight = tagX - 4;
         }
@@ -190,8 +211,8 @@ public final class StatsSidePanel {
             int filled = rank.ordinal();
             int starX = left;
             for (int i = 0; i < MasteryRank.highestIndex(); i++) {
-                graphics.drawString(font, TooltipText.star(i < filled ? JournalTheme.TEXT_ACCENT : 0x4A3E33), starX, cursorY,
-                        0xFFFFFFFF, false);
+                graphics.drawString(font, TooltipText.star(i < filled ? JournalTheme.TEXT_ACCENT : JournalTheme.STAR_EMPTY), starX, cursorY,
+                        JournalTheme.TEXT, false);
                 starX += 9;
             }
             Component rankName = Component.translatable(rank.translationKey());
@@ -286,9 +307,7 @@ public final class StatsSidePanel {
 
     /** 3px bar without a frame, like the journal sidebar's player card. */
     private static void thinBar(GuiGraphics graphics, int x, int y, int width, float fraction) {
-        graphics.fill(x, y, x + width, y + 3, JournalTheme.BAR_TRACK);
-        int filled = Math.round(Math.max(0F, Math.min(1F, fraction)) * width);
-        if (filled > 0) graphics.fillGradient(x, y, x + filled, y + 3, JournalTheme.BAR_FILL_START, JournalTheme.BAR_FILL_END);
+        JournalTheme.bar(graphics, x, y, width, 3, fraction, false);
     }
 
     private static void small(GuiGraphics graphics, Font font, Component text, int x, int y, int colour) {
@@ -324,12 +343,6 @@ public final class StatsSidePanel {
         // recognised by the screen instead.
         return Minecraft.getInstance().screen
                 instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-    }
-
-    /** Cooking surfaces recognisable from the menu class alone. */
-    private static boolean isVanillaCookingMenu(AbstractContainerMenu menu) {
-        return menu instanceof net.minecraft.world.inventory.CraftingMenu
-                || menu instanceof net.minecraft.world.inventory.AbstractFurnaceMenu;
     }
 
     /**

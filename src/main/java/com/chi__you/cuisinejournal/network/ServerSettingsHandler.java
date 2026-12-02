@@ -45,7 +45,8 @@ public final class ServerSettingsHandler {
                 config.nutritionDisplay.enabled, manual, star, config.discovery.mode.name(), config.discovery.shared.name(),
                 config.discovery.hideUndiscoveredDetails,
                 config.compatibility.unifiedMode,
-                KaleidoscopeUnificationCompat.installed(), unificationBusy());
+                KaleidoscopeUnificationCompat.installed(), unificationBusy(), config.skills.enabled,
+                config.skills.levelPassiveEnabled, config.skills.experimentalFeatures);
     }
 
     public static void send(ServerPlayer player) {
@@ -93,7 +94,11 @@ public final class ServerSettingsHandler {
                     if (value.equals(valheim ? "valheim" : "vanilla")) { send(player); return; }
                     CuisineJournalServer.setFoodSystem(value);
                 }
-                case FLAVORS -> { config.flavors.enabled = Boolean.parseBoolean(value); rebuild = true; }
+                case FLAVORS -> {
+                    if (!config.mastery.enabled) { send(player); return; }
+                    config.flavors.enabled = Boolean.parseBoolean(value);
+                    rebuild = true;
+                }
                 case POTIONS -> {
                     config.foodEffects.enabled = Boolean.parseBoolean(value);
                     if(config.foodEffects.enabled) {
@@ -103,7 +108,11 @@ public final class ServerSettingsHandler {
                     rebuild = true;
                 }
                 case NUTRITION -> config.nutritionDisplay.enabled = Boolean.parseBoolean(value);
-                case RESET_FLAVORS -> { config.flavors.enabled = valheim; rebuild = true; }
+                case RESET_FLAVORS -> {
+                    if (!config.mastery.enabled) { send(player); return; }
+                    config.flavors.enabled = valheim;
+                    rebuild = true;
+                }
                 case RESET_POTIONS -> {
                     config.foodEffects.enabled = true;
                     if(config.foodEffects.enabled) {
@@ -120,6 +129,9 @@ public final class ServerSettingsHandler {
                     if (mode != 0) config.mastery.scope = mode == 2 ? ConfigEnums.MasteryScope.DISH : ConfigEnums.MasteryScope.SUBCATEGORY;
                     rebuild = true;
                 }
+                case SKILLS_ENABLED -> config.skills.enabled = settingFlag(value);
+                case LEVEL_PASSIVE_ENABLED -> config.skills.levelPassiveEnabled = settingFlag(value);
+                case EXPERIMENTAL_FEATURES -> config.skills.experimentalFeatures = settingFlag(value);
                 case DISCOVERY -> config.discovery.mode = editableDiscoveryMode(value);
                 case SHARING -> config.discovery.shared = ConfigEnums.SharedDiscovery.valueOf(value);
                 case HIDE_UNDISCOVERED -> config.discovery.hideUndiscoveredDetails = Boolean.parseBoolean(value);
@@ -147,8 +159,24 @@ public final class ServerSettingsHandler {
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Setting reload failed; previous settings restored"));
             CuisineJournalLog.LOGGER.error("Setting reload failed",failure);send(player);return;
         }
-        broadcast(player);
+        if (request.key() == Packets.SetServerSetting.Key.SKILLS_ENABLED
+                || request.key() == Packets.SetServerSetting.Key.LEVEL_PASSIVE_ENABLED
+                || request.key() == Packets.SetServerSetting.Key.EXPERIMENTAL_FEATURES) {
+            CatalogueObservers.forEach("skill settings", player.server.getPlayerList().getPlayers(),
+                    com.chi__you.cuisinejournal.skills.SkillsIntegration::reconcile);
+        } else if (request.key() == Packets.SetServerSetting.Key.DISCOVERY) {
+            player.server.getPlayerList().getPlayers().forEach(com.chi__you.cuisinejournal.skills.SkillsIntegration::requestSync);
+        }
+        broadcast(player, previous.discovery.hideUndiscoveredDetails != config.discovery.hideUndiscoveredDetails);
     }
+    private static boolean settingFlag(String value) {
+        return switch (value) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new IllegalArgumentException(value);
+        };
+    }
+
     private static void restoreNative(boolean previous,Throwable original){
         var setting=com.chi__you.cuisinejournal.food.CuisineFoodConfig.PRESERVE_NATIVE_EFFECTS;
         if(setting.get()==previous)return;
@@ -221,11 +249,16 @@ public final class ServerSettingsHandler {
 
     /** Everyone gets the new rules (and, after a rebuild, the rest follows from it). */
     private static void broadcast(ServerPlayer source) {
+        broadcast(source, false);
+    }
+
+    private static void broadcast(ServerPlayer source, boolean visibilityChanged) {
         CatalogueObservers.forEach("settings broadcast", source.server.getPlayerList().getPlayers(), player -> {
             ServerPacketHandler.sendRules(player);
             com.chi__you.cuisinejournal.food.CuisineFoodSync.send(player);
             send(player);
             if (player == source) ServerPacketHandler.sendEverything(player);
+            else if (visibilityChanged) JournalFeatureHandler.send(player);
         });
     }
 }

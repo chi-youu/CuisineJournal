@@ -63,7 +63,7 @@ public final class FoodModeDefaultsTest {
             buffer=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
             try {
                 var settings=new Packets.SyncServerSettings(true,"valheim",false,true,false,false,0,1,
-                        "COOK_RECIPE","PERSONAL",false,unified,installed,busy);
+                        "COOK_OR_EAT","PERSONAL",false,unified,installed,busy,installed,busy,unified);
                 settings.write(buffer);
                 check(Packets.SyncServerSettings.read(buffer).equals(settings)&&buffer.readableBytes()==0,
                         "server setting preserves unified mode and optional mod presence");

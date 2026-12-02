@@ -106,17 +106,18 @@ public final class JournalMenu {
         for (Item item : items) {
             if (item.isSeparator()) {
                 int lineY = rowY + SEPARATOR / 2;
-                graphics.fill(bounds.x + 5, lineY, bounds.x + bounds.width - 5, lineY + 1, 0xFF3A2C1F);
+                graphics.fill(bounds.x + 5, lineY, bounds.x + bounds.width - 5, lineY + 1, JournalTheme.LINE);
                 rowY += SEPARATOR;
                 continue;
             }
             boolean hovered = inside(mouseX, mouseY, bounds.x, rowY, bounds.width, ROW);
             if (hovered && !item.enabled() && item.disabledTip() != null) tip = item.disabledTip();
             if (hovered && item.enabled()) {
-                graphics.fill(bounds.x + 2, rowY, bounds.x + bounds.width - 2, rowY + ROW,
-                        item.danger() ? JournalTheme.DANGER_FILL : 0x1AFFE9C7);
+                JournalTheme.rounded(graphics, bounds.x + 2, rowY, bounds.width - 4, ROW,
+                        item.danger() ? JournalTheme.DANGER_FILL : JournalTheme.hover(0x1A));
             }
-            int color = !item.enabled() ? 0xFF4E443A : item.danger() ? JournalTheme.DANGER : JournalTheme.TEXT_DIM;
+            int color = !item.enabled() ? JournalTheme.TEXT_DISABLED : item.danger() ? JournalTheme.DANGER
+                    : hovered ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
             PixelIcons.drawCentered(graphics, item.icon(), bounds.x + ICON_X, rowY, 11, ROW, color);
             graphics.drawString(font, item.label(), bounds.x + TEXT_X, rowY + (ROW - font.lineHeight) / 2 + 1, color, false);
             rowY += ROW;

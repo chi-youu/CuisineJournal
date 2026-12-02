@@ -316,7 +316,7 @@ public final class FlavorLibraryModal extends JournalModal {
         g.pose().pushPose();
         g.pose().translate(0, scroll, 0);
         renderList(g, bx, body.y, body.height, mx, my - scroll, scroll);
-        g.fill(bx + LIST_W + 2, body.y, bx + LIST_W + 3, body.y + body.height, 0x33FFE9C7);
+        g.fill(bx + LIST_W + 2, body.y, bx + LIST_W + 3, body.y + body.height, JournalTheme.LINE);
         g.pose().popPose();
         int rx = bx + LIST_W + 6, rw = bw - LIST_W - 6;
         int end;
@@ -346,7 +346,7 @@ public final class FlavorLibraryModal extends JournalModal {
             }
         }
         cy += 2;
-        g.fill(bx, cy, bx + LIST_W, cy + 1, 0x33FFE9C7);
+        g.fill(bx, cy, bx + LIST_W, cy + 1, JournalTheme.DIVIDER);
         cy += 3;
         int listTop = cy, bottom = top + height;
         listViewport = Math.max(0, bottom - listTop);
@@ -377,7 +377,7 @@ public final class FlavorLibraryModal extends JournalModal {
                 if (row instanceof String group) {
                     boolean folded = FOLDED.contains(group);
                     int count = group.isEmpty() ? loose.size() : grouped.get(group).size();
-                    if (hover) g.fill(bx, ry, bx + rowW, ry + ROW, 0x14FFE9C7);
+                    if (hover) JournalTheme.hoverRow(g, bx, ry, rowW, ROW);
                     g.drawString(font, folded ? "\u25b8" : "\u25be", bx + 2, ry + 2, hover ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT, false);
                     String label = group.isEmpty() ? Component.translatable("cuisinejournal.flavor.library.ungrouped").getString() : group;
                     String n = Integer.toString(count);
@@ -392,8 +392,8 @@ public final class FlavorLibraryModal extends JournalModal {
                     // Flavors inside a group are indented under its header.
                     int indent = entry.preset().group().isEmpty() && grouped.isEmpty() ? 0 : 6;
                     boolean on = !creating && entry.preset().id().equals(selectedId);
-                    if (on) { g.fill(bx, ry, bx + rowW, ry + ROW, 0x29E8A93C); g.fill(bx, ry, bx + 2, ry + ROW, JournalTheme.TEXT_ACCENT); }
-                    else if (hover) g.fill(bx, ry, bx + rowW, ry + ROW, 0x14FFE9C7);
+                    if (on) JournalTheme.selectedRow(g, bx, ry, rowW, ROW);
+                    else if (hover) JournalTheme.hoverRow(g, bx, ry, rowW, ROW);
                     FlavorUi.icon(g, entry.preset(), bx + 4 + indent, ry + 1, 10);
                     int color = !entry.preset().enabled() ? JournalTheme.TEXT_FAINT : on ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT;
                     String mark = entry.origin() == 1 ? "•" : entry.origin() == 2 ? "+" : "";
@@ -410,10 +410,9 @@ public final class FlavorLibraryModal extends JournalModal {
         g.disableScissor();
         if (overflow) {
             int trackX = bx + LIST_W - 2;
-            g.fill(trackX, listTop, trackX + 2, bottom, 0x662A2018);
             int thumb = Math.max(8, listViewport * listViewport / Math.max(1, listContent));
             int thumbY = listTop + (listViewport - thumb) * listScroll / Math.max(1, listContent - listViewport);
-            g.fill(trackX, thumbY, trackX + 2, thumbY + thumb, JournalTheme.TEXT_FAINT);
+            JournalTheme.scrollbar(g, trackX, listTop, 2, bottom - listTop, thumbY, thumb, false);
         }
     }
 
@@ -424,7 +423,7 @@ public final class FlavorLibraryModal extends JournalModal {
 
     private int linkRow(GuiGraphics g, int x, int y, int mx, int my, int scroll, Component text, int color, Runnable action) {
         boolean hover = mx >= x && mx < x + LIST_W && my >= y && my < y + ROW;
-        if (hover) g.fill(x, y, x + LIST_W, y + ROW, 0x14FFE9C7);
+        if (hover) JournalTheme.hoverRow(g, x, y, LIST_W, ROW);
         g.drawString(font, font.plainSubstrByWidth(text.getString(), LIST_W - 4), x + 3, y + 2, hover ? JournalTheme.TEXT : color, false);
         hits.add(new Hit(x, y + scroll, LIST_W, ROW, action));
         return y + ROW;
@@ -444,8 +443,7 @@ public final class FlavorLibraryModal extends JournalModal {
         int right = x + w;
         // Icon + name
         boolean iconHover = mx >= x && mx < x + 14 && my >= y && my < y + 14;
-        g.fill(x, y, x + 14, y + 14, 0xFF0A0705);
-        JournalTheme.border(g, x, y, 14, 14, iconHover ? JournalTheme.TEXT_DIM : 0xFF4A3A2A);
+        JournalTheme.box(g, x, y, 14, 14, JournalTheme.INSET, iconHover ? JournalTheme.LINE_HOVER : JournalTheme.LINE_STRONG);
         FlavorUi.icon(g, previewPreset(), x + 1, y + 1, 12);
         hits.add(new Hit(x, y, 14, 14, () -> {
             mode = Mode.ICON;
@@ -472,8 +470,7 @@ public final class FlavorLibraryModal extends JournalModal {
             int tw = font.width(label) + 6;
             boolean on = i == stage;
             boolean hover = mx >= tx && mx < tx + tw && my >= y && my < y + 11;
-            g.fill(tx, y, tx + tw, y + 11, on ? 0x33E8A93C : hover ? 0x14FFE9C7 : 0);
-            JournalTheme.border(g, tx, y, tw, 11, on ? JournalTheme.TEXT_ACCENT : 0xFF3A2C1F);
+            JournalTheme.chip(g, tx, y, tw, 11, on, hover, JournalTheme.TEXT_ACCENT);
             g.drawString(font, label, tx + 3, y + 2, on ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_DIM, false);
             int index = i;
             hits.add(new Hit(tx, y, tw, 11, () -> { stage = index; group = targetGroup(stages.get(stage).effectTarget); }));
@@ -481,7 +478,7 @@ public final class FlavorLibraryModal extends JournalModal {
         }
         if (stages.size() < 6) {
             boolean hover = mx >= tx && mx < tx + 11 && my >= y && my < y + 11;
-            JournalTheme.border(g, tx, y, 11, 11, hover ? JournalTheme.TEXT_ACCENT : 0xFF3A2C1F);
+            JournalTheme.outline(g, tx, y, 11, 11, hover ? JournalTheme.TEXT_ACCENT : JournalTheme.LINE_STRONG);
             g.drawString(font, "+", tx + 3, y + 2, JournalTheme.TEXT_ACCENT, false);
             hits.add(new Hit(tx, y, 11, 11, this::addStage));
         }
@@ -545,7 +542,7 @@ public final class FlavorLibraryModal extends JournalModal {
                 ax -= 4;
             }
             int lineX = x + font.width(title) + 4;
-            if (ax > lineX) g.fill(lineX, y + 4, ax, y + 5, 0x33FFE9C7);
+            if (ax > lineX) g.fill(lineX, y + 4, ax, y + 5, JournalTheme.DIVIDER);
             y += 12;
         }
         if (current.effects.isEmpty() && current.effectLevelBonuses.isEmpty()) {
@@ -559,8 +556,8 @@ public final class FlavorLibraryModal extends JournalModal {
             Component effectName = FlavorUi.effectName(e.id);
             int nameW = Math.min(64, font.width(effectName) + 10);
             boolean hover = mx >= ex && mx < ex + nameW && my >= y && my < y + 11;
-            g.fill(ex, y, ex + nameW, y + 11, hover ? 0x21FFE9C7 : 0x26000000);
-            JournalTheme.border(g, ex, y, nameW, 11, 0xFF3A2C1F);
+            JournalTheme.box(g, ex, y, nameW, 11, hover ? JournalTheme.SURFACE_HIGH : JournalTheme.SURFACE,
+                    hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE_STRONG);
             g.drawString(font, font.plainSubstrByWidth(effectName.getString(), nameW - 9), ex + 2, y + 2, JournalTheme.TEXT, false);
             g.drawString(font, "▾", ex + nameW - 7, y + 2, JournalTheme.TEXT_FAINT, false);
             int index = i;
@@ -585,8 +582,8 @@ public final class FlavorLibraryModal extends JournalModal {
             Component effectName = FlavorUi.effectName(bonus.id());
             int nameW = Math.min(64, font.width(effectName) + 10);
             boolean hover = mx >= ex && mx < ex + nameW && my >= y && my < y + 11;
-            g.fill(ex, y, ex + nameW, y + 11, hover ? 0x21FFE9C7 : 0x26000000);
-            JournalTheme.border(g, ex, y, nameW, 11, (JournalTheme.ADJUSTED & 0x00FFFFFF) | 0x80000000);
+            JournalTheme.box(g, ex, y, nameW, 11, hover ? JournalTheme.SURFACE_HIGH : JournalTheme.SURFACE,
+                    JournalTheme.adjusted(hover ? 0xCC : 0x80));
             g.drawString(font, font.plainSubstrByWidth(effectName.getString(), nameW - 9), ex + 2, y + 2, JournalTheme.TEXT, false);
             g.drawString(font, "▾", ex + nameW - 7, y + 2, JournalTheme.TEXT_FAINT, false);
             int index = i;
@@ -621,8 +618,7 @@ public final class FlavorLibraryModal extends JournalModal {
             boolean changed = java.util.Arrays.stream(GROUP_FIELDS[i]).anyMatch(f -> Math.abs(groupValues[f]) > 1e-9);
             boolean on = group == i;
             boolean hover = mx >= gx && mx < gx + gw && my >= y && my < y + 11;
-            g.fill(gx, y, gx + gw, y + 11, on ? 0x33E8A93C : hover ? 0x14FFE9C7 : 0);
-            JournalTheme.border(g, gx, y, gw, 11, on ? JournalTheme.TEXT_ACCENT : 0xFF3A2C1F);
+            JournalTheme.chip(g, gx, y, gw, 11, on, hover, JournalTheme.TEXT_ACCENT);
             g.drawString(font, label, gx + (gw - font.width(label) + 1) / 2, y + 2, on ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_DIM, false);
             if (changed) g.fill(gx + gw - 4, y + 2, gx + gw - 2, y + 4, JournalTheme.TEXT_ACCENT);
             int index = i;
@@ -714,9 +710,9 @@ public final class FlavorLibraryModal extends JournalModal {
     private int smallButton(GuiGraphics g, int right, int y, Component label, boolean primary, int mx, int my, Runnable action) {
         int w = font.width(label) + 10, x = right - w;
         boolean hover = mx >= x && mx < right && my >= y && my < y + 12;
-        g.fill(x, y, right, y + 12, primary ? (hover ? 0xFF6B4A1C : 0xFF4A3418) : (hover ? 0xFF2A2018 : 0xFF1B140E));
-        JournalTheme.border(g, x, y, w, 12, primary ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER);
-        g.drawString(font, label, x + 5, y + 2, primary ? JournalTheme.TEXT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
+        JournalTheme.Button kind = primary ? JournalTheme.Button.PRIMARY : JournalTheme.Button.NORMAL;
+        JournalTheme.button(g, x, y, w, 12, kind, hover, false, true);
+        g.drawString(font, label, x + 5, y + 2, JournalTheme.buttonText(kind, hover, true), false);
         hits.add(new Hit(x, y, w, 12, action));
         return x;
     }
@@ -739,7 +735,8 @@ public final class FlavorLibraryModal extends JournalModal {
         for (ResourceLocation id : ids) {
             boolean hover = mx >= x && mx < x + w && my >= y && my < y + 11;
             boolean on = id.equals(com.chi__you.cuisinejournal.food.CuisineEffectIds.resolve(currentId));
-            if (on || hover) g.fill(x, y, x + w, y + 11, on ? 0x29E8A93C : 0x14FFE9C7);
+            if (on) JournalTheme.selectedRow(g, x, y, w, 11);
+            else if (hover) JournalTheme.hoverRow(g, x, y, w, 11);
             MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
             FlavorUi.effectIcon(g, effect, x + 1, y + 1, 9);
             g.drawString(font, font.plainSubstrByWidth(FlavorUi.effectName(id).getString(), w - 14), x + 12, y + 2,
@@ -766,8 +763,7 @@ public final class FlavorLibraryModal extends JournalModal {
     private void field(GuiGraphics g, EditBox box, int x, int y, int w, Component hint, int mx, int my) {
         JournalSearchField.bounds(box, x, y, w, 12);
         boolean focused = box.isFocused();
-        g.fill(x, y, x + w, y + 12, focused ? 0xFF050302 : 0xFF0A0705);
-        JournalTheme.border(g, x, y, w, 12, focused ? JournalTheme.TEXT_ACCENT : 0xFF4A3A2A);
+        JournalTheme.field(g, x, y, w, 12, focused, mx >= x && mx < x + w && my >= y && my < y + 12);
         box.render(g, mx, my, 0F);
         if (box.getValue().isEmpty())
             g.drawString(font, font.plainSubstrByWidth(hint.getString(), w - 6), x + 3, y + 2, JournalTheme.TEXT_FAINT, false);
@@ -786,10 +782,7 @@ public final class FlavorLibraryModal extends JournalModal {
     }
 
     private void toggle(GuiGraphics g, int x, int y, boolean on, Component label, int mx, int my, Runnable action) {
-        g.fill(x, y + 1, x + 14, y + 8, on ? 0x66E8A93C : 0xFF120D09);
-        JournalTheme.border(g, x, y + 1, 14, 7, on ? JournalTheme.TEXT_ACCENT : 0xFF3A2C1F);
-        int knob = on ? x + 8 : x + 1;
-        g.fill(knob, y + 2, knob + 5, y + 7, on ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_FAINT);
+        JournalTheme.toggle(g, x, y + 1, 14, 7, on, mx >= x && mx < x + 44 && my >= y && my < y + 10);
         small(g, label.getString(), x + 17, y + 2, on ? JournalTheme.TEXT : JournalTheme.TEXT_DIM);
         hits.add(new Hit(x, y, 44, 10, action));
     }
@@ -802,8 +795,7 @@ public final class FlavorLibraryModal extends JournalModal {
     /** Fixed value width so − and + stay put while the number changes (hold the mouse still and click). */
     private int stepper(GuiGraphics g, int x, int y, String value, int valueWidth, int mx, int my, java.util.function.DoubleConsumer change) {
         int vw = Math.max(valueWidth, font.width(value) + 4), w = vw + 16;
-        g.fill(x, y, x + w, y + 11, 0xFF0A0705);
-        JournalTheme.border(g, x, y, w, 11, 0xFF3A2C1F);
+        JournalTheme.box(g, x, y, w, 11, JournalTheme.INSET, JournalTheme.LINE_STRONG);
         boolean minus = mx >= x && mx < x + 8 && my >= y && my < y + 11, plus = mx >= x + w - 8 && mx < x + w && my >= y && my < y + 11;
         g.drawString(font, "−", x + 2, y + 2, minus ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT, false);
         g.drawString(font, "+", x + w - 7, y + 2, plus ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT, false);
@@ -827,7 +819,7 @@ public final class FlavorLibraryModal extends JournalModal {
             hits.add(new Hit(x + w - aw, y, aw, 10, run));
             lineEnd -= aw + 4;
         }
-        if (lineEnd > lineX) g.fill(lineX, y + 4, lineEnd, y + 5, 0x33FFE9C7);
+        if (lineEnd > lineX) g.fill(lineX, y + 4, lineEnd, y + 5, JournalTheme.DIVIDER);
         return y + 12;
     }
 

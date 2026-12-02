@@ -27,9 +27,8 @@ import java.util.Map;
  * The landing page: where am I, and what did I do lately.
  *
  * <p>Left column — overall progress: cooking level, dish / ingredient discovery and star
- * collection, each one line with its bar. Right column — recent: most prepared / eaten
- * (click to open the dish), open challenges (click for the challenges page), tracked recipes
- * (click to open the dish, "取消" on hover stops tracking) and recent activity with repeats
+ * collection, each one line with its bar. Right column — challenges, most prepared / eaten
+ * (click to open the dish) and recent activity with repeats
  * folded ("made X ×6"). Full totals live on the statistics page.</p>
  */
 public final class OverviewPage extends BasePage {
@@ -48,17 +47,7 @@ public final class OverviewPage extends BasePage {
     }
 
     private final List<Hit> hits = new ArrayList<>();
-    /** Plain buttons (stop tracking, expand); checked before {@link #hits} so they win over the row. */
-    private final List<Action> actions = new ArrayList<>();
-    private record Action(int x, int y, int w, int h, Runnable run) {
-        boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
-    }
-    private static final int TRACK_SHOWN = 3;
-    private boolean trackingOpen;
-    /** Inventory counts for tracked ingredients, refreshed at most once a second. */
-    private Map<ResourceLocation, Integer> trackInventory = Map.of();
-    private long trackInventoryAt;
-    private long trackInventoryRevision = Long.MIN_VALUE;
+    private int overviewScroll, overviewContentHeight;
     private final Map<String, Float> grow = new HashMap<>();
     private long lastFrame;
     private float frameStep;
@@ -81,18 +70,28 @@ public final class OverviewPage extends BasePage {
     @Override
     public void render(GuiGraphics graphics, int mx, int my, float partialTick) {
         hits.clear();
-        actions.clear();
         mouseX = mx; mouseY = my;
         long now = System.nanoTime();
         frameStep = (lastFrame == 0 ? 0F : Math.min(0.1F, (now - lastFrame) / 1_000_000_000F)) / 0.12F;
         lastFrame = now;
         // Two columns when there is room, one when the window is narrow.
-        boolean split = width >= 250;
-        int columnWidth = split ? (width - COLUMN_GAP) / 2 : width;
-        graphics.enableScissor(x,y,x+width,y+height);
-        renderProgress(graphics, x, columnWidth);
-        if (split) renderRecent(graphics, x + columnWidth + COLUMN_GAP, width - columnWidth - COLUMN_GAP);
-        graphics.disableScissor();
+        boolean split = width >= 350;
+        int columnWidth = split ? (width - COLUMN_GAP - 4) / 2 : width - 4;
+        overviewScroll=Math.max(0,Math.min(overviewScroll,Math.max(0,overviewContentHeight-height)));
+        int startY = y - overviewScroll + 4;
+        graphics.enableScissor(x-3,y-4,x+width,y+height);
+        try {
+            int progressBottom=renderProgress(graphics,x,columnWidth,startY);
+            int recentBottom=split
+                    ?renderRecent(graphics,x+columnWidth+COLUMN_GAP,width-columnWidth-COLUMN_GAP-4,startY)
+                    :renderRecent(graphics,x,columnWidth,progressBottom+12);
+            overviewContentHeight=Math.max(progressBottom,recentBottom) - startY + 8;
+        } finally { graphics.disableScissor(); }
+        if(overviewContentHeight>height) {
+            int thumb=Math.max(12,height*height/overviewContentHeight);
+            int top=y+(height-thumb)*overviewScroll/Math.max(1,overviewContentHeight-height);
+            graphics.fill(x+width-2,top,x+width,top+thumb,JournalTheme.TEXT_FAINT);
+        }
         if(mx<x||mx>=x+width||my<y||my>=y+height)return;
         for (Hit hit : hits) {
             if (hit.dish() == null || !hit.contains(mx, my)) continue;
@@ -109,13 +108,10 @@ public final class OverviewPage extends BasePage {
 
     // ------------------------------------------------------------ left column
 
-    private void renderProgress(GuiGraphics g, int columnX, int columnWidth) {
+    private int renderProgress(GuiGraphics g, int columnX, int columnWidth, int startY) {
         int right = columnX + columnWidth;
-        // Page heading, same treatment as the other pages' titles: bold, slightly larger.
-        MutableComponent heading = tr("profile").withStyle(st -> st.withBold(true));
-        scaled(g, heading, columnX, y + 1, 10F / 9F, JournalTheme.TEXT_ACCENT);
-        JournalTheme.divider(g, columnX, y + 11, right - columnX);
-        int cursor = y + 17;
+        JournalTheme.ruledHeading(g, font(), tr("profile"), columnX, startY + 11, columnWidth);
+        int cursor = startY + 17;
 
         g.drawString(font(), tr("level_line", Component.literal(String.valueOf(ClientJournalState.cookingLevel()))
                 .withStyle(st -> st.withColor(JournalTheme.TEXT_ACCENT))), columnX, cursor, JournalTheme.TEXT, false);
@@ -142,7 +138,7 @@ public final class OverviewPage extends BasePage {
         cursor = labelledBar(g, columnX, right, cursor, tr("dish_discovery"), total <= 0 ? 0F : (float) discovered / total);
         cursor = labelledBar(g, columnX, right, cursor, tr("ingredient_discovery"),
                 ingredientTotal <= 0 ? 0F : (float) ingredients / ingredientTotal);
-        if (stars[1] == 0) return;
+        if (stars[1] == 0) return cursor;
         cursor = labelledBar(g, columnX, right, cursor, tr("stars"), (float) stars[0] / stars[1]);
         // "满星小类 0 / 62 个" — or, with per-dish stars, "精通料理 0 / 1,144 道".
         int groups = stars[1] / Math.max(1, MasteryRank.highestIndex());
@@ -151,6 +147,7 @@ public final class OverviewPage extends BasePage {
                 Component.literal(JournalText.number(stars[2])).withStyle(st -> st.withColor(JournalTheme.TEXT_ACCENT)),
                 Component.literal(JournalText.number(groups)).withStyle(st -> st.withColor(JournalTheme.TEXT_DIM)));
         scaled(g, full, columnX, cursor, SMALL, JournalTheme.TEXT_FAINT);
+        return cursor+9;
     }
 
     private static Component fraction(long value, long total) {
@@ -164,8 +161,8 @@ public final class OverviewPage extends BasePage {
 
     /** Label on the left, value on the right, one 11px line (as the original overview). */
     private int row(GuiGraphics g, int left, int right, int cursor, Component label, Component value) {
-        if (cursor + 10 > bottom()) return cursor;
-        g.drawString(font(), label, left, cursor, JournalTheme.TEXT_DIM, false);
+
+        g.drawString(font(), font().plainSubstrByWidth(label.getString(),Math.max(0,right-left-(JournalText.cozy()?0:font().width(value)+5))), left, cursor, JournalTheme.TEXT_DIM, false);
         if (!JournalText.cozy()) JournalTheme.value(g, font(), value, right, cursor, JournalTheme.TEXT);
         return cursor + 11;
     }
@@ -182,12 +179,11 @@ public final class OverviewPage extends BasePage {
 
     // ----------------------------------------------------------- right column
 
-    private void renderRecent(GuiGraphics g, int columnX, int columnWidth) {
+    private int renderRecent(GuiGraphics g, int columnX, int columnWidth, int startY) {
         int right = columnX + columnWidth;
-        int cursor = renderHighlights(g, columnX, right, y);
-        cursor = renderChallenges(g, columnX, right, cursor);
-        cursor = renderTracking(g, columnX, right, cursor);
-        renderActivity(g, columnX, right, cursor);
+        int cursor = renderChallenges(g, columnX, right, startY);
+        cursor = renderHighlights(g, columnX, right, cursor);
+        return renderActivity(g, columnX, right, cursor);
     }
 
     private int renderHighlights(GuiGraphics g, int columnX, int right, int cursor) {
@@ -207,13 +203,13 @@ public final class OverviewPage extends BasePage {
 
     /** One line: small label, icon (grows on hover), dish name, count. Clicking opens the dish. */
     private int dishRow(GuiGraphics g, int left, int right, int cursor, String labelKey, ResourceLocation dish, long count) {
-        if (cursor + 14 > bottom()) return cursor;
+
         int labelW = (int) Math.ceil(font().width(tr(labelKey)) * SMALL);
         scaled(g, tr(labelKey), left, cursor + 3, SMALL, JournalTheme.TEXT_FAINT);
         int iconX = left + Math.max(labelW, 36) + 4;
         boolean hover = mouseX >= left && mouseX < right && mouseY >= cursor && mouseY < cursor + 13;
         growIcon(g, labelKey, JournalText.stackOf(dish), iconX, cursor, hover, ICON);
-        g.drawString(font(), font().plainSubstrByWidth(JournalText.nameOf(dish).getString(), right - iconX - ICON - 40),
+        g.drawString(font(), font().plainSubstrByWidth(JournalText.nameOf(dish).getString(), Math.max(0, right - iconX - ICON - 40)),
                 iconX + ICON + 4, cursor + 2, hover ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT, false);
         if (!JournalText.cozy()) {
             Component times = Component.literal(JournalText.number(count)).withStyle(s -> s.withColor(JournalTheme.TEXT_ACCENT))
@@ -230,7 +226,7 @@ public final class OverviewPage extends BasePage {
                 .sorted(Comparator.comparingDouble((Packets.ChallengeView c) -> c.goal() <= 0 ? 0
                         : -(double) c.progress() / c.goal()))
                 .limit(3).toList();
-        if (open.isEmpty() || cursor + 28 > bottom()) return cursor;
+        if (open.isEmpty()) return cursor;
         cursor = header(g, left, right, cursor, Component.translatable("cuisinejournal.page.challenges"), tr("view_all"));
         // Only "查看全部" opens the challenges page.
         Component more = tr("view_all");
@@ -247,7 +243,7 @@ public final class OverviewPage extends BasePage {
         int barW = 34;
         int barX = right - valueColumn - (valueColumn > 0 ? 6 : 0) - barW;
         for (Packets.ChallengeView challenge : open) {
-            if (cursor + 12 > bottom()) return cursor;
+
             if (!JournalText.cozy() && challenge.goal() > 0) {
                 Component value = Component.literal(String.valueOf(challenge.progress())).withStyle(st -> st.withColor(JournalTheme.TEXT))
                         .append(Component.literal(" / " + challenge.goal()).withStyle(st -> st.withColor(JournalTheme.TEXT_FAINT)));
@@ -264,102 +260,9 @@ public final class OverviewPage extends BasePage {
         return cursor;
     }
 
-    /**
-     * "追踪中": one line per tracked recipe — icon, name with "×target", and how many ingredient
-     * slots the inventory already covers. Hovering a line swaps that count for a "取消" link; the
-     * rest of the line opens the dish. Hidden entirely when nothing is tracked.
-     */
-    private int renderTracking(GuiGraphics g, int left, int right, int cursor) {
-        var features = ClientJournalState.journalFeatures();
-        if (features == null || features.tracks().isEmpty() || cursor + 30 > bottom()) return cursor;
-        var tracks = features.tracks();
-        cursor = header(g, left, right, cursor, tr("tracking"), null);
-        refreshTrackInventory(tracks);
-        int shown = trackingOpen ? tracks.size() : Math.min(TRACK_SHOWN, tracks.size());
-        Component cancel = Component.translatable("cuisinejournal.overview.tracking_cancel");
-        int cancelW = font().width(cancel);
-        for (int i = 0; i < shown; i++) {
-            if (cursor + 14 > bottom()) return cursor;
-            var t = tracks.get(i);
-            boolean hover = mouseX >= left && mouseX < right && mouseY >= cursor && mouseY < cursor + 13;
-            if (hover) g.fill(left - 2, cursor - 1, right + 2, cursor + 13, 0x14FFE9C7);
-            growIcon(g, "track/" + i, JournalText.stackOf(t.dish()), left, cursor, hover, ICON);
-            // Right side: "取消" while hovered, otherwise "ready / slots 种".
-            int rightEdge;
-            if (hover) {
-                int cx = right - cancelW;
-                boolean onCancel = mouseX >= cx - 2 && mouseX < right + 2 && mouseY >= cursor && mouseY < cursor + 13;
-                g.drawString(font(), cancel, cx, cursor + 2, onCancel ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
-                if (onCancel) g.fill(cx, cursor + 11, right, cursor + 12, JournalTheme.TEXT_DIM);
-                var dish = t.dish();
-                actions.add(new Action(cx - 2, cursor, cancelW + 4, 13, () -> com.chi__you.cuisinejournal.network.Network.toServer(
-                        new com.chi__you.cuisinejournal.network.JournalFeaturePackets.Track(dish, null, 0))));
-                rightEdge = cx - 6;
-            } else {
-                int ready = readySlots(t), slots = t.slots().size();
-                Component count = Component.literal(String.valueOf(ready))
-                        .withStyle(st -> st.withColor(ready >= slots ? JournalTheme.TEXT_GOOD : JournalTheme.TEXT))
-                        .append(Component.literal(" / " + slots).withStyle(st -> st.withColor(JournalTheme.TEXT_FAINT)))
-                        .append(Component.translatable("cuisinejournal.overview.tracking_kinds").withStyle(st -> st.withColor(JournalTheme.TEXT_FAINT)));
-                int countW = font().width(count);
-                JournalTheme.value(g, font(), count, right, cursor + 2, JournalTheme.TEXT);
-                rightEdge = right - countW - 6;
-            }
-            // Name, then "×target" in small gold right after it.
-            int nameX = left + ICON + 4;
-            Component times = Component.literal("×" + t.target());
-            int timesW = (int) Math.ceil(font().width(times) * SMALL);
-            String name = JournalText.nameOf(t.dish()).getString();
-            int nameMax = Math.max(0, rightEdge - nameX - timesW - 4);
-            if (font().width(name) > nameMax) name = font().plainSubstrByWidth(name, Math.max(0, nameMax - font().width("…"))) + "…";
-            g.drawString(font(), name, nameX, cursor + 2, hover ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT, false);
-            scaled(g, times, nameX + font().width(name) + 4, cursor + 4, SMALL, JournalTheme.TEXT_ACCENT);
-            hits.add(new Hit(left, cursor, rightEdge - left, 13, t.dish(), false));
-            cursor += 14;
-        }
-        if (tracks.size() > TRACK_SHOWN && cursor + 10 <= bottom()) {
-            Component more = trackingOpen ? tr("tracking_less") : tr("tracking_more", tracks.size() - TRACK_SHOWN);
-            int mw = (int) Math.ceil(font().width(more) * SMALL);
-            boolean hover = mouseX >= left && mouseX < left + mw + 4 && mouseY >= cursor && mouseY < cursor + 10;
-            scaled(g, more, left, cursor + 1, SMALL, hover ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT);
-            actions.add(new Action(left, cursor, mw + 4, 10, () -> trackingOpen = !trackingOpen));
-            cursor += 11;
-        }
-        return cursor;
-    }
-
-    /** How many ingredient slots the inventory fully covers, using the HUD's allocation. */
-    private int readySlots(com.chi__you.cuisinejournal.network.JournalFeaturePackets.Tracked t) {
-        var needs = t.slots().stream().map(sl -> new com.chi__you.cuisinejournal.progression.RecipeTracking.Need(sl.items(), sl.needed())).toList();
-        int[] supplied = com.chi__you.cuisinejournal.progression.RecipeTracking.allocate(needs, trackInventory);
-        int ready = 0;
-        for (int i = 0; i < supplied.length; i++) if (supplied[i] >= t.slots().get(i).needed()) ready++;
-        return ready;
-    }
-
-    private void refreshTrackInventory(List<com.chi__you.cuisinejournal.network.JournalFeaturePackets.Tracked> tracks) {
-        long now = System.currentTimeMillis();
-        if (now - trackInventoryAt < 1000 && trackInventoryRevision == ClientJournalState.revision()) return;
-        trackInventoryAt = now;
-        trackInventoryRevision = ClientJournalState.revision();
-        var player = net.minecraft.client.Minecraft.getInstance().player;
-        if (player == null) { trackInventory = Map.of(); return; }
-        java.util.Set<ResourceLocation> wanted = new java.util.HashSet<>();
-        for (var t : tracks) for (var sl : t.slots()) wanted.addAll(sl.items());
-        Map<ResourceLocation, Integer> counts = new HashMap<>();
-        var inventory = player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            ItemStack stack = inventory.getItem(i);
-            if (stack.isEmpty()) continue;
-            ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-            if (wanted.contains(id)) counts.merge(id, stack.getCount(), Integer::sum);
-        }
-        trackInventory = counts;
-    }
-
-    private void renderActivity(GuiGraphics g, int left, int right, int cursor) {
+    private int renderActivity(GuiGraphics g, int left, int right, int cursor) {
         int lines = com.chi__you.cuisinejournal.config.ConfigManager.client().journal.recentActivityLines;
-        if (lines == 0 || cursor + 24 > bottom()) return;
+        if (lines == 0) return cursor;
         cursor = header(g, left, right, cursor, tr("recent"), null);
         var folded = ActivityPresentation.fold(ClientJournalState.activity());
         if (folded.isEmpty()) {
@@ -367,18 +270,18 @@ public final class OverviewPage extends BasePage {
                 g.drawString(font(), line, left, cursor, JournalTheme.TEXT_FAINT, false);
                 cursor += 10;
             }
-            return;
+            return cursor;
         }
         int shown = 0;
         for (ActivityPresentation.Folded item : folded) {
-            if (shown >= lines || cursor + 12 > bottom()) return;
+            if (shown >= lines) return cursor;
             Packets.ActivityView entry = item.entry();
             ActivityEntry.Type type = ActivityEntry.Type.byId(entry.type());
             ItemStack icon = activityIcon(type, entry.subject());
             MealStamp stamp = ClientJournalState.ratedDish(entry.subject()) ? ActivityPresentation.stampFor(entry) : null;
             boolean perfect = stamp != null && stamp.perfect();
             if (stamp != null && !icon.isEmpty()) stamp.write(icon);
-            int color = perfect ? ActivityPresentation.PERFECT_COLOR
+            int color = perfect ? JournalTheme.PERFECT
                     : important(type) ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
             int iconX = left;
             boolean linked = entry.subject() != null && isDish(type);
@@ -396,7 +299,7 @@ public final class OverviewPage extends BasePage {
             if (item.count() > 1) {
                 Component times = Component.literal("×" + item.count());
                 JournalTheme.value(g, font(), times, rightEdge, cursor,
-                        perfect ? ActivityPresentation.PERFECT_COLOR : JournalTheme.TEXT_ACCENT);
+                        perfect ? JournalTheme.PERFECT : JournalTheme.TEXT_ACCENT);
                 rightEdge -= font().width(times) + 4;
             }
             Component line = Component.translatable(perfect
@@ -409,6 +312,7 @@ public final class OverviewPage extends BasePage {
             cursor += 11;
             shown++;
         }
+        return cursor;
     }
 
     private static boolean important(ActivityEntry.Type type) {
@@ -478,12 +382,6 @@ public final class OverviewPage extends BasePage {
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0 || screen == null) return false;
         if(mx<x||mx>=x+width||my<y||my>=y+height)return false;
-        for (Action action : actions) {
-            if (!action.contains(mx, my)) continue;
-            CuisineUiSoundCompat.click();
-            action.run().run();
-            return true;
-        }
         for (Hit hit : hits) {
             if (!hit.contains(mx, my)) continue;
             if (hit.challenges()) {
@@ -504,6 +402,10 @@ public final class OverviewPage extends BasePage {
     @Override
     public Component emptyMessage() {
         return Component.translatable("cuisinejournal.empty.activity");
+    }
+    @Override public boolean mouseScrolled(double mx,double my,double delta) {
+        if(mx<x||mx>=x+width||my<y||my>=y+height)return false;
+        overviewScroll=Math.max(0,Math.min(Math.max(0,overviewContentHeight-height),overviewScroll-(int)Math.round(delta*24)));return true;
     }
 
     /**

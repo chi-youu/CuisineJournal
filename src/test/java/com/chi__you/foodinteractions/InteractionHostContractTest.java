@@ -152,10 +152,8 @@ public final class InteractionHostContractTest {
             }
             for(String config:List.of("src/main/resources/mixins.food_interaction_recipes.json",
                     "src/standalone/resources/mixins.food_interaction_recipes_standalone.json")) {
-                var json=com.google.gson.JsonParser.parseString(Files.readString(Path.of(config))).getAsJsonObject();
-                var client=json.getAsJsonArray("client").asList().stream().map(com.google.gson.JsonElement::getAsString).toList();
-                if(!client.containsAll(List.of("LycheeJeiBlockClickMixin","LycheeBlockNameMixin")))
-                    throw new AssertionError("Missing client-only preview compatibility in "+config);
+                if(Files.exists(Path.of(config)))
+                    throw new AssertionError("Obsolete Lychee mixin config should be removed: "+config);
                 checks++;
             }
             ClassNode pizza=read(jars,"net/jadenxgamer/netherexp/registry/block/custom/NetherPizzaBlock");

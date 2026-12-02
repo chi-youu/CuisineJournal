@@ -170,8 +170,7 @@ public final class GridList<T> {
             int thumb = Math.min(height, Math.max(8, height * height / Math.max(1, contentHeight())));
             int thumbY = y + (int) ((height - thumb) * scroll / maxScroll());
             int barWidth = Math.max(1, gutter - 1);
-            g.fill(x + width - barWidth, y, x + width, y + height, JournalTheme.BAR_TRACK);
-            g.fill(x + width - barWidth, thumbY, x + width, thumbY + thumb, JournalTheme.TEXT_FAINT);
+            JournalTheme.scrollbar(g, x + width - barWidth, y, barWidth, height, thumbY, thumb, draggingScrollbar);
         }
     }
 }

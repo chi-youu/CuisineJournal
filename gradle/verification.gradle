@@ -11,6 +11,9 @@ def regressionTests = [
     verifyDrinkClassification: 'com.chi__you.cuisinejournal.food.CuisineDrinkClassificationTest',
     verifyEdibilityContract: 'com.chi__you.cuisinejournal.food.CuisineEdibilityContractTest',
     verifyCreativeFoodOrder: 'com.chi__you.cuisinejournal.client.journal.CreativeFoodOrderTest',
+    verifyTrackingTreeServer: 'com.chi__you.cuisinejournal.network.TrackingTreeServerTest',
+    verifyTrackingTreeView: 'com.chi__you.cuisinejournal.client.journal.TrackingTreeViewTest',
+    verifyHudLayoutGeometry: 'com.chi__you.cuisinejournal.client.hud.HudLayoutGeometryTest',
     verifyClientPresentation: 'com.chi__you.cuisinejournal.client.ClientPresentationTest',
     verifyIngredientCompat: 'com.chi__you.cuisinejournal.recipe.IngredientCompatTest',
     verifyProductionLedger: 'com.chi__you.cuisinejournal.tracking.ProductionLedgerTest',
@@ -49,8 +52,9 @@ def regressionTests = [
     verifyTodayDish: 'com.chi__you.cuisinejournal.progression.TodayDishTest',
     verifyDailyChallenges: 'com.chi__you.cuisinejournal.challenge.DailyChallengeTest',
     verifyDailyCalendar: 'com.chi__you.cuisinejournal.culinary.DailyCalendarTest',
+    verifyBuiltinSkills: 'com.chi__you.cuisinejournal.skills.SkillEngineTest',
     verifyCookingSkills: 'com.chi__you.cuisinejournal.skills.CookingSkillsTest',
-    verifySkillsApiContracts: 'com.chi__you.cuisinejournal.skills.SkillsApiContractTest',
+    verifyVanillaNutritionHooks: 'com.chi__you.cuisinejournal.skills.VanillaNutritionHooksTest',
     verifyJournalFeatures: 'com.chi__you.cuisinejournal.progression.JournalFeaturesTest',
     verifyEditVersions: 'com.chi__you.cuisinejournal.network.EditVersionsTest',
     verifyEditProtection: 'com.chi__you.cuisinejournal.network.EditProtectionTest',
@@ -68,7 +72,6 @@ def regressionTests = [
     verifyBrazilianDinner: 'com.chi__you.cuisinejournal.compat.BrazilianDinnerCompatPackTest',
     verifyTagIngredientProgress: 'com.chi__you.cuisinejournal.recipe.TagIngredientProgressTest',
     verifyUnificationContent: 'com.chi__you.cuisinejournal.compat.UnificationContentTest',
-    verifyScreenReturnSession: 'com.chi__you.cuisinejournal.client.journal.ScreenReturnSessionTest',
     verifyAuditRegressions: 'com.chi__you.cuisinejournal.network.AuditRegressionTest',
     verifyCategoryOverlays: 'com.chi__you.cuisinejournal.recipe.CategoryOverlayTest',
     verifyCompatibilityArchitecture: 'com.chi__you.cuisinejournal.compat.CompatibilityArchitectureTest',
@@ -106,14 +109,6 @@ regressionTests.each { taskName, entryPoint ->
             // The verifier reads optional compile-only API headers, never initializes their classes.
             classpath += sourceSets.main.compileClasspath
         }
-        if (taskName == 'verifyCookingSkills') {
-            systemProperty 'cuisinejournal.skillsVersion', '0.19.2'
-        }
-        if (taskName == 'verifySkillsApiContracts') {
-            doFirst {
-                systemProperty 'cuisinejournal.skillsLegacyJar', configurations.skillsLegacy.singleFile.absolutePath
-            }
-        }
         mainClass = entryPoint
         if (taskName == 'verifyProductionCodeHygiene') {
             systemProperty 'cuisinejournal.productionClasses', sourceSets.main.java.classesDirectory.get().asFile.absolutePath
@@ -126,16 +121,6 @@ regressionTests.each { taskName, entryPoint ->
 
 tasks.named('check').configure { dependsOn regressionTests.keySet() }
 
-tasks.register('verifyLegacyCookingSkills', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    mainClass = 'com.chi__you.cuisinejournal.skills.CookingSkillsTest'
-    systemProperty 'cuisinejournal.skillsVersion', '0.18.3'
-    doFirst {
-        // Replace, never combine, the two versions on the parser's runtime classpath.
-        classpath = files(sourceSets.test.runtimeClasspath.files.findAll { !it.name.startsWith('hqQqvaa4-') }) + configurations.skillsLegacy
-    }
-}
-tasks.named('check').configure { dependsOn 'verifyLegacyCookingSkills' }
 tasks.named('test', Test).configure {
     dependsOn 'verifyFoodMath', 'verifySolMigration'
 }

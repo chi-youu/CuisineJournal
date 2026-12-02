@@ -65,7 +65,7 @@ Minecraft配方/标签变更用/reload，/cj reload不能替代。旧server/clie
 | flavors.enabled | 风味总开关，关闭继承、药水/等级、生命回血时间修正；配置/编辑/方案不删 |
 | nutritionDisplay.enabled | 营养显示总开关，百味纪图标行/Vanilla详情、AppleSkin附加HUD、Obscure API营养图标；AppleSkin物品营养tooltip及Quark鸡腿图标恒隐藏，不改真实营养 |
 | discovery.discoverOnObtain | 默认true，每秒检查背包获得目录料理；独立叠加mode，不给制作XP/熟练/计数 |
-| discovery.mode | 游戏设置仅COOK_RECIPE默认、EAT_OUTPUT、OBTAIN_OUTPUT；查看详情发现已移除，旧VIEW_RECIPE迁制作。ALWAYS_VISIBLE仅文件配置，自动永久写全发现，切回不会撤销，不允许设置网络开启 |
+| discovery.mode | 默认 `COOK_OR_EAT`，制作或食用任一触发；另可选仅制作、仅食用或获得。`ALWAYS_VISIBLE` 仅文件可设，不按目录全量赠送探索点。 |
 | discovery.shared | PERSONAL默认关共享，TEAM原版scoreboard队伍，SERVER全服；只有发现，离线补齐、退队不撤历史 |
 | discovery.hideUndiscoveredDetails | 默认false，开启隐藏未发现料理详情属性/风味/配方；物品提示不受影响 |
 
@@ -74,7 +74,7 @@ Minecraft配方/标签变更用/reload，/cj reload不能替代。旧server/clie
 两种“百味纪默认”均为空，不内置自动生效的分类/风味。可选方案位于data/cuisinejournal/cuisinejournal/schemes/：category/basic_categories（基础料理分类，4大类/23小类/304归属）和flavor/handcrafted_flavors（手配风味，45定义/41物品绑定/26标签绑定）。保原ID/阶段/数值；前者保其他饮品自动兜底。新配置schemes.defaultFlavorScheme/defaultCategoryScheme仍为空，不自动载入；已有实例配置与外部启用数据包不被本次源码更新清除。
 common.foodSystem是唯一食物模式入口，新生成配置默认vanilla；已有文件中的显式valheim选择不被更新强改，需在服务器设置手动切换。安装sol_valheim时回退Vanilla。服务器设置通过CuisineJournalServer.setFoodSystem切换、重建并同步，已接管理员玩法设置；首发前移除旧experimentalRuntime隐藏开关。
 
-百味纪侧栏技能树入口保存当前JournalScreen实例作为本次访问返回目标，Skills界面Esc关闭时回该实例，保留页签、选择和滚动；独立K键、宿主命令打开不建立返回路由。请求10秒未开/已离开原界面、跳到其他界面、死亡或断线时丢弃路由；模式切换重开Skills仍沿原返回目标。不改网络包/协议、存档或宿主技能树JAR。
+技能页直接位于图鉴侧栏，升级与洗点由服务端校验。百味纪不注册独立技能快捷键。
 营养tooltip固定优先级：有Obscure API仅用它的饥饿/饱和行，无Obscure用百味纪自有图标行；安装AppleSkin/Diet等不再阻止百味纪回退。AppleSkin的shouldShowTooltip恒false、Quark的makeTooltip第一个布尔参数（鸡腿图标）恒false，保第二参数控制的“小吃/全餐”等文字。营养总开关关闭时Obscure及CJ最终营养行均隐藏，不强制打开第三方自有配置，不修改其文件；AppleSkin HUD逻辑不受此tooltip优先级变化。自有图标行放在星级下方、不要求Shift。图标为原版半鸡腿，以及AppleSkin饱和叠层改琥珀金/黑描边版本；独立nutrition字体11px/ascent9、两个图标各占12px（半鸡腿11+1补宽），数值紧随字形、两组无额外空格，饱和系数乘100截断取整数（0.4→40%），零值组不显示。详情栏使用同一format。两种芭菲在有Obscure API时只扩展其buildIcons食物显示判定，直接复用原图标行；没有Obscure时保留独立兜底。资源可用性不依赖第三方，生成脚本tools/generate_nutrition_icons.ps1，来源/Unlicense见assets/cuisinejournal/NUTRITION_ICON_SOURCES.txt；不含Obscure代码/贴图，不加硬依赖、不修改物品isEdible。
 药水关闭对绕过通用addEffect/瞬时食用上下文的第三方程序不保证覆盖；同名冻结库存等级也不保证能拆分风味与原生贡献。
 
@@ -88,30 +88,14 @@ Obscure API营养图标读取`ItemStack.getFoodProperties(player)`，与实际�
 
 整合包禁用物品接口：物品标签 `cuisinejournal:disabled_items` 默认空、两模式均生效、不依赖统一开关。统一排除CJ料理/食材目录及显示候选，并禁止自动交互展示使用禁用来源/产物；不改原物品食用属性/注册、普通配方或历史记录，不自动套用SOL/JEI黑名单。每次标签重载重建，撤除标签可恢复；接入方式见INGREDIENT_COMPAT_DATAPACK.md“整合包禁用物品”。
 
-### 双模式技能树
+### 双模式内置技能
 
-Skills数据包入口config.json只写version/categories，不得放模组配置专用的show_warnings；0.18.3和0.19.2均将其视为Unused field并拒绝整个数据包。打开入口在树缺失时会给出加载失败提示。测试需先走PackConfig解析，再解析类别，不能只验证readCategory。
-
-强制前置Pufferfish’s Skills（1.20 Forge，版本范围[0.18.3,0.20)），不内嵌宿主；编译用0.19.2，两版自动回归分别核0.18.3/0.19.2，不等同任意整合包实机通过；独立food-interaction-recipes产物不新增此依赖。技能树ID cuisinejournal:valheim与cuisinejournal:vanilla，数据在data/cuisinejournal/puffish_skills/config.json及categories/<mode>/，使用category.json/definitions.json/skills.json/connections.json（不是general.json）。各68节点、同坐标/ID/连接，四处通路互斥加两个互斥结局；选通路开放对应侧支，任一通路可进入汇合，单向连接不允许回绕另一侧。模式切换锁定/隐藏另一棵树、保留其配点，奖励以tree/id分别记录且仅当前模式生效；档案skillMode防止离线与切换过渡读取另一模式聚合。
-护盾支线两生命节点合并为s4_b_side_1生命+2、费用2，移除s4_b_side_2并直接接s4_b_side_3。档案skillTreeRevision记录一次性迁移：通过Skills官方export/import保留其余树与点数来源；原两节点都买过保留合并节点，部分购买取消并返还占用点数。
-
-- /cj skills或图鉴技能入口：打开当前模式树，K宿主入口也只显示已解锁当前树；界面打开时模式切换随宿主同步刷新。
-- /cj skills reset：显示费用/清食物警告；/cj skills reset confirm：花5级原版经验，仅重置当前模式树并退技能点，保留另一树；Valheim额外清当前食物/饮品，Vanilla不清饥饿资源但裁剪超出新上限的数值；不会恢复生命。
-- 等级L为两树分别累计授予L点，来源cuisinejournal:cooking_level使用setPointsSilently对账；升级/重登/重载核对，保留其他来源点。Valheim32种完整路线92点，Vanilla32种完整路线94点；无额外整数等级点。
-- 最终价格：生命+1/完美+1/耗时-2或-3各1，生命+2/完美+2/耗时-5/公共速度+10/临时+5秒/星级+1/保底+1/扣率-0.1各2；2B、3B的侧支保底各1点；容量5、护盾2、终点各5，负面0。效率路口+10为2、侧支+10/+10/+20为1/1/2。各段两路线全投入分别20/20/21/19/12，总92。
-- 新配置默认常规2格、临时0格、基础5心；解锁临时时长5秒，普通10/极端20秒。既有common配置值不被覆盖：旧文件若仍写3/1，将作为可配置基础继续生效，测试新平衡需手动核对maxFoodSlots=2/baseTemporaryFoodSlots=0。
-- 自身固定生命技能按生命点加算（2点1心），位于食物与饮品贡献之外；总生命仍带外部属性，非每道食物乘算。常规槽上限按技能+旧外部容量叠加，开胃额外2格仍保留。
-- 星级初始上限1，主干逐次+1至5；小类发现0种上限1，不授予熟练度；小类与逐食物均受技能基础上限。今日成品+1与完美有效+1可突破此上限，但最终5；旧成品不改星，档案熟练不丢。
-- 普通完美加成直接增加百分点，保底加成提高最终底线，批量节点减少每多一份的0.01扣减，最低扣减0。计算max(配置保底+技能保底,min(1,8%配置×基础星/5+技能完美+今日0.20-(count-1)×max(0,0.01-技能扣减减免)))；星级或奖励关闭仍不抽；在线和离线制作者通用。
-- 工作站速度增量加算，两模式技能启用时不叠旧熟悉度加速；总速度普通/效率满路线1.5/2.0，速度终点后2.0/2.5；其他已注册provider保留。
-- 进食耗时按原始时间加算百分比，最终同步客户端/服务端，消食的倍时在此之后计算；不引入连续进食疲劳。食物tooltip显示玩家技能耗时。
-- 常规时长减半只在下一次吃普通食物时应用，不影响饮品/临时，不反复重缩已有记录；仅风味持续效果按食物时长与有限库存同步缩短；原生药水时长不因技能或临时槽截短，仍执行宿主逻辑。退出/进入Valheim清除原食物状态以避免模式套利。
-- 临时槽实际持续时间按玩家技能5+修正秒数，存档可恢复20秒记录；开胃容量与时长分开，不把其旧常量10秒当技能记录时长。
-- 独立护盾在技能启用后等待10秒补至4点，战斗中也补；先由原版吸收与原有减伤处理，再在LivingDamageEvent LOWEST吸收剩余伤害，金苹果护盾不被读写。剩余量另同步，在食物HUD旁以盾牌物品图标和心数显示；死亡/洗点/模式关闭移除，重登不立即补盾。
-- 管理员/重载导致容量缩小时，移除最新超额记录并释放拥有的效果；洗点则已提示整组清空。增加生命容量不直接补血，低上限至少1点。合法普通路线最低固定10心，牺牲终点后最低3心。
-
-实现入口skills/SkillsIntegration、CookingSkills、SkillPackets；宿主保存已购节点，百味纪档案保存有效聚合供离线制作读取。新增投影含技能上限、进食倍率、普通/保底/批量概率、护盾和时长修正；客户端断线清空。协议/产物只见CURRENT_STATUS。
-Vanilla替换：5个容量位（一次路线取4个）各同时hunger_cap+4/saturation_cap+4，完整路线双上限36；temporary_seconds正向改saturation_regen+0.1，上支duration惩罚也改同效果，下支temporary_seconds负向改health+2，后两项各2点使第四段两路线各21点。普通生命加在原版/外部生命上，终点health_multiplier=-0.5用独立MULTIPLY_TOTAL；regen_double将(1+saturation_regen)乘2，饱和度快速回血间隔/耗竭消耗保持原样，无饱和度慢速回血不放大。吃食/needsFood/满饱快速恢复阈值按扩容上限，饱和度吃入仍不高于当前饱食度和饱和度上限；资源存档沿原FoodData字段，另发Nutrition包同步真实饱和度。Vanilla不增加常规/临时槽，不读取食物时长修正。原10鸡腿条保留，扩容以额外鸡腿/饱和轮廓显示，不再补饱食度/饱和度数字；独立护盾读数保留，具体显示及AppleSkin避让见“本机显示配置”。
+- `skills.enabled` 控制属性加点，`skills.levelPassiveEnabled` 独立控制等级被动。每种发现的料理给 1 点；`ALWAYS_VISIBLE` 只按真实做过或吃过的料理计点。两模式分别保存已购等级与实付点数；重算价格不会追扣。`skills.resetExperienceLevels` 默认 5，创造免扣；洗点仅影响当前模式，不补血。
+- 等级档数为 `clamp(烹饪等级 - 1, 0, skills.levelPassiveCap)`，默认最多 50 档。每档速度加 `skills.speedPerLevel`（0.02），完美率加 `skills.perfectPerLevel`（0.001）；关星级不抽完美，已有完美加点保留但不生效。
+- `skills.autoScaleCosts` 默认开启，普通方向全满总价约为 `skills.buildBudgetRatio`（默认 1.55）倍目录料理数。`skills.costMultiplier` 调整全局价格；`skills.overrides` 支持按 ID 或 `vanilla:health` / `valheim:health` 等模式限定键调整启用、上限、每级效果、逐级 `baseCosts`、倍率及烹饪等级门槛。默认技能与各档上限见交接规格。
+- Vanilla 饱食与饱和上限同升，饱和回血只提高同资源的恢复量。Valheim 提供额外常规槽、临时槽和临时食物时长。两模式均有生命上限；不再通过牺牲总血量或长期食物时长换属性。
+- `skills.experimentalFeatures` 默认关；开启后可买饱食护盾，默认需烹饪 20 级，每 10 秒补至 4 点，独立于原版吸收。关闭不删除购买记录。
+- 逐食物星级上限为五星，小类仍按覆盖率。保底和批量扣减缓减随等级与加点提供的额外完美率派生，不再单独花点。封包与当前产物见 `CURRENT_STATUS.md`。
 
 ### 芭菲与扩容兼容
 
@@ -140,11 +124,13 @@ B001方块加工归属新增主世界/对应维度SavedData：cuisinejournal_che
 
 招牌菜在已发现料理详情的星级区后选择，按钮仅本人制作过且当前精通时出现；已选条目即使失去资格仍显示暂停状态/取消入口。点击后再确认，首次免费，此后选择或取消均花signatureDish.changeExperienceLevels（默认5）级原版经验，每个DailyCalendar游戏日最多一次变更，取消不恢复首次免费、不清当天限制。默认signatureDish.perfectChanceBonus=0.10，要求当前星级开启及精通、本人的制作记录，按preparationTarget匹配同源产物；普通加成直接+10个百分点，之后才算今日/批量/保底，在线与离线制作者共用。不再额外加星。旧signature选择迁入已选择状态，不补收费，缺日期默认从未用过当天额度；资格失效只停加成，不删除选择。旧SIGNATURE请求也进入同一服务端校验。
 
-菜谱追踪复用现有HUD并独立于经验HUD的开关/暂显计时；本机cookingHud.showPinnedRecipes默认true，客户端设置加入“菜谱追踪HUD”。详情配方区在工作站名后放图钉：点一下按当前配方追踪（从同料理另一配方切换时沿用原份数，否则1份），再点一次取消；追踪中在原料下显示“追踪中 − N 份 +”，−/+直接改目标1..4096份。追踪的是另一配方时提示“正在追踪配方 N · 点击图钉改为追踪该配方”。最大同时追踪advanced.maxPinnedRecipes默认5（可配置1..16，已有配置值保留）；已满时新料理被服务端拒绝并提示“已达追踪上限”，图钉变暗不可点，不再挤掉最早条目；已追踪料理换配方/改份数不受上限影响，下调上限不删除已有追踪。概览页“追踪中”可单条取消。保存的是具体recipe ID与目标，不取所有配方合集；服务器从真实RecipeEntry计算每批输出数量与全部候选，目标按ceil(target/outputCount)批折算，重复槽合并计数。旧pin在有空位时迁当前第一个合法配方、目标1份，已满则清除该旧pin；配方缺失/过大/无原料不显示其需求，不猜一个错误配方。
+有可见追踪项时显示菜谱追踪 HUD，空列表时隐藏。布局通过客户端设置「HUD 布局与外观」调整。详情配方区在工作站名后放图钉：点一下按当前配方追踪（从同料理另一配方切换时沿用原份数，否则1份），再点一次取消；追踪中在原料下显示“追踪中 − N 份 +”，−/+直接改目标1..4096份。追踪的是另一配方时提示“正在追踪配方 N · 点击图钉改为追踪该配方”。最大同时追踪advanced.maxPinnedRecipes默认5（可配置1..16，已有配置值保留）；已满时新料理被服务端拒绝并提示“已达追踪上限”，图钉变暗不可点，不再挤掉最早条目；已追踪料理换配方/改份数不受上限影响，下调上限不删除已有追踪。侧栏「追踪列表」可单条取消。保存的是具体recipe ID与目标，不取所有配方合集；服务器从真实RecipeEntry计算每批输出数量与全部候选，目标按ceil(target/outputCount)批折算，重复槽合并计数。旧pin在有空位时迁当前第一个合法配方、目标1份，已满则清除该旧pin；配方缺失/过大/无原料不显示其需求，不猜一个错误配方。
 
-HUD显示料理目标份数、灶具、原料图标与“已备/所需”；标签列#ID、可用成员计数，候选图标轮换。同一配方内用残量网络最大流分配重叠候选，避免同一物品在多个需求重复计；不同追踪配方各自检查备料，不合并成全局采购单。背包约每秒扫描、修订立即失效缓存，不每帧扫描库存；一次需求分配缓存到下次库存刷新。计数只看物品ID，不处理成分NBT/流体量/耐久工具，不声称通用流体/特殊配方完整还原；不递归展开原料加工链、不自动消费或把产出加入背包，不自动减少目标或完成取消。HUD在屏幕边界裁剪，原位置/缩放保留，窄详情控件换行。
+追踪页与 HUD 共用每道菜的材料树。图鉴料理默认展开两层，普通材料默认收起。可手动沿每条路径最多展开五层，多种做法在工作站行切换。标签默认按全部候选备料，也可指定一种物品并随时恢复「任意」。缺口除以单批产量向上取整，集齐项原位收起，手动展开预览时子项显示绿色 0 / 0。页面内的展开与选择在此次连接期间保留。根配方和目标份数仍由服务端保存。
 
-网络新增JournalFeaturePackets.Track(dish,recipe,target)、Signature(nullable dish)、Sync(signature/chosen/lastChange/day/bonus/cost/eligible/tracks/trackLimit)；每个Tracked包含dish/recipe/method/target/output/slots(items完整候选/tag/needed)。服务端验证料理确实收录、配方属于该料理及目标范围；未发现但详情允许查看时也可追踪，不额外发现或授予制作/经验。hideUndiscoveredDetails=true时未发现追踪被拒绝，已有选择保留但不发HUD需求，取消不受发现限制；客户端不上传原料需求。最大16追踪、每配方64槽、每槽8192候选，超限拒绝而不截断候选造成误判。档案新增recipeTracks/signatureChosen/signatureChangedDay，旧signature/pinned及RecordView字段兼容；退出世界清客户端缓存。当前协议和构建见CURRENT_STATUS。
+同一组原料使用最大流分配重叠候选，子配方从分配后的剩余背包计数继续计算。不同追踪菜品各自检查。计数按物品 ID，背包变更时更新，并定期复查就地改动。HUD 在屏幕边界裁剪。
+
+网络新增JournalFeaturePackets.Track(dish,recipe,target)、Signature(nullable dish)、Sync(signature/chosen/lastChange/day/bonus/cost/eligible/tracks/trackLimit/generation)；每个Tracked包含dish/recipe/method/target/output/slots(items完整候选/tag/needed/expandable)。服务端验证料理确实收录、配方属于该料理及目标范围；未发现但详情允许查看时也可追踪，不额外发现或授予制作/经验。hideUndiscoveredDetails=true时未发现追踪被拒绝，已有选择保留但不发HUD需求，取消不受发现限制；客户端不上传原料需求。最大16追踪、每配方64槽、每槽8192候选，超限拒绝而不截断候选造成误判。档案新增recipeTracks/signatureChosen/signatureChangedDay，旧signature/pinned及RecordView字段兼容；退出世界清客户端缓存。子配方查询携带玩家当前目录版本、根料理和逐层的父配方 / 材料槽 / 所选物品。服务端核对活跃追踪路径与发现权限，回复所选候选的序号、总数、工作站、单批产量及每批原料。目录或可见性更新后客户端重取所需分支，丢弃过期回复。当前协议和构建见CURRENT_STATUS。
 
 ### 属性与成长公式
 
@@ -250,8 +236,10 @@ Compat隐藏联动：百味纪读取已加载`kaleidoscope_cookery:united`物品
 
 ## 本机显示配置
 
-journal：defaultPage、recentActivityLines、allFoodsView、sidePanel（ALWAYS/CULINARY/OFF，个人背包/创造栏排除）。
-foodHud：useLargeFoodIcons。cookingHud：enabled默认false、onlyWhileActive默认true、visibleTicks/anchor/offset/scale；名称等级经验HUD，与食物槽无关。showPinnedRecipes已接菜谱追踪HUD，独立于经验条是否显示，位置/缩放复用。
+图鉴设置的「外观」页写入客户端配置。`appearance.theme` 默认 `ember`（暖炭），另有 `midnight`、`matcha`、`berry`、`parchment`、`classic` 与 `custom`。自定义编辑器在 `appearance.custom` 中保存八种颜色，`appearance.saved` 可保存最多 24 套命名配色。
+
+journal：defaultPage、recentActivityLines、allFoodsView、sidePanel（CULINARY/OFF，旧 ALWAYS 迁移为 CULINARY）。
+foodHud：useLargeFoodIcons。cookingHud：enabled默认false、onlyWhileActive默认true、visibleTicks/anchor/offset/scale；名称等级经验HUD，与食物槽无关。recipeHud 和 sidePanelHud 各自保存 anchor、offsetX、offsetY、scale。recipeHud 另保存菜品、工作站、食材图标开关及层级字号。旧版共用布局首次拆分时保留原锚点和缩放，预留等级条间距。
 Vanilla溢出HUD不再显示饱食度/饱和度数字。超过20的饱食度用用户指定鸡腿叠在原栏，饱和度用橙色四档轮廓；每个位置2点，饱和余量(0,.5]/(.5,1]/(1,2)/2分别选四帧。超过40继续向上增加每20点一行并预留HUD高度。技能护盾原显示保留，不改实际营养/进食/回血。饱和度和手持预览受nutritionDisplay.enabled控制，原版鸡腿及额外饱食度属于基础状态，不因营养显示关闭而消失；装AppleSkin时再遵守其SHOW_SATURATION_OVERLAY/SHOW_FOOD_VALUES_OVERLAY及副手预览偏好，没有AppleSkin仍能显示实际溢出饱和度但无手持预览。Valheim不显示此HUD。同时安装暮光乐事时仅在百味纪接管的Vanilla显示路径避让其额外鸡腿及AppleSkin扩展层，不改宿主数值或复制其贴图。
 notifications：发现/升星/升级/挑战/里程碑、经验弹出、通知音效与合并/频率。上述事件使用原版AdvancementToast外观/队列，临时JournalNotification.Display携带独立事件标题；原版渲染仅对这个子类替换FrameType标题，下行只显示菜品/目标名，无对象时显示百味纪。普通进度不变。FancyToasts可选桥仅为这类显示替换getAnnouncement，沿宿主布局；其他通知美化模组如完全替代原版绘制须另核。不注册/授予额外进度或奖励；经验仍用合并后的动作栏提示。按钮音效另行管理。
 

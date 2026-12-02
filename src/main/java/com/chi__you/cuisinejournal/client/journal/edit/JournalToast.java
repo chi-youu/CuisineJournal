@@ -76,14 +76,14 @@ public final class JournalToast {
                 : Mth.clamp(remaining / (float) FADE_TICKS, 0.0F, 1.0F);
         int a = Math.max(4, (int) (alpha * 255.0F));
 
-        graphics.fill(drawX, y, drawX + width, y + HEIGHT, withAlpha(0xFF140F0A, a));
-        JournalTheme.border(graphics, drawX, y, width, HEIGHT, withAlpha(JournalTheme.PANEL_BORDER, a));
+        JournalTheme.box(graphics, drawX, y, width, HEIGHT, withAlpha(JournalTheme.SURFACE, a),
+                withAlpha(JournalTheme.LINE_STRONG, a));
         int color;
         if (kind == Kind.WAITING) {
             color = JournalTheme.TEXT_FAINT;
         } else {
             color = kind == Kind.ERROR ? JournalTheme.DANGER : JournalTheme.TEXT_GOOD;
-            graphics.fill(drawX + 1, y + 1, drawX + 3, y + HEIGHT - 1, withAlpha(color, a));
+            graphics.fill(drawX + 1, y + 2, drawX + 3, y + HEIGHT - 2, withAlpha(color, a));
             PixelIcons.draw(graphics, kind == Kind.ERROR ? PixelIcons.Icon.CLOSE : PixelIcons.Icon.CHECK,
                     drawX + 6, y + 4, withAlpha(color, a));
         }

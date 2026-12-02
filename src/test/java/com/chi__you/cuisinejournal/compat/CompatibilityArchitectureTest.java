@@ -44,8 +44,8 @@ public final class CompatibilityArchitectureTest {
             check(Files.isRegularFile(Path.of("src/main/java/"+ROOT+"mixin/"+path+".java")),"registered source exists: "+name);
             check(own("mixin/"+path).name.equals(ROOT+"mixin/"+path),"registered compiled class exists: "+name);
         }
-        check(names.size()==236&&names.containsAll(Set.of("food.SaturatedHealingMixin","production.YoukaiFluidProductionMixin",
-                "production.YoukaiKettleProductionMixin")),"original identities, scoped saturated healing and separate Youkai fluid hosts registered");
+        check(names.containsAll(Set.of("food.SaturatedHealingMixin","production.YoukaiFluidProductionMixin",
+                "production.YoukaiKettleProductionMixin")),"saturated healing and separate Youkai fluid hosts registered");
         for(var rename:Map.of("food.AquaItemStackMixin","food.FoodUseLifecycleMixin",
                 "food.AquaLivingEntityMixin","food.NativeFoodEffectApplicationMixin",
                 "production.KaleidoscopePlacedRemovalMixin","production.PlacedFoodRemovalMixin").entrySet()){

@@ -164,9 +164,8 @@ public final class TargetPickerModal extends JournalModal {
             boolean hovered = mouseX >= bodyX + 2 && mouseX < bodyX + bodyWidth - 2
                     && mouseY >= rowY && mouseY < rowY + rowHeight;
             if (row.heading()) {
-                g.fill(bodyX + 2, rowY + 1, bodyX + bodyWidth - 2, rowY + rowHeight - 1,
-                        hovered && !searching ? 0x1AFFE9C7 : JournalTheme.PANEL_BOTTOM);
-                g.fill(bodyX + 2, rowY + rowHeight - 1, bodyX + bodyWidth - 2, rowY + rowHeight, 0xFF3A2C1F);
+                if (hovered && !searching) JournalTheme.hoverRow(g, bodyX + 2, rowY + 1, bodyWidth - 4, rowHeight - 2);
+                g.fill(bodyX + 2, rowY + rowHeight - 1, bodyX + bodyWidth - 2, rowY + rowHeight, JournalTheme.LINE);
                 int textY = rowY + (rowHeight - 8) / 2 + 1;
                 g.drawString(font, displayName(category), bodyX + 6, textY,
                         hovered && !searching ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);

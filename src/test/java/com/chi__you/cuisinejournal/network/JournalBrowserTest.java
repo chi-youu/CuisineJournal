@@ -1,6 +1,7 @@
 package com.chi__you.cuisinejournal.network;
 
 import com.chi__you.cuisinejournal.client.journal.GridList;
+import com.chi__you.cuisinejournal.client.journal.JournalLayout;
 import com.chi__you.cuisinejournal.client.ClientJournalState;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -13,6 +14,13 @@ import java.util.stream.IntStream;
 public final class JournalBrowserTest {
     private static int checks;
     public static void main(String[] args) {
+        for (int viewport : List.of(180, 240, 320, 720)) {
+            int frame = JournalLayout.extent(viewport, 300);
+            check(frame < viewport && frame <= 300, "journal and margins fit the scaled viewport");
+            int space = frame - 26 - 5 - 18 - 8 - 32;
+            int row = JournalLayout.navigationRowHeight(space, 5, 3);
+            check(5 * (row + 3) <= space, "sidebar keeps tracking and skills reachable at height " + viewport);
+        }
         ResourceLocation root = id("drink"), sub = id("drink/tea"), food = id("tea");
         Packets.DishView dish = new Packets.DishView(food, "test", root, List.of(id("crafting")),
                 3, 0.5F, sub, new ResourceLocation("minecraft", "the_nether"));

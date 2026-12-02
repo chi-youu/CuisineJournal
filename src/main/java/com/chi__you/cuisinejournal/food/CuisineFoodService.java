@@ -167,11 +167,11 @@ public final class CuisineFoodService {
             oldMaximum = player.getMaxHealth();
         }
         if (placement == CuisineFoodPlacement.ADD) {
-            state.foods().add(new CuisineFoodEntry(stack, com.chi__you.cuisinejournal.skills.CookingSkills.ordinaryTicks(player,definition.durationTicks()), definition.slotCost()));
+            state.foods().add(new CuisineFoodEntry(stack, definition.durationTicks(), definition.slotCost()));
         } else {
             CuisineFoodEntry previous = state.foods().get(placement);
             CuisineFoodEntry replacement = new CuisineFoodEntry(
-                    stack, com.chi__you.cuisinejournal.skills.CookingSkills.ordinaryTicks(player,definition.durationTicks()), definition.slotCost());
+                    stack, definition.durationTicks(), definition.slotCost());
             replacement.adoptOwnedEffectsFrom(previous);
             state.foods().set(placement, replacement);
         }

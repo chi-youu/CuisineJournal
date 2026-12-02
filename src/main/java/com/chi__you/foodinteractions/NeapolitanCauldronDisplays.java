@@ -17,7 +17,7 @@ final class NeapolitanCauldronDisplays {
             var output=ResourceLocation.fromNamespaceAndPath(id.getNamespace(),flavor+"_milkshake");
             if(!BuiltInRegistries.ITEM.containsKey(output))return List.of();
             var input=new com.google.gson.JsonObject();input.addProperty("item","minecraft:glass_bottle");
-            return List.of(new InteractionDisplay(id,null,input,output,1,Map.of("level","1"),"serving",
+            return List.of(new InteractionDisplay(id,null,input,output,1,Map.of("level","3"),"serving",
                     "NeapolitanCauldronInteractions.addMilkInteractions: bottle removes one level; no source block item"));
         }
         return List.of();

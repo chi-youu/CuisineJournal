@@ -859,7 +859,8 @@ public final class Packets {
     public record SyncServerSettings(boolean canEdit, String foodMode, boolean modeLocked, boolean flavors, boolean potions,
                                      boolean nutrition, int manual, int starMode, String discovery, String sharing,
                                      boolean hideUndiscovered, boolean unification, boolean compatInstalled,
-                                     boolean unificationBusy) implements CuisineJournalPacket {
+                                     boolean unificationBusy, boolean skillsEnabled, boolean levelPassiveEnabled,
+                                     boolean experimentalFeatures) implements CuisineJournalPacket {
         public static final ResourceLocation ID = packetId("sync_server_settings");
         @Override public ResourceLocation id() { return ID; }
         @Override public void write(FriendlyByteBuf b) {
@@ -867,18 +868,20 @@ public final class Packets {
             b.writeBoolean(flavors); b.writeBoolean(potions); b.writeBoolean(nutrition); b.writeVarInt(manual);
             b.writeVarInt(starMode); b.writeUtf(discovery, 32); b.writeUtf(sharing, 32); b.writeBoolean(hideUndiscovered);
             b.writeBoolean(unification); b.writeBoolean(compatInstalled); b.writeBoolean(unificationBusy);
+            b.writeBoolean(skillsEnabled); b.writeBoolean(levelPassiveEnabled); b.writeBoolean(experimentalFeatures);
         }
         public static SyncServerSettings read(FriendlyByteBuf b) {
             return new SyncServerSettings(b.readBoolean(), b.readUtf(16), b.readBoolean(), b.readBoolean(), b.readBoolean(),
                     b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readUtf(32), b.readUtf(32), b.readBoolean(),
-                    b.readBoolean(), b.readBoolean(), b.readBoolean());
+                    b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean());
         }
     }
 
     /** One server rule change from the settings screen; the server checks admin permission. */
     public record SetServerSetting(Key key, String value) implements CuisineJournalPacket {
         public enum Key { FOOD_MODE, FLAVORS, POTIONS, NUTRITION, RESET_FLAVORS, RESET_POTIONS, RESET_NUTRITION,
-            STAR_MODE, DISCOVERY, SHARING, HIDE_UNDISCOVERED, UNIFICATION }
+            STAR_MODE, DISCOVERY, SHARING, HIDE_UNDISCOVERED, UNIFICATION, SKILLS_ENABLED, LEVEL_PASSIVE_ENABLED,
+            EXPERIMENTAL_FEATURES }
         public static final ResourceLocation ID = packetId("set_server_setting");
         @Override public ResourceLocation id() { return ID; }
         @Override public void write(FriendlyByteBuf b) { b.writeEnum(key); b.writeUtf(value == null ? "" : value, 32); }

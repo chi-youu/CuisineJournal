@@ -1,10 +1,13 @@
 package com.chi__you.cuisinejournal.client.journal.edit;
 
 import com.chi__you.cuisinejournal.client.journal.JournalTheme;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.awt.Rectangle;
 import java.util.function.Consumer;
@@ -34,7 +37,7 @@ public final class JournalTextField implements JournalModal.Focusable {
                 Math.max(0, width - INSET_X * 2), TEXT_HEIGHT, this.label);
         this.editBox.setBordered(false);
         this.editBox.setTextColor(JournalTheme.TEXT);
-        this.editBox.setTextColorUneditable(0xFF4E443A);
+        this.editBox.setTextColorUneditable(JournalTheme.TEXT_DISABLED);
         this.totalBounds = new Rectangle(x, y, Math.max(0, width), LABEL_HEIGHT + LABEL_GAP + INPUT_HEIGHT + ERROR_HEIGHT);
     }
 
@@ -56,14 +59,42 @@ public final class JournalTextField implements JournalModal.Focusable {
     public void render(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, label, totalBounds.x, totalBounds.y, JournalTheme.TEXT_DIM, false);
         Rectangle input = bounds();
-        int border = error != null ? JournalTheme.DANGER
-                : isFocused() ? JournalTheme.TEXT_DIM : 0xFF3A2C1F;
-        graphics.fill(input.x, input.y, input.x + input.width, input.y + input.height, 0xFF140F0A);
-        JournalTheme.border(graphics, input.x, input.y, input.width, input.height, border);
-        editBox.render(graphics, mouseX, mouseY, 0.0F);
+        boolean hovered = mouseX >= input.x && mouseX < input.x + input.width
+                && mouseY >= input.y && mouseY < input.y + input.height;
+        JournalTheme.field(graphics, input.x, input.y, input.width, input.height, isFocused(), hovered && enabled);
+        if (error != null) JournalTheme.outline(graphics, input.x, input.y, input.width, input.height, JournalTheme.DANGER);
+        // The theme can change while this field lives (settings opened over a modal's page).
+        editBox.setTextColor(JournalTheme.TEXT);
+        editBox.setTextColorUneditable(JournalTheme.TEXT_DISABLED);
+        editBox.render(new FieldGraphics(graphics), mouseX, mouseY, 0.0F);
         if (error != null) {
             graphics.drawString(font, error, input.x, input.y + INPUT_HEIGHT + 1,
                     JournalTheme.DANGER, false);
+        }
+    }
+
+    /** 1.20.1's EditBox always requests a shadow. Draw its text, caret and selection in the modal's pose. */
+    private static final class FieldGraphics extends GuiGraphics {
+        private final GuiGraphics target;
+
+        FieldGraphics(GuiGraphics target) {
+            super(Minecraft.getInstance(), target.bufferSource());
+            this.target = target;
+        }
+
+        @Override
+        public int drawString(Font font, String text, float x, float y, int color, boolean shadow) {
+            return target.drawString(font, text, x, y, color, false);
+        }
+
+        @Override
+        public int drawString(Font font, FormattedCharSequence text, float x, float y, int color, boolean shadow) {
+            return target.drawString(font, text, x, y, color, false);
+        }
+
+        @Override
+        public void fill(RenderType type, int x1, int y1, int x2, int y2, int z, int color) {
+            target.fill(type, x1, y1, x2, y2, z, color);
         }
     }
 

@@ -2,12 +2,14 @@ package com.chi__you.cuisinejournal.client.journal;
 
 import com.chi__you.cuisinejournal.client.ClientJournalState;
 import com.chi__you.cuisinejournal.client.compat.CuisineUiSoundCompat;
+import com.chi__you.cuisinejournal.client.journal.edit.PixelIcons;
 import com.chi__you.cuisinejournal.config.ClientConfig;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.network.Network;
 import com.chi__you.cuisinejournal.network.Packets;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.lwjgl.glfw.GLFW;
@@ -16,11 +18,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Settings (design: 百味纪设置页设计稿.html), two tabs:
+ * Settings (design: 百味纪设置页设计稿.html), three tabs:
  * <ul>
  *   <li>客户端 — this computer only: growth notifications as one row of chips, XP popups, sounds,
  *       the cooking-level HUD (off / on change / always), food icon size, the workstation side
  *       panel and the Shift fold for production details. Pinned recipes stay hidden until done.</li>
+ *   <li>外观 — local journal presets and colour editor.</li>
  *   <li>服务器 — admins change the world's rules: food mode, its defaults and independent toggles
  *       (with "随模式" / "已手动修改 · 恢复"), stars (off / per subcategory / per dish) and
  *       discovery. Everyone else sees the same rows greyed out.</li>
@@ -44,10 +47,11 @@ public final class ClientSettingsScreen extends Screen {
 
     private final Screen parent;
     private final List<Hit> hits = new ArrayList<>();
-    private boolean serverTab;
+    private boolean serverTab, appearanceTab;
     private int frameX, frameY, frameWidth, frameHeight;
     /** Dropdown being shown (0 none, 1 discovery mode, 2 sharing) and where. */
     private int openMenu, menuX, menuY, menuW;
+    private int serverScroll, serverScrollMax;
     private long saveAfter;
 
     public ClientSettingsScreen(Screen parent) {
@@ -61,8 +65,8 @@ public final class ClientSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        frameWidth = Math.max(300, Math.min(400, width - 40));
-        frameHeight = Math.max(224, Math.min(270, height - 40));
+        frameWidth = JournalLayout.extent(width, 400);
+        frameHeight = JournalLayout.extent(height, 270);
         frameX = (width - frameWidth) / 2;
         frameY = (height - frameHeight) / 2;
         // Tallest tab: locked note + 3 sections + 2 gaps + 9 rows = 14r - 19.
@@ -99,34 +103,51 @@ public final class ClientSettingsScreen extends Screen {
         hits.clear();
         renderBackground(g);
         JournalTheme.panel(g, frameX, frameY, frameWidth, frameHeight);
-        g.drawString(font, title, frameX + PAD, frameY + 8, JournalTheme.TEXT_ACCENT, false);
         // Tabs on the right of the title bar.
         int tx = frameX + frameWidth - PAD;
-        for (int i = 1; i >= 0; i--) {
-            boolean on = (i == 1) == serverTab;
-            Component label = tr(i == 1 ? "tab.server" : "tab.client");
+        for (int i = 2; i >= 0; i--) {
+            boolean on = i == (serverTab ? 2 : appearanceTab ? 1 : 0);
+            Component label = tr(i == 2 ? "tab.server" : i == 1 ? "tab.appearance" : "tab.client");
             int w = font.width(label);
             tx -= w;
             boolean hover = inside(mx, my, tx - 2, frameY + 4, w + 4, 16);
+            if (on) JournalTheme.rounded(g, tx - 4, frameY + 5, w + 8, 14, JournalTheme.accent(0x2A));
+            else if (hover) JournalTheme.rounded(g, tx - 4, frameY + 5, w + 8, 14, JournalTheme.hover(0x14));
             g.drawString(font, label, tx, frameY + 8, on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
-            if (on) g.fill(tx, frameY + 18, tx + w, frameY + 19, JournalTheme.TEXT_ACCENT);
-            boolean server = i == 1;
-            hits.add(new Hit(tx - 2, frameY + 4, w + 4, 16, () -> { serverTab = server; openMenu = 0; }));
-            tx -= 12;
+            int tab = i;
+            hits.add(new Hit(tx - 2, frameY + 4, w + 4, 16, () -> { serverTab = tab == 2; appearanceTab = tab == 1; openMenu = 0; }));
+            tx -= 14;
         }
-        JournalTheme.divider(g, frameX + 1, frameY + 21, frameWidth - 2);
+        int titleX = frameX + PAD + 7;
+        JournalTheme.rounded(g, frameX + PAD, frameY + 6, 3, 12, JournalTheme.TEXT_ACCENT);
+        g.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(
+                title.copy().withStyle(style -> style.withBold(true)), Math.max(0, tx - titleX))),
+                titleX, frameY + 8, JournalTheme.TEXT, false);
+        g.fill(frameX + 1, frameY + 21, frameX + frameWidth - 1, frameY + 22, JournalTheme.LINE);
 
         int x = frameX + PAD, w = frameWidth - PAD * 2, y = frameY + 27;
-        if (serverTab) serverRows(g, x, y, w, mx, my); else clientRows(g, x, y, w, mx, my);
+        if (serverTab) {
+            int bottom = frameY + frameHeight - 24;
+            int firstRowHit = hits.size();
+            g.enableScissor(x, y, x + w, bottom);
+            serverRows(g, x, y - serverScroll, w, mx, my);
+            g.disableScissor();
+            hits.subList(firstRowHit, hits.size()).removeIf(hit -> hit.y() < y || hit.y() + hit.h() > bottom);
+            if (serverScrollMax > 0) {
+                int viewport = bottom - y, thumb = Math.max(5, viewport * viewport / (viewport + serverScrollMax));
+                JournalTheme.scrollbar(g, x + w + 3, y, 2, viewport, y + (viewport - thumb) * serverScroll / serverScrollMax, thumb, false);
+            }
+        }
+        else if (appearanceTab) appearanceRows(g, x, y, w, mx, my);
+        else clientRows(g, x, y, w, mx, my);
 
         Component done = tr("done");
         int bw = font.width(done) + 20, bx = frameX + frameWidth - PAD - bw, by = frameY + frameHeight - 20;
         boolean hover = inside(mx, my, bx, by, bw, 14);
-        g.fill(bx, by, bx + bw, by + 14, hover ? 0x33E8A93C : 0x40000000);
-        JournalTheme.border(g, bx, by, bw, 14, hover ? JournalTheme.TEXT_ACCENT : JournalTheme.PANEL_BORDER);
-        g.drawString(font, done, bx + 10, by + 3, hover ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT, false);
+        JournalTheme.button(g, bx, by, bw, 14, JournalTheme.Button.PRIMARY, hover, false, true);
+        g.drawString(font, done, bx + 10, by + 3, JournalTheme.buttonText(JournalTheme.Button.PRIMARY, hover, true), false);
         hits.add(new Hit(bx, by, bw, 14, this::onClose));
-        if (!serverTab) small(g, tr("client_hint"), frameX + PAD, by + 4, JournalTheme.TEXT_FAINT);
+        if (!serverTab && !appearanceTab) small(g, tr("client_hint"), frameX + PAD, by + 4, JournalTheme.TEXT_FAINT);
 
         if (openMenu != 0) renderMenu(g, mx, my);
     }
@@ -171,24 +192,135 @@ public final class ClientSettingsScreen extends Screen {
             if (i != 0) hud.onlyWhileActive = i == 1;
             save();
         });
-        y = segmentRow(g, tr("icons"), null, x, y, w, new String[]{"icons.large", "icons.small"},
-                config.foodHud.useLargeFoodIcons ? 0 : 1, mx, my, i -> { config.foodHud.useLargeFoodIcons = i == 0; save(); });
-        y = toggleRow(g, tr("regen"), null, x, y, w, config.foodHud.showRegenRate, mx, my,
-                () -> { config.foodHud.showRegenRate = !config.foodHud.showRegenRate; save(); });
-        ClientConfig.SidePanel[] panels = {ClientConfig.SidePanel.OFF, ClientConfig.SidePanel.CULINARY, ClientConfig.SidePanel.ALWAYS};
-        int panel = java.util.Arrays.asList(panels).indexOf(config.journal.sidePanel);
-        y = segmentRow(g, tr("panel"), tr("panel.hint"), x, y, w, new String[]{"off", "panel.culinary", "panel.always"},
-                Math.max(0, panel), mx, my, i -> { config.journal.sidePanel = panels[i]; save(); });
-        y=toggleRow(g,tr("tracking"),null,x,y,w,hud.showPinnedRecipes,mx,my,()->{hud.showPinnedRecipes=!hud.showPinnedRecipes;save();});
+        if (com.chi__you.cuisinejournal.food.CuisineFoodClientState.active()) {
+            y = segmentRow(g, tr("icons"), null, x, y, w, new String[]{"icons.large", "icons.small"},
+                    config.foodHud.useLargeFoodIcons ? 0 : 1, mx, my, i -> { config.foodHud.useLargeFoodIcons = i == 0; save(); });
+            y = toggleRow(g, tr("regen"), null, x, y, w, config.foodHud.showRegenRate, mx, my,
+                    () -> { config.foodHud.showRegenRate = !config.foodHud.showRegenRate; save(); });
+        }
+        y = segmentRow(g, tr("panel"), null, x, y, w, new String[]{"off", "on"},
+                config.journal.sidePanel == ClientConfig.SidePanel.OFF ? 0 : 1, mx, my, true, choice -> {
+                    config.journal.sidePanel = choice == 0 ? ClientConfig.SidePanel.OFF : ClientConfig.SidePanel.CULINARY;
+                    save();
+                });
+        label(g, tr("hud_layout"), null, x, y);
+        int top = boxTop(y);
+        Component layoutOpen = tr("hud_layout.open");
+        int bw = Math.max(36, ctlWidth(layoutOpen) + ctlPad + 4);
+        int bx = x + w - bw;
+        boolean hover = inside(mx, my, bx, top, bw, ctlH);
+        JournalTheme.button(g, bx, top, bw, ctlH, JournalTheme.Button.NORMAL, hover, false, true);
+        ctlText(g, layoutOpen, bx + (bw - ctlWidth(layoutOpen)) / 2, textIn(top),
+                JournalTheme.buttonText(JournalTheme.Button.NORMAL, hover, true));
+        hits.add(new Hit(bx, top, bw, ctlH, () -> minecraft.setScreen(new TrackingHudPositionScreen(this))));
+        y += row;
         int shiftY = y;
         toggleRow(g, tr("shift"), null, x, y, w, config.tooltips.requireModifier, mx, my,
                 () -> { config.tooltips.requireModifier = !config.tooltips.requireModifier; save(); });
         small(g, tr("shift.hint"), x, shiftY + labelOff + 10, JournalTheme.TEXT_FAINT);
     }
 
+    // ------------------------------------------------------------------ appearance tab
+
+    /** Preset cards, four to a row, sized to whatever the frame leaves above the footer; the custom card takes two cells. */
+    private void appearanceRows(GuiGraphics g, int x, int y, int w, int mx, int my) {
+        y = section(g, tr("sec.theme"), x, y, w);
+        List<JournalTheme.Palette> presets = JournalTheme.PRESETS;
+        int columns = 4, gap = large ? 8 : 6;
+        int rows = (presets.size() + 2 + columns - 1) / columns;
+        int cardW = (w - gap * (columns - 1)) / columns;
+        int room = frameY + frameHeight - 26 - y - 11;
+        int cardH = Math.max(40, Math.min(large ? 90 : 76, (room - gap * (rows - 1)) / rows));
+        String current = ConfigManager.client().appearance.theme;
+        for (int i = 0; i < presets.size(); i++) {
+            int cx = x + (i % columns) * (cardW + gap), cy = y + (i / columns) * (cardH + gap);
+            presetCard(g, presets.get(i), cx, cy, cardW, cardH, presets.get(i).id.equals(current), mx, my);
+        }
+        int last = presets.size();
+        customCard(g, x + (last % columns) * (cardW + gap), y + (last / columns) * (cardH + gap), cardW * 2 + gap, cardH,
+                ClientConfig.THEME_CUSTOM.equals(current), mx, my);
+        int hintY = y + rows * (cardH + gap) - gap + 3;
+        small(g, Component.literal(font.plainSubstrByWidth(tr("theme.hint").getString(), (int) (w / SMALL))),
+                x, hintY, JournalTheme.TEXT_FAINT);
+    }
+
+    /** One preset: a miniature journal in its colours, then its name and a one-line description. */
+    private void presetCard(GuiGraphics g, JournalTheme.Palette preset, int cx, int cy, int cw, int ch,
+                            boolean on, int mx, int my) {
+        boolean hover = !on && inside(mx, my, cx, cy, cw, ch);
+        JournalTheme.box(g, cx, cy, cw, ch, on ? JournalTheme.accent(0x1E) : hover ? JournalTheme.hover(0x12) : JournalTheme.CARD,
+                on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE);
+        int pad = 4, textBlock = 21;
+        int previewH = Math.max(12, ch - pad * 2 - textBlock);
+        JournalTheme.preview(g, preset, cx + pad, cy + pad, cw - pad * 2, previewH);
+        int ty = cy + pad + previewH + 4;
+        int nameRoom = cw - pad * 2 - (on ? 10 : 0);
+        g.drawString(font, font.plainSubstrByWidth(tr("theme." + preset.id).getString(), nameRoom), cx + pad, ty,
+                on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
+        if (on) PixelIcons.draw(g, PixelIcons.Icon.CHECK, cx + cw - pad - 7, ty + 1, JournalTheme.TEXT_ACCENT);
+        String description = tr("theme." + preset.id + ".desc").getString();
+        int descRoom = (int) ((cw - pad * 2) / SMALL);
+        if (font.width(description) > descRoom)
+            description = font.plainSubstrByWidth(description, Math.max(0, descRoom - font.width("…"))) + "…";
+        small(g, Component.literal(description), cx + pad, ty + 11, JournalTheme.TEXT_FAINT);
+        hits.add(new Hit(cx, cy, cw, ch, () -> {
+            ConfigManager.client().appearance.theme = preset.id;
+            JournalTheme.apply(preset);
+            save();
+        }));
+    }
+
+    /**
+     * The custom preset: its miniature journal beside the eight chosen colours and an "edit" button that
+     * opens the colour editor. Description and swatches give way when the card is short.
+     */
+    private void customCard(GuiGraphics g, int cx, int cy, int cw, int ch, boolean on, int mx, int my) {
+        ClientConfig.CustomTheme colours = ConfigManager.client().appearance.custom;
+        int pad = 4, previewW = (cw - pad * 3) / 2;
+        int tx = cx + pad * 2 + previewW, tw = cx + cw - pad - tx;
+        int bh = large ? 14 : 12, by = cy + ch - pad - bh;
+        boolean editHover = inside(mx, my, tx, by, tw, bh);
+        boolean hover = !on && !editHover && inside(mx, my, cx, cy, cw, ch);
+        JournalTheme.box(g, cx, cy, cw, ch, on ? JournalTheme.accent(0x1E) : hover ? JournalTheme.hover(0x12) : JournalTheme.CARD,
+                on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE);
+        JournalTheme.preview(g, JournalTheme.custom(), cx + pad, cy + pad, previewW, ch - pad * 2);
+        int ty = cy + pad + 1;
+        g.drawString(font, font.plainSubstrByWidth(tr("theme.custom").getString(), tw - (on ? 10 : 0)), tx, ty,
+                on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
+        if (on) PixelIcons.draw(g, PixelIcons.Icon.CHECK, cx + cw - pad - 7, ty + 1, JournalTheme.TEXT_ACCENT);
+        ty += 11;
+        if (by - ty >= 18) {
+            small(g, Component.literal(font.plainSubstrByWidth(tr("theme.custom.desc").getString(), (int) (tw / SMALL))),
+                    tx, ty, JournalTheme.TEXT_FAINT);
+            ty += 9;
+        }
+        int swatch = Math.max(4, Math.min(8, (tw - 7) / ClientConfig.CustomTheme.SLOTS - 1));
+        if (by - ty >= swatch + 3) {
+            for (int slot = 0; slot < ClientConfig.CustomTheme.SLOTS; slot++) {
+                int sx = tx + slot * (swatch + 1);
+                JournalTheme.box(g, sx, ty, swatch, swatch, 0xFF000000 | colours.get(slot), JournalTheme.LINE_STRONG);
+            }
+        }
+        JournalTheme.button(g, tx, by, tw, bh, JournalTheme.Button.NORMAL, editHover, false, true);
+        Component edit = tr("theme.custom.edit");
+        int labelW = ctlWidth(edit), iconX = tx + (tw - labelW - 10) / 2;
+        PixelIcons.draw(g, PixelIcons.Icon.PENCIL, iconX, by + (bh - 7) / 2, editHover ? JournalTheme.TEXT : JournalTheme.TEXT_ACCENT);
+        ctlText(g, edit, iconX + 10, by + (bh - (large ? 8 : 6)) / 2, JournalTheme.buttonText(JournalTheme.Button.NORMAL, editHover, true));
+        Runnable select = () -> {
+            ConfigManager.client().appearance.theme = ClientConfig.THEME_CUSTOM;
+            JournalTheme.apply(JournalTheme.custom());
+            save();
+        };
+        hits.add(new Hit(tx, by, tw, bh, () -> {
+            select.run();
+            minecraft.setScreen(new ThemeEditorScreen(this));
+        }));
+        hits.add(new Hit(cx, cy, cw, ch, select));
+    }
+
     // ------------------------------------------------------------------ server tab
 
-    private static final String[] DISCOVERY = {"COOK_RECIPE", "EAT_OUTPUT", "OBTAIN_OUTPUT"};
+    private static final String[] DISCOVERY = {"COOK_OR_EAT", "COOK_RECIPE", "EAT_OUTPUT", "OBTAIN_OUTPUT"};
     private static final String[] SHARING = {"PERSONAL", "TEAM", "SERVER"};
 
     private void serverRows(GuiGraphics g, int x, int y, int w, int mx, int my) {
@@ -205,8 +337,15 @@ public final class ClientSettingsScreen extends Screen {
         y = segmentRow(g, tr("mode"), s.modeLocked() ? tr("mode.locked") : null, x, y, w,
                 new String[]{"mode.valheim", "mode.vanilla"}, valheim ? 0 : 1, s.modeLocked() ? Integer.MIN_VALUE : mxe, mye,
                 i -> send(Packets.SetServerSetting.Key.FOOD_MODE, i == 0 ? "valheim" : "vanilla"));
-        y = followRow(g, tr("flavors"), tr("flavors.hint"), x, y, w, s.flavors(), (s.manual() & 1) != 0, mxe, mye,
-                Packets.SetServerSetting.Key.FLAVORS, Packets.SetServerSetting.Key.RESET_FLAVORS);
+        boolean starsOff = s.starMode() == 0;
+        if (starsOff) {
+            if (edit) g.setColor(1F, 1F, 1F, 0.45F);
+            y = toggleRow(g, tr("flavors"), tr("flavors.needs_stars"), x, y, w, false, Integer.MIN_VALUE, Integer.MIN_VALUE, () -> {});
+            if (edit) g.setColor(1F, 1F, 1F, 1F);
+        } else {
+            y = followRow(g, tr("flavors"), tr("flavors.hint"), x, y, w, s.flavors(), (s.manual() & 1) != 0, mxe, mye,
+                    Packets.SetServerSetting.Key.FLAVORS, Packets.SetServerSetting.Key.RESET_FLAVORS);
+        }
         // Nutrition sits above the native-potion switch (user-requested order).
         y = followRow(g, tr("nutrition"), tr("nutrition.hint"), x, y, w, s.nutrition(), (s.manual() & 4) != 0, mxe, mye,
                 Packets.SetServerSetting.Key.NUTRITION, Packets.SetServerSetting.Key.RESET_NUTRITION);
@@ -222,6 +361,14 @@ public final class ClientSettingsScreen extends Screen {
         y = segmentRow(g, tr("stars"), tr("stars.hint"), x, y, w, new String[]{"off", "stars.sub", "stars.dish"},
                 s.starMode(), mxe, mye, i -> send(Packets.SetServerSetting.Key.STAR_MODE, String.valueOf(i)));
 
+        y = section(g, tr("sec.skills"), x, y + sectionGap, w);
+        y = toggleRow(g, tr("skills.enabled"), null, x, y, w, s.skillsEnabled(), mxe, mye,
+                () -> send(Packets.SetServerSetting.Key.SKILLS_ENABLED, String.valueOf(!s.skillsEnabled())));
+        y = toggleRow(g, tr("skills.passive"), null, x, y, w, s.levelPassiveEnabled(), mxe, mye,
+                () -> send(Packets.SetServerSetting.Key.LEVEL_PASSIVE_ENABLED, String.valueOf(!s.levelPassiveEnabled())));
+        y = toggleRow(g, tr("skills.experimental"), tr("skills.experimental.hint"), x, y, w, s.experimentalFeatures(), mxe, mye,
+                () -> send(Packets.SetServerSetting.Key.EXPERIMENTAL_FEATURES, String.valueOf(!s.experimentalFeatures())));
+
         y = section(g, tr("sec.discovery"), x, y + sectionGap, w);
         y = dropdownRow(g, tr("discovery"), null, x, y, w, "discovery." + s.discovery().toLowerCase(java.util.Locale.ROOT),
                 mxe, mye, 1);
@@ -229,6 +376,8 @@ public final class ClientSettingsScreen extends Screen {
                 mxe, mye, 2);
         y = toggleRow(g, tr("hide"), tr("hide.hint"), x, y, w, s.hideUndiscovered(), mxe, mye,
                 () -> send(Packets.SetServerSetting.Key.HIDE_UNDISCOVERED, String.valueOf(!s.hideUndiscovered())));
+        serverScrollMax = Math.max(0, y + serverScroll - (frameY + frameHeight - 24));
+        serverScroll = Math.min(serverScroll, serverScrollMax);
         if (!edit) g.setColor(1F, 1F, 1F, 1F);
     }
 
@@ -277,7 +426,11 @@ public final class ClientSettingsScreen extends Screen {
 
     private void label(GuiGraphics g, Component label, Component hint, int x, int y) {
         g.drawString(font, label, x, y + labelOff, JournalTheme.TEXT, false);
-        if (hint != null) small(g, hint, x + font.width(label) + 5, y + labelOff + 1, JournalTheme.TEXT_FAINT);
+        if (hint != null && frameWidth >= 400) {
+            int hintWidth = Math.max(0, frameWidth - PAD * 2 - font.width(label) - 155);
+            small(g, Component.literal(font.plainSubstrByWidth(hint.getString(), (int) (hintWidth / SMALL))),
+                    x + font.width(label) + 5, y + labelOff + 1, JournalTheme.TEXT_FAINT);
+        }
     }
 
     private int toggleRow(GuiGraphics g, Component label, Component hint, int x, int y, int w, boolean on,
@@ -290,23 +443,18 @@ public final class ClientSettingsScreen extends Screen {
     /** The journal's small pill switch; the hit box is a little larger than the pill. */
     private void toggle(GuiGraphics g, int sx, int sy, boolean on, int mx, int my, Runnable action) {
         boolean hover = inside(mx, my, sx - 2, sy - 2, tw + 4, th + 4);
-        g.fill(sx, sy, sx + tw, sy + th, on ? 0x66E8A93C : 0xFF120D09);
-        JournalTheme.border(g, sx, sy, tw, th, on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT_DIM : 0xFF3A2C1F);
-        int knob = on ? sx + tw - th + 1 : sx + 1;
-        g.fill(knob, sy + 1, knob + th - 2, sy + th - 1, on ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_FAINT);
+        JournalTheme.toggle(g, sx, sy, tw, th, on, hover);
         hits.add(new Hit(sx - 2, sy - 2, tw + 4, th + 4, action));
     }
 
     private void chip(GuiGraphics g, Component text, int cx, int cy, int cw, boolean on, int mx, int my, Runnable action) {
         boolean hover = inside(mx, my, cx, cy, cw, ctlH);
-        if (on) g.fill(cx, cy, cx + cw, cy + ctlH, 0x1FE8A93C);
-        else if (hover) g.fill(cx, cy, cx + cw, cy + ctlH, 0x14FFE9C7);
-        JournalTheme.border(g, cx, cy, cw, ctlH, on ? JournalTheme.TEXT_ACCENT : 0xFF4A3A2A);
-        ctlText(g, text, cx + ctlPad / 2, textIn(cy), on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT);
+        JournalTheme.chip(g, cx, cy, cw, ctlH, on, hover, JournalTheme.TEXT_ACCENT);
+        ctlText(g, text, cx + ctlPad / 2, textIn(cy), on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM);
         hits.add(new Hit(cx, cy, cw, ctlH, action));
     }
 
-    /** Joined buttons on the right; the chosen one is gold. */
+    /** Joined buttons on the right; the chosen one is filled with the accent. */
     private int segmentRow(GuiGraphics g, Component label, Component hint, int x, int y, int w, String[] keys, int current,
                            int mx, int my, java.util.function.IntConsumer pick) {
         return segmentRow(g, label, hint, x, y, w, keys, current, mx, my, false, pick);
@@ -328,26 +476,25 @@ public final class ClientSettingsScreen extends Screen {
         }
         if (equal) for (int i = 0; i < keys.length; i++) widths[i] = widest;
         for (int i = 0; i < keys.length; i++) total += widths[i] - 1;
-        int sx = x + w - total - 1;
+        int start = x + w - total - 1;
+        // One track for the whole control; neighbouring cells share their edge pixel.
+        JournalTheme.box(g, start, top, total + 1, ctlH, JournalTheme.INSET, JournalTheme.LINE_STRONG);
+        int sx = start;
         for (int i = 0; i < keys.length; i++) {
             boolean on = i == current;
             boolean hover = !on && inside(mx, my, sx, top, widths[i], ctlH);
-            if (on) g.fill(sx, top, sx + widths[i], top + ctlH, 0x1FE8A93C);
-            else if (hover) g.fill(sx, top, sx + widths[i], top + ctlH, 0x14FFE9C7);
-            JournalTheme.border(g, sx, top, widths[i], ctlH, on ? JournalTheme.TEXT_ACCENT : 0xFF4A3A2A);
+            if (on) JournalTheme.rounded(g, sx + 1, top + 1, widths[i] - 2, ctlH - 2, JournalTheme.TEXT_ACCENT);
+            else if (hover) JournalTheme.rounded(g, sx + 1, top + 1, widths[i] - 2, ctlH - 2, JournalTheme.hover(0x18));
+            if (i > 0 && !on && i - 1 != current)
+                g.fill(sx, top + 2, sx + 1, top + ctlH - 2, JournalTheme.LINE);
             // Centre the caption in its cell: with the equal-width pair the narrower label
             // ("开") would otherwise sit at the left edge of a box sized for "默认".
             int labelW = ctlWidth(tr(keys[i]));
-            ctlText(g, tr(keys[i]), sx + (widths[i] - labelW) / 2, textIn(top), on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM);
+            ctlText(g, tr(keys[i]), sx + (widths[i] - labelW) / 2, textIn(top),
+                    on ? JournalTheme.TEXT_ON_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM);
             int index = i;
             if (!on && mx != Integer.MIN_VALUE) hits.add(new Hit(sx, top, widths[i], ctlH, () -> pick.accept(index)));
             sx += widths[i] - 1;
-        }
-        if (current >= 0 && current < keys.length) {
-            // Redraw the chosen border on top so its left edge is not covered by the neighbour.
-            int ox = x + w - total - 1;
-            for (int i = 0; i < current; i++) ox += widths[i] - 1;
-            JournalTheme.border(g, ox, top, widths[current], ctlH, JournalTheme.TEXT_ACCENT);
         }
         return y + row;
     }
@@ -357,10 +504,11 @@ public final class ClientSettingsScreen extends Screen {
         label(g, label, hint, x, y);
         int dw = Math.max(large ? 96 : 74, ctlWidth(tr(valueKey)) + ctlPad + 12), dx = x + w - dw, by = boxTop(y);
         boolean hover = inside(mx, my, dx, by, dw, ctlH);
-        g.fill(dx, by, dx + dw, by + ctlH, hover || openMenu == menu ? 0x14FFE9C7 : 0x26000000);
-        JournalTheme.border(g, dx, by, dw, ctlH, openMenu == menu ? JournalTheme.TEXT_ACCENT : 0xFF4A3A2A);
+        boolean open = openMenu == menu;
+        JournalTheme.box(g, dx, by, dw, ctlH, hover || open ? JournalTheme.SURFACE_HIGH : JournalTheme.SURFACE,
+                open ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE_STRONG);
         ctlText(g, tr(valueKey), dx + ctlPad / 2, textIn(by), JournalTheme.TEXT);
-        ctlText(g, Component.literal("▾"), dx + dw - (large ? 10 : 8), textIn(by), JournalTheme.TEXT_FAINT);
+        ctlText(g, Component.literal("▾"), dx + dw - (large ? 10 : 8), textIn(by), open ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_FAINT);
         int top = by + ctlH;
         hits.add(new Hit(dx, by, dw, ctlH, () -> {
             openMenu = openMenu == menu ? 0 : menu;
@@ -385,13 +533,14 @@ public final class ClientSettingsScreen extends Screen {
         int top = menuY + h > frameY + frameHeight - 2 ? menuY - ctlH - h : menuY;
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
-        g.fill(menuX, top, menuX + menuW, top + h, JournalTheme.PANEL_BOTTOM);
-        JournalTheme.border(g, menuX, top, menuW, h, JournalTheme.PANEL_BORDER);
+        JournalTheme.shadow(g, menuX, top, menuW, h);
+        JournalTheme.box(g, menuX, top, menuW, h, JournalTheme.SURFACE, JournalTheme.LINE_STRONG);
         for (int i = 0; i < values.length; i++) {
             int ry = top + 1 + i * item;
             boolean on = values[i].equals(current);
             boolean hover = inside(mx, my, menuX + 1, ry, menuW - 2, item);
-            if (hover) g.fill(menuX + 1, ry, menuX + menuW - 1, ry + item, 0x21FFE9C7);
+            if (on) JournalTheme.selectedRow(g, menuX + 1, ry, menuW - 2, item);
+            else if (hover) JournalTheme.hoverRow(g, menuX + 1, ry, menuW - 2, item);
             ctlText(g, tr(prefix + values[i].toLowerCase(java.util.Locale.ROOT)), menuX + 5, ry + 3,
                     on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM);
             String value = values[i];
@@ -424,6 +573,14 @@ public final class ClientSettingsScreen extends Screen {
     }
 
     // ------------------------------------------------------------------ input
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double amount) {
+        if (!serverTab || serverScrollMax == 0 || amount == 0 || !inside(mx, my, frameX, frameY + 27, frameWidth, frameHeight - 51)) return false;
+        serverScroll = Math.max(0, Math.min(serverScrollMax, serverScroll + (amount < 0 ? row : -row)));
+        openMenu = 0;
+        return true;
+    }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {

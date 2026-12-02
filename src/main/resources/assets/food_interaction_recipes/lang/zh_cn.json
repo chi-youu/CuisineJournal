@@ -1,0 +1,10 @@
+{
+  "food_interaction_recipes.jei.category.block_interaction": "方块交互",
+  "food_interaction_recipes.jei.action.serving": "右键盛取",
+  "food_interaction_recipes.jei.action.cutting": "右键切分",
+  "food_interaction_recipes.jei.action.empty_hand": "空手右键拿取",
+  "food_interaction_recipes.jei.action.freezing": "静置",
+  "food_interaction_recipes.jei.status.open_lid": "开盖",
+  "food_interaction_recipes.jei.status.mature": "已成熟",
+  "food_interaction_recipes.jei.status.servings": "剩余 %s 份"
+}

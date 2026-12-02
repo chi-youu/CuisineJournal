@@ -9,7 +9,6 @@ plugins {
 mixin {
     add sourceSets.main, 'mixins.cuisinejournal.refmap.json'
     config 'mixins.cuisinejournal.json'
-    config 'mixins.food_interaction_recipes.json'
 }
 
 version = mod_version
@@ -127,10 +126,6 @@ repositories {
     }
 }
 
-configurations {
-    skillsLegacy { transitive = false }
-}
-
 dependencies {
     implementation 'io.github.llamalad7:mixinextras-forge:0.5.5'
     compileOnly 'io.github.llamalad7:mixinextras-common:0.5.5'
@@ -141,9 +136,6 @@ dependencies {
     // Optional JEI API: the client plugin is only discovered when JEI is installed.
     // Immutable Modrinth version IDs; see docs/BUILDING.md for versions and licenses.
     compileOnly 'maven.modrinth:u6dRKJwZ:hVXQAD0D'
-    implementation fg.deobf('maven.modrinth:hqQqvaa4:zfbPzmtb')
-    // Use the publisher's slug alias so ForgeGradle keeps the two remapping inputs distinct.
-    skillsLegacy fg.deobf('maven.modrinth:skills:eLDXb816')
     compileOnly 'maven.modrinth:EO27GKs1:6zbEptBe'
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     annotationProcessor 'io.github.llamalad7:mixinextras-common:0.5.5'
@@ -323,14 +315,17 @@ sourceSets {
     }
 }
 tasks.named('compileStandaloneJava').configure { dependsOn 'generateStandaloneInteractionSources' }
+tasks.named('processStandaloneResources', ProcessResources).configure {
+    inputs.property 'food_interaction_recipes_version', food_interaction_recipes_version
+    filesMatching('META-INF/mods.toml') { expand food_interaction_recipes_version: food_interaction_recipes_version }
+}
 tasks.register('standaloneJar', Jar) {
     dependsOn 'standaloneClasses'
     archiveBaseName = 'food-interaction-recipes'
-    archiveVersion = project.version
+    archiveVersion = food_interaction_recipes_version
     from sourceSets.standalone.output
     from('src/main/resources') { include 'assets/food_interaction_recipes/**' }
-    manifest { attributes 'Implementation-Title': 'Food Interaction Recipes',
-            'MixinConfigs': 'mixins.food_interaction_recipes_standalone.json' }
+    manifest { attributes 'Implementation-Title': 'Food Interaction Recipes' }
     finalizedBy 'reobfStandaloneJar'
 }
 reobf { standaloneJar {} }
@@ -347,15 +342,27 @@ tasks.register('verifyInteractionArtifacts') {
             if (!shared.intersect(independent).isEmpty()) throw new GradleException('Duplicate classes across interaction artifacts')
             if (independent.any { it.contains('/cuisinejournal/') || it.startsWith('com/chi__you/foodinteractions/') })
                 throw new GradleException('Standalone artifact contains journal or unrelocated implementation')
-            ['META-INF/mods.toml', 'mixins.food_interaction_recipes_standalone.json',
+            for (def archive : [main, standalone]) {
+                def metadataEntry = archive.getEntry('META-INF/mods.toml')
+                if (metadataEntry == null) throw new GradleException('Artifact is missing Forge metadata')
+                def metadata = archive.getInputStream(metadataEntry).withCloseable { it.getText('UTF-8') }
+                if (metadata.contains('puffish_skills'))
+                    throw new GradleException('Puffish Skills remains in an interaction artifact manifest')
+                if (metadata.contains('modId="lychee"'))
+                    throw new GradleException('Lychee dependency remains in an interaction artifact manifest')
+            }
+            ['META-INF/mods.toml',
+             'assets/food_interaction_recipes/lang/zh_cn.json',
+             'assets/food_interaction_recipes/textures/jei/category_icon.png',
+             'com/chi__you/foodinteractionsstandalone/jei/FoodInteractionJeiPlugin.class',
              'com/chi__you/foodinteractionsstandalone/bootstrap/FoodInteractionMod.class'].each {
                 if (standalone.getEntry(it) == null) throw new GradleException('Standalone artifact missing ' + it)
             }
-            def entry = standalone.getEntry('META-INF/MANIFEST.MF')
-            def manifest = new java.util.jar.Manifest(standalone.getInputStream(entry))
-            if (manifest.mainAttributes.getValue('MixinConfigs') != 'mixins.food_interaction_recipes_standalone.json')
-                throw new GradleException('Standalone has incorrect Mixin config')
-            println 'InteractionArtifacts: separate classes, standalone dependencies and Mixin manifest verified'
+            if (standalone.getEntry('mixins.food_interaction_recipes_standalone.json') != null
+                    || main.getEntry('mixins.food_interaction_recipes.json') != null) {
+                throw new GradleException('Obsolete Lychee mixin config remains packaged')
+            }
+            println 'InteractionArtifacts: separate classes, Lychee-free native JEI plugin and assets verified'
         } finally { main.close(); standalone.close() }
     }
 }

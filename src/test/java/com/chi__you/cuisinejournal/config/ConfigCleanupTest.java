@@ -72,8 +72,8 @@ public final class ConfigCleanupTest {
             ConfigManager.client().tooltips.requireModifier=false;
             check(com.chi__you.cuisinejournal.client.tooltip.MasteryTooltip.showDetails(false),"explicit preference can always show details");
         } finally { ConfigManager.client().tooltips.requireModifier=oldModifier; }
-        check(new ServerConfig().discovery.discoverOnObtain&&new ServerConfig().discovery.shared==ConfigEnums.SharedDiscovery.PERSONAL,
-                "obtaining defaults on and sharing defaults off");
+        check(!new ServerConfig().discovery.discoverOnObtain&&new ServerConfig().discovery.shared==ConfigEnums.SharedDiscovery.PERSONAL,
+                "obtaining defaults off and sharing defaults off");
         check(!text.contains("useRealTimeSchedule =")&&!text.contains("countObtainingAsDiscovery ="),"retired reserved keys disappear");
         check(!clientText.contains("unknownDisplay")&&!clientText.contains("accessibility")&&!clientText.contains("favoriteSort"),"obsolete client sections disappear");
         ClientConfig migrated=Toml.read("""
@@ -89,6 +89,27 @@ public final class ConfigCleanupTest {
             """,ClientConfig.class);
         check(!migrated.cookingHud.enabled&&migrated.foodHud.useLargeFoodIcons,"explicit new settings override old HUD keys");
         check(migrated.cookingHud.offsetX==27&&migrated.cookingHud.visibleTicks==120,"old HUD position and timing migrate");
+        check(migrated.recipeHud.offsetX == 27 && migrated.recipeHud.offsetY > migrated.cookingHud.offsetY,
+                "shared HUD location migrates to an independent tracker with space for the level bar");
+        ClientConfig independent = Toml.read("""
+                [cookingHud]
+                enabled = true
+                offsetY = 80
+                showPinnedRecipes = false
+                [recipeHud]
+                offsetY = 7
+                mainTextSize = 123
+                [journal]
+                sidePanel = "ALWAYS"
+                """, ClientConfig.class);
+        check(independent.recipeHud.offsetY == 7 && independent.recipeHud.mainTextSize == 123
+                && independent.cookingHud.offsetY == 80, "explicit independent HUD positions and appearance survive");
+        check(independent.journal.sidePanel == ClientConfig.SidePanel.CULINARY,
+                "old all-screen side panels become workstation-only");
+        check(!Toml.write(independent, List.of()).contains("showPinnedRecipes"), "retired tracker toggle is omitted");
+        ClientConfig restored = Toml.read(Toml.write(independent, List.of()), ClientConfig.class);
+        check(restored.recipeHud.offsetY == 7 && restored.journal.sidePanel == ClientConfig.SidePanel.CULINARY,
+                "HUD migration is idempotent");
         ClientConfig legacyHud=Toml.read("[hud]\nenabled = true\nuseLargeFoodIcons = false\n",ClientConfig.class);
         check(legacyHud.cookingHud.enabled&&!legacyHud.foodHud.useLargeFoodIcons,"old HUD is split without losing icon or XP preferences");
         String migratedText=Toml.write(legacyHud,List.of());

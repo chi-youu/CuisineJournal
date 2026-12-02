@@ -90,13 +90,28 @@ public final class FoodInteractionScanner {
                 report.add(id+"	failed	"+failure.getClass().getSimpleName()+": "+failure.getMessage());
             }
         }
-        return new Scan(List.copyOf(entries.values()),List.copyOf(report));
+        Map<ResourceLocation, java.util.Set<ResourceLocation>> outputsPerBlock = new LinkedHashMap<>();
+        for (InteractionDisplay entry : entries.values()) {
+            outputsPerBlock.computeIfAbsent(entry.block(), unused -> new java.util.LinkedHashSet<>()).add(entry.output());
+        }
+        List<InteractionDisplay> finalEntries = new ArrayList<>(entries.size());
+        for (InteractionDisplay entry : entries.values()) {
+            boolean multiStage = outputsPerBlock.getOrDefault(entry.block(), java.util.Set.of()).size() > 1;
+            if (multiStage && entry.statusHint().isEmpty() && entry.state().containsKey("servings")) {
+                finalEntries.add(entry.withStatusHint(InteractionDisplay.STATUS_SERVINGS_PREFIX + entry.state().get("servings")));
+            } else {
+                finalEntries.add(entry);
+            }
+        }
+        return new Scan(List.copyOf(finalEntries), List.copyOf(report));
     }
 
     private static List<InteractionDisplay> feast(Block block)throws ReflectiveOperationException {
         IntegerProperty property=(IntegerProperty)invoke(block,"getServingsProperty");
         Map<String,InteractionDisplay> distinct=new LinkedHashMap<>();
-        for(int remaining:property.getPossibleValues()) {
+        List<Integer> values = new ArrayList<>(property.getPossibleValues());
+        values.sort(java.util.Comparator.reverseOrder());
+        for(int remaining : values) {
             if(remaining<=0)continue;
             BlockState state=block.defaultBlockState().setValue(property,remaining);
             Map<String,String> displayState=new LinkedHashMap<>();displayState.put(property.getName(),Integer.toString(remaining));

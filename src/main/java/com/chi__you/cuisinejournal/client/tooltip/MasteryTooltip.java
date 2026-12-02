@@ -37,7 +37,7 @@ public final class MasteryTooltip {
 
     /** Whether the text tooltip carries the classification/stars header at all. */
     public static boolean showsHeader(ItemStack stack) {
-        if (!enabled(stack)) return false;
+        if (!enabled(stack) || !com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(stack)) return false;
         return CuisineFoodQuality.food(stack) && (ClientJournalState.dish(itemId(stack)) != null
                 || meaningfulStamp(stack) != null || CuisineFoodQuality.rated(stack));
     }
@@ -91,11 +91,7 @@ public final class MasteryTooltip {
 
     /** Display-only stamp for food that has no recorded cook. Never writes NBT. */
     public static MealStamp displayStamp(ItemStack stack) {
-        if (!CuisineFoodQuality.rated(stack)) return null;
-        if(!com.chi__you.cuisinejournal.food.CuisineGameplayRules.starsEnabled()) {
-            var previous=MealStamp.read(stack);
-            return new MealStamp(2,false,5,previous==null?null:previous.cookId(),previous==null?"":previous.cookName());
-        }
+        if (!CuisineFoodQuality.rated(stack) || !com.chi__you.cuisinejournal.food.CuisineGameplayRules.starsEnabled()) return null;
         if(com.chi__you.cuisinejournal.food.CuisineFoodQuality.isQualitySample(stack))return MealStamp.read(stack);
         if(com.chi__you.cuisinejournal.food.LetsDoFood.mapped(stack))return com.chi__you.cuisinejournal.food.LetsDoFood.display(stack);
         int hostStars=com.chi__you.cuisinejournal.food.KaleidoscopeFood.stars(stack);
@@ -157,8 +153,8 @@ public final class MasteryTooltip {
     }
 
     public static FoodTooltipComponent.HintLine hint(ItemStack stack) {
-        var record = ClientJournalState.record(itemId(stack));
-        if (record == null || !record.discovered() || showDetails(net.minecraft.client.gui.screens.Screen.hasShiftDown())) return null;
+        if (showDetails(net.minecraft.client.gui.screens.Screen.hasShiftDown())) return null;
+        if (!showsHeader(stack) && !com.chi__you.cuisinejournal.food.CuisineFoodTooltip.hasPanel(stack)) return null;
         return new FoodTooltipComponent.HintLine(muted("hint.before"),
                 colored(Component.literal("Shift"), LABEL), muted("hint.after"));
     }
@@ -211,11 +207,13 @@ public final class MasteryTooltip {
             var current = ClientJournalState.dish(dish);
             var todayDish = selected == null || selected.dish() == null ? null : ClientJournalState.dish(selected.dish());
             boolean today = current != null && todayDish != null && current.preparationTarget().equals(todayDish.preparationTarget());
+            var skills = ClientJournalState.skills();
+            double extraPerfect = skills == null ? 0 : skills.perfect();
             double chance = com.chi__you.cuisinejournal.progression.ProductionQuality.chance(
-                    rules.perfectChance() * scale + (ClientJournalState.skills()!=null&&ClientJournalState.skills().active()?ClientJournalState.skills().perfect():0)
-                            +signatureBonus(dish),today,1,
-                    rules.minimumPerfectChance() + (ClientJournalState.skills()!=null&&ClientJournalState.skills().active()?ClientJournalState.skills().floor():0),
-                    ClientJournalState.skills()!=null&&ClientJournalState.skills().active()?Math.max(0,.01-ClientJournalState.skills().batch()):.01);
+                    rules.perfectChance() * scale + extraPerfect + signatureBonus(dish), today, 1,
+                    com.chi__you.cuisinejournal.skills.CookingSkills.minimumPerfectChance(
+                            rules.minimumPerfectChance(), extraPerfect),
+                    com.chi__you.cuisinejournal.skills.CookingSkills.batchPenalty(extraPerfect));
             if (chance > 0) lines.add(muted("odds.perfect", number(percent(chance))));
             else if (eatStars <= 0 && cookStars <= 0) lines.add(muted("odds.none"));
         }

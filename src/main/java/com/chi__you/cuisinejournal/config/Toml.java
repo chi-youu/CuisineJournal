@@ -64,8 +64,9 @@ public final class Toml {
         List<Field> scalars = new ArrayList<>();
         List<Field> tables = new ArrayList<>();
         for (Field field : fieldsOf(owner.getClass())) {
-            boolean emptyList=get(field,owner) instanceof List<?> values&&values.isEmpty();
-            (isTable(field)&&!emptyList ? tables : scalars).add(field);
+            Object value = get(field, owner);
+            boolean emptyList = value instanceof List<?> values && values.isEmpty();
+            (isTable(field) && !emptyList ? tables : scalars).add(field);
         }
 
         for (Field field : scalars) {
@@ -90,7 +91,17 @@ public final class Toml {
             }
             String child = path.isEmpty() ? field.getName() : path + "." + field.getName();
             Comment note = field.getAnnotation(Comment.class);
-            if (value instanceof List<?> elements) {
+            if (value instanceof Map<?, ?> entries) {
+                out.append('\n');
+                comment(out, note);
+                out.append('[').append(child).append("]\n");
+                for (var entry : entries.entrySet()) {
+                    if (entry.getKey() == null || entry.getValue() == null) continue;
+                    String entryPath = child + "." + quote(String.valueOf(entry.getKey()));
+                    out.append('\n').append('[').append(entryPath).append("]\n");
+                    writeTable(out, entryPath, entry.getValue(), false, true);
+                }
+            } else if (value instanceof List<?> elements) {
                 boolean first = true;
                 for (Object element : elements) {
                     if (element == null) {
@@ -225,14 +236,40 @@ public final class Toml {
         return raw.trim();
     }
 
+    private static List<String> pathParts(String path, int line) {
+        List<String> parts = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        boolean escaped = false;
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c == '"' && !escaped) quoted = !quoted;
+            if (c == '.' && !quoted) {
+                addPathPart(parts, current, line);
+                continue;
+            }
+            current.append(c);
+            escaped = c == '\\' && !escaped;
+            if (c != '\\') escaped = false;
+        }
+        if (quoted) throw new TomlException("line " + line + ": quoted section name is not closed");
+        addPathPart(parts, current, line);
+        return parts;
+    }
+
+    private static void addPathPart(List<String> parts, StringBuilder raw, int line) {
+        String part = raw.toString().trim();
+        if (part.isEmpty()) throw new TomlException("line " + line + ": empty section name");
+        if (part.startsWith("\"") && part.endsWith("\"") && part.length() >= 2)
+            part = unquote(part.substring(1, part.length() - 1));
+        parts.add(part);
+        raw.setLength(0);
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> table(Map<String, Object> root, String path, int line) {
         Map<String, Object> node = root;
-        for (String part : path.split("\\.")) {
-            String key = part.trim();
-            if (key.isEmpty()) {
-                throw new TomlException("line " + line + ": empty section name");
-            }
+        for (String key : pathParts(path, line)) {
             Object existing = node.get(key);
             if (existing instanceof Map) {
                 node = (Map<String, Object>) existing;
@@ -359,7 +396,9 @@ public final class Toml {
             }
             Class<?> type = field.getType();
             try {
-                if (raw instanceof Map && !List.class.isAssignableFrom(type)) {
+                if (Map.class.isAssignableFrom(type) && raw instanceof Map<?, ?> values) {
+                    set(field, target, mapValues(values, mapValueType(field)));
+                } else if (raw instanceof Map && !List.class.isAssignableFrom(type)) {
                     Object child = get(field, target);
                     if (child == null) {
                         child = instantiate(type);
@@ -382,6 +421,24 @@ public final class Toml {
                         "Ignoring config key '{}': {}", field.getName(), failure.getMessage());
             }
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> mapValues(Map<?, ?> raw, Class<?> valueType) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (var entry : raw.entrySet()) {
+            if (!(entry.getKey() instanceof String key) || entry.getValue() == null) continue;
+            Object value = entry.getValue();
+            if (value instanceof Map<?, ?> values && !isScalar(valueType)) {
+                Object child = instantiate(valueType);
+                bind((Map<String, Object>) values, child);
+                out.put(key, child);
+            } else {
+                Object converted = convert(value, valueType);
+                if (converted != null) out.put(key, converted);
+            }
+        }
+        return out;
     }
 
     @SuppressWarnings("unchecked")
@@ -481,6 +538,14 @@ public final class Toml {
             if (arguments.length == 1 && arguments[0] instanceof Class<?> element) {
                 return element;
             }
+        }
+        return String.class;
+    }
+    private static Class<?> mapValueType(Field field) {
+        Type generic = field.getGenericType();
+        if (generic instanceof ParameterizedType parameterized) {
+            Type[] arguments = parameterized.getActualTypeArguments();
+            if (arguments.length == 2 && arguments[1] instanceof Class<?> value) return value;
         }
         return String.class;
     }

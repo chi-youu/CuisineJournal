@@ -33,13 +33,15 @@ import java.util.Map;
 public final class ClientJournalState {
     private static com.chi__you.cuisinejournal.network.JournalFeaturePackets.Sync journalFeatures;
     public static com.chi__you.cuisinejournal.network.JournalFeaturePackets.Sync journalFeatures(){return journalFeatures;}
-    public static void acceptJournalFeatures(com.chi__you.cuisinejournal.network.JournalFeaturePackets.Sync value){journalFeatures=value;revision++;}
-    private static com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills;
-    public static com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills() { return skills; }
-    public static void acceptSkills(com.chi__you.cuisinejournal.skills.SkillPackets.Sync value) { skills=value;revision++; }
-    private static MasteryRank skillLimit(MasteryRank rank) {
-        return skills!=null&&skills.active()?MasteryRank.byIndex(Math.min(rank.ordinal(),skills.starCap())):rank;
+    public static void acceptJournalFeatures(com.chi__you.cuisinejournal.network.JournalFeaturePackets.Sync value) {
+        if (journalFeatures != null && value.generation() < journalFeatures.generation()) return;
+        journalFeatures = value;
+        com.chi__you.cuisinejournal.client.journal.TrackingTreeView.sync(value);
+        revision++;
     }
+    private static com.chi__you.cuisinejournal.skills.SkillPackets.SyncState skills;
+    public static com.chi__you.cuisinejournal.skills.SkillPackets.SyncState skills() { return skills; }
+    public static void acceptSkills(com.chi__you.cuisinejournal.skills.SkillPackets.SyncState value) { skills=value;revision++; }
 
     private static final Map<ResourceLocation, Packets.DishView> CATALOGUE = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Boolean> RATED_DISHES = new LinkedHashMap<>();
@@ -77,6 +79,7 @@ public final class ClientJournalState {
 
     /** Whether the container screen currently open is a cooking surface. */
     private static volatile boolean menuCulinary;
+    private static volatile int culinaryMenuId = -1;
     private static volatile boolean categoryEditPermission;
     private static volatile boolean categoryEditing;
     private static volatile Packets.CategoryEditResult lastCategoryEditResult;
@@ -106,6 +109,7 @@ public final class ClientJournalState {
     // ------------------------------------------------------------- catalogue
 
     public static synchronized void acceptCatalogue(Packets.SyncCatalogue packet) {
+        com.chi__you.cuisinejournal.client.journal.TrackingTreeView.catalogueChanged();
         RATED_DISHES.clear(); // A later page can supply the recipe for an earlier serving.
         if (packet.first()) {
             CATALOGUE.clear();
@@ -287,6 +291,11 @@ public final class ClientJournalState {
         return RATED_DISHES.computeIfAbsent(id, item -> CuisineFoodQuality.rated(new ItemStack(BuiltInRegistries.ITEM.get(item))));
     }
 
+    /** True when the server has the star quality system enabled. */
+    public static boolean starsEnabled() {
+        return rules == null || rules.starsEnabled();
+    }
+
     /** True when stars belong to each dish rather than to its subcategory (server config). */
     public static boolean perDishMastery() {
         return rules != null && rules.perDishMastery();
@@ -297,6 +306,7 @@ public final class ClientJournalState {
      * count subcategories (5 stars each); in per-dish scope, dishes.
      */
     public static synchronized int[] starSummary() {
+        if (!starsEnabled()) return new int[]{0, 0, 0};
         int earned = 0, max = 0, full = 0, top = MasteryRank.highestIndex();
         if (perDishMastery()) {
             for (ResourceLocation dish : CATALOGUE.keySet()) {
@@ -313,8 +323,8 @@ public final class ClientJournalState {
                 CategoryProgress progress = CATEGORY_PROGRESS.get(group);
                 if (progress == null) continue;
                 max += top;
-                int rank = skillLimit(CategoryMastery.rank(progress.preparations(), progress.discovered(),
-                        progress.total(), masteryCurve)).ordinal();
+                int rank = CategoryMastery.rank(progress.preparations(), progress.discovered(),
+                        progress.total(), masteryCurve).ordinal();
                 earned += rank;
                 if (rank >= top) full++;
             }
@@ -328,21 +338,21 @@ public final class ClientJournalState {
     }
 
     public static synchronized MasteryRank rank(ResourceLocation target) {
-        if (rules != null && !rules.starsEnabled()) return MasteryRank.values()[2];
+        if (!starsEnabled()) return MasteryRank.UNFAMILIAR;
         Packets.RecordView record = record(target);
         if (record == null || !record.discovered()) {
             return MasteryRank.UNFAMILIAR;
         }
         if(record.highestBrewedStars()>=0)return MasteryRank.byIndex(record.highestBrewedStars());
-        if (perDishMastery()) return skillLimit(masteryCurve.rankFor(categoryMasteryPoints(target)));
+        if (perDishMastery()) return masteryCurve.rankFor(categoryMasteryPoints(target));
         Packets.DishView dish = dish(target);
         if (dish == null) {
             return MasteryRank.UNFAMILIAR;
         }
         CategoryProgress progress = CATEGORY_PROGRESS.get(dish.subcategory());
         return progress == null ? MasteryRank.UNFAMILIAR
-                : skillLimit(CategoryMastery.rank(progress.preparations(), progress.discovered(),
-                progress.total(), masteryCurve));
+                : CategoryMastery.rank(progress.preparations(), progress.discovered(),
+                progress.total(), masteryCurve);
     }
 
     /** Points behind {@link #rank}: the dish's own mastery points, or its subcategory's preparations. */
@@ -361,12 +371,10 @@ public final class ClientJournalState {
     }
 
     public static synchronized int categoryRankCap(ResourceLocation target) {
-        int limit=skills!=null&&skills.active()?skills.starCap():MasteryRank.highestIndex();
-        if (perDishMastery()) return isDiscovered(target) ? limit : 0;
+        if (perDishMastery()) return isDiscovered(target) ? MasteryRank.highestIndex() : 0;
         Packets.DishView dish = dish(target);
         CategoryProgress progress = dish == null ? null : CATEGORY_PROGRESS.get(dish.subcategory());
-        return progress == null ? 0
-                : Math.min(limit,CategoryMastery.rankCap(progress.discovered(), progress.total()));
+        return progress == null ? 0 : CategoryMastery.rankCap(progress.discovered(), progress.total());
     }
 
     private static void rebuildCategoryProgress() {
@@ -565,8 +573,18 @@ public final class ClientJournalState {
     }
 
     public static void acceptMenuContext(Packets.MenuContext context) {
+        acceptMenuContext(context, -1);
+    }
+
+    public static void acceptMenuContext(Packets.MenuContext context, int menuId) {
+        culinaryMenuId = context.culinary() ? menuId : -1;
         menuCulinary = context.culinary();
         menuMethod = context.method();
+    }
+
+    /** An old station acknowledgement must never enable the next container's side panel. */
+    public static boolean isMenuCulinary(int menuId) {
+        return menuCulinary && menuId >= 0 && culinaryMenuId == menuId;
     }
 
     public static boolean isMenuCulinary() {
@@ -627,6 +645,8 @@ public final class ClientJournalState {
         syncStarted = 0;
         TAG_DETAILS_LOADED.clear(); TAG_DETAILS_REQUESTED.clear(); TAG_DETAILS_ATTEMPTS.clear();
         journalFeatures=null;
+        com.chi__you.cuisinejournal.client.journal.TrackingTreeView.clear();
+        com.chi__you.cuisinejournal.client.journal.ClientSkillState.clear();
         skills=null;
         todayDish=null;
         CATALOGUE.clear();
@@ -654,6 +674,7 @@ public final class ClientJournalState {
         activity = List.of();
         totalIngredients = 0;
         menuCulinary = false;
+        culinaryMenuId = -1;
         categoryEditPermission = false;
         categoryEditing = false;
         lastCategoryEditResult = null;

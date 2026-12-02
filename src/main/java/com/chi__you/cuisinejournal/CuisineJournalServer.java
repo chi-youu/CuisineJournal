@@ -188,7 +188,7 @@ public final class CuisineJournalServer {
         CatalogueObservers.run("milestone listeners", MilestoneTracker::install);
         CatalogueObservers.run("cooking bonuses", com.chi__you.cuisinejournal.progression.CookingBonuses::install);
         CatalogueObservers.forEach("player catalogue refresh", current.getPlayerList().getPlayers(), player -> {
-            CatalogueObservers.accept("food capacity", player, com.chi__you.cuisinejournal.food.FoodCapacityReconciliation::apply);
+            CatalogueObservers.accept("skill attributes and food capacity", player, com.chi__you.cuisinejournal.skills.SkillsIntegration::reconcile);
             CatalogueObservers.accept("milestones", player, recipient -> MilestoneTracker.evaluate(recipient, ProfileManager.get().of(recipient)));
             CatalogueObservers.accept("journal sync", player, com.chi__you.cuisinejournal.network.ServerPacketHandler::sendEverything);
             CatalogueObservers.accept("food sync", player, com.chi__you.cuisinejournal.food.CuisineFoodSync::send);

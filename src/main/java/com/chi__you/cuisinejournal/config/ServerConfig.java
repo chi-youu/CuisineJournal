@@ -9,8 +9,9 @@ import com.chi__you.cuisinejournal.culinary.LevelCurve;
 import com.chi__you.cuisinejournal.mastery.MasteryCurve;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-
+import java.util.Map;
 /**
  * Server-authoritative settings.
  *
@@ -29,8 +30,9 @@ public final class ServerConfig {
     public SocialRewards socialRewards = new SocialRewards();
     public Mastery mastery = new Mastery();
     public Discovery discovery = new Discovery();
-    public FoodEffects foodEffects = new FoodEffects();
+    public Skills skills = new Skills();
     public Flavors flavors = new Flavors();
+    public FoodEffects foodEffects = new FoodEffects();
     public NutritionDisplay nutritionDisplay = new NutritionDisplay();
     public FoodModeDefaults foodModeDefaults = new FoodModeDefaults();
     public Schemes schemes = new Schemes();
@@ -261,11 +263,11 @@ public final class ServerConfig {
     @Comment("When a dish stops being a mystery in the journal.")
     public static final class Discovery {
         @Comment({
-                "COOK_RECIPE, EAT_OUTPUT or OBTAIN_OUTPUT.",
-                "ALWAYS_VISIBLE is file-only: permanently discovers all dishes, switching back does not undo records."})
-        public DiscoveryMode mode = DiscoveryMode.COOK_RECIPE;
-        @Comment("Discover dishes obtained in inventory independently of mode. No preparation XP or mastery is granted.")
-        public boolean discoverOnObtain = true;
+                "COOK_OR_EAT (default), COOK_RECIPE, EAT_OUTPUT or OBTAIN_OUTPUT.",
+                "ALWAYS_VISIBLE is file-only: permanently discover every registered dish, switching back does not undo records."})
+        public DiscoveryMode mode = DiscoveryMode.COOK_OR_EAT;
+        @Comment("Discover dishes obtained in inventory independently of mode. Off by default; no preparation XP or mastery is granted.")
+        public boolean discoverOnObtain = false;
         @Comment("PERSONAL (default), TEAM (vanilla scoreboard team) or SERVER. Shares discovery only.")
         public SharedDiscovery shared = SharedDiscovery.PERSONAL;
         @Comment({"Hide an undiscovered dish's attributes, flavors and recipes in the journal's detail panel.",
@@ -273,6 +275,45 @@ public final class ServerConfig {
         public boolean hideUndiscoveredDetails = false;
     }
 
+    @Comment({
+            "Built-in exploration skill tree and cooking-level passive settings.",
+            "Skill overrides are keyed by skill id, or by mode-specific id such as vanilla:health."})
+    public static final class Skills {
+        @Comment("Enable the attribute skill system and its point spending.")
+        public boolean enabled = true;
+        @Comment("Enable linear cooking-level speed and perfect-rate passives.")
+        public boolean levelPassiveEnabled = true;
+        @Comment("Enable experimental skills such as the food shield. Off by default.")
+        public boolean experimentalFeatures = false;
+        @Comment("Scale ordinary skill prices to the current discovered catalogue size.")
+        public boolean autoScaleCosts = true;
+        @Comment("Target ratio of all ordinary skill costs to the catalogue size.")
+        public double buildBudgetRatio = 1.55;
+        @Comment("Global multiplier applied after automatic price scaling.")
+        public double costMultiplier = 1.0;
+        @Comment("Vanilla experience levels charged per single-level downgrade (-).")
+        public int downgradeXpCost = 1;
+        @Comment("Vanilla experience levels charged by a skill reset.")
+        public int resetExperienceLevels = 10;
+        @Comment("Maximum cooking-level passive steps, with level one as step zero.")
+        public int levelPassiveCap = 50;
+        @Comment("Cooking speed bonus per passive step, as a fraction.")
+        public double speedPerLevel = 0.02;
+        @Comment("Perfect-rate bonus per passive step, as a fraction.")
+        public double perfectPerLevel = 0.001;
+        @Comment("Optional per-skill overrides. Null fields fall back to the built-in value.")
+        public Map<String, SkillOverride> overrides = new LinkedHashMap<>();
+    }
+
+    /** Nullable fields deliberately fall back to the built-in definition one at a time. */
+    public static final class SkillOverride {
+        public Boolean enabled;
+        public Integer maxLevel;
+        public Double valuePerLevel;
+        public List<Integer> baseCosts;
+        public Double costMultiplier;
+        public Integer requiredCookingLevel;
+    }
     public static final class FoodEffects {
         @Comment("Enable native/configured food potion effects and their tooltips. Flavor effects and level bonuses follow flavors.enabled independently.")
         public boolean enabled = true;
@@ -371,7 +412,7 @@ public final class ServerConfig {
                 &&"VIEW_RECIPE".equalsIgnoreCase(String.valueOf(values.get("mode")))) {
             var migrated=new java.util.LinkedHashMap<String,Object>();
             values.forEach((key,value)->migrated.put(key.toString(),value));
-            migrated.put("mode","COOK_RECIPE");root.put("discovery",migrated);
+            migrated.put("mode","COOK_OR_EAT");root.put("discovery",migrated);
         }
         Object streaks=root.get("streaks");
         if(streaks instanceof java.util.Map<?,?> values&&"REAL_DAYS".equals(values.get("clock"))){
@@ -485,6 +526,7 @@ public final class ServerConfig {
         if (automation == null) automation = new Automation();
         if (compatibility == null) compatibility = new Compatibility();
         if (advanced == null) advanced = new Advanced();
+        if (skills == null) skills = new Skills();
         if(todayDish==null)todayDish=new TodayDish();
         if(todayDish.groups==null)todayDish.groups=new ArrayList<>();
         todayDish.groups.removeIf(java.util.Objects::isNull);
@@ -494,11 +536,46 @@ public final class ServerConfig {
             if(!Double.isFinite(group.weight))group.weight=0;
             if(group.mods==null)group.mods=new ArrayList<>();
             group.mods=new ArrayList<>(group.mods.stream().filter(java.util.Objects::nonNull)
-                    .map(String::strip).filter(id->!id.isEmpty()&&id.matches("[a-z0-9_.-]+")).distinct().toList());
+                    .map(String::strip).filter(id->!id.isEmpty()&&id.matches("[a-z0-9_.-]+" )).distinct().toList());
         }
         if (discovery == null) discovery = new Discovery();
-        if (discovery.mode == null) discovery.mode = ConfigEnums.DiscoveryMode.COOK_RECIPE;
+        if (discovery.mode == null) discovery.mode = ConfigEnums.DiscoveryMode.COOK_OR_EAT;
         if (discovery.shared == null) discovery.shared = SharedDiscovery.PERSONAL;
+        skills.buildBudgetRatio = clamp(skills.buildBudgetRatio, 0.0, 100.0, "skills.buildBudgetRatio", issues);
+        skills.costMultiplier = clamp(skills.costMultiplier, 0.0, 100.0, "skills.costMultiplier", issues);
+        skills.downgradeXpCost = clamp(skills.downgradeXpCost, 0, 1000, "skills.downgradeXpCost", issues);
+        skills.resetExperienceLevels = clamp(skills.resetExperienceLevels, 0, 1000, "skills.resetExperienceLevels", issues);
+        skills.levelPassiveCap = clamp(skills.levelPassiveCap, 0, 10000, "skills.levelPassiveCap", issues);
+        skills.speedPerLevel = clamp(skills.speedPerLevel, 0.0, 100.0, "skills.speedPerLevel", issues);
+        skills.perfectPerLevel = clamp(skills.perfectPerLevel, 0.0, 100.0, "skills.perfectPerLevel", issues);
+        if (skills.overrides == null) skills.overrides = new LinkedHashMap<>();
+        else {
+            Map<String, SkillOverride> cleaned = new LinkedHashMap<>();
+            for (var entry : skills.overrides.entrySet()) {
+                String key = entry.getKey() == null ? "" : entry.getKey().strip();
+                SkillOverride value = entry.getValue();
+                if (key.isEmpty() || !key.matches("[a-z0-9_.:-]+") || value == null) {
+                    issues.add("skills.overrides contained an invalid entry; removed it");
+                    continue;
+                }
+                if (value.maxLevel != null)
+                    value.maxLevel = clamp(value.maxLevel, 0, 10000, "skills.overrides." + key + ".maxLevel", issues);
+                if (value.valuePerLevel != null)
+                    value.valuePerLevel = finiteClamp(value.valuePerLevel, 0.0, 100.0, "skills.overrides." + key + ".valuePerLevel", issues);
+                if (value.costMultiplier != null)
+                    value.costMultiplier = finiteClamp(value.costMultiplier, 0.0, 100.0, "skills.overrides." + key + ".costMultiplier", issues);
+                if (value.requiredCookingLevel != null)
+                    value.requiredCookingLevel = clamp(value.requiredCookingLevel, 0, 10000, "skills.overrides." + key + ".requiredCookingLevel", issues);
+                if (value.baseCosts != null) {
+                    List<Integer> costs = new ArrayList<>();
+                    for (Integer cost : value.baseCosts) if (cost != null)
+                        costs.add(clamp(cost, 1, 1_000_000_000, "skills.overrides." + key + ".baseCosts", issues));
+                    value.baseCosts = costs.isEmpty() ? null : costs;
+                }
+                cleaned.put(key, value);
+            }
+            skills.overrides = cleaned;
+        }
         if (foodEffects == null) foodEffects = new FoodEffects();
         if (flavors == null) flavors = new Flavors();
         if (nutritionDisplay == null) nutritionDisplay = new NutritionDisplay();
@@ -664,6 +741,10 @@ public final class ServerConfig {
         for (int i = 0; i < 6; i++) result.add(values.get(i) == null ? defaults.get(i)
                 : clamp(values.get(i), min, max, field + "[" + i + "]", issues));
         return result;
+    }
+
+    private static double finiteClamp(double value, double min, double max, String field, List<String> issues) {
+        return clamp(value, min, max, field, issues);
     }
 
     private static double clamp(double value, double min, double max, String field,

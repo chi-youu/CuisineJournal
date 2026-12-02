@@ -56,14 +56,17 @@ public final class ServerPacketHandler {
             Network.toPlayer(event.player(),new Packets.Notify(Packets.Notify.Kind.DISCOVERY,event.meal(),0L));
             sendRecordDelta(event.player(),event.profile(),event.meal());
             DISCOVERY_UPDATES.add(event.player());
+            com.chi__you.cuisinejournal.skills.SkillsIntegration.requestSync(event.player());
             com.chi__you.cuisinejournal.progression.DiscoveryService.onDiscovered(event);
         });
         CulinaryEvents.MASTERY_RANK_CHANGED.register(event -> Network.toPlayer(event.player(),
                 new Packets.Notify(event.to().isMastered()
                         ? Packets.Notify.Kind.MASTERED : Packets.Notify.Kind.MASTERY_RANK,
                         event.meal(), event.to().ordinal())));
-        CulinaryEvents.COOKING_LEVEL_CHANGED.register(event -> Network.toPlayer(event.player(),
-                new Packets.Notify(Packets.Notify.Kind.LEVEL_UP, null, event.to())));
+        CulinaryEvents.COOKING_LEVEL_CHANGED.register(event -> {
+            Network.toPlayer(event.player(), new Packets.Notify(Packets.Notify.Kind.LEVEL_UP, null, event.to()));
+            com.chi__you.cuisinejournal.skills.SkillsIntegration.requestSync(event.player());
+        });
         CulinaryEvents.CHALLENGE_COMPLETED.register(event -> Network.toPlayer(event.player(),
                 new Packets.Notify(Packets.Notify.Kind.CHALLENGE, event.challenge(), 0L)));
         CulinaryEvents.MILESTONE_REACHED.register(event -> {
@@ -72,16 +75,18 @@ public final class ServerPacketHandler {
         });
         CulinaryEvents.COOKING_XP_GAINED.register(event -> Network.toPlayer(event.player(),
                 new Packets.Notify(Packets.Notify.Kind.XP, event.reason(), event.amount())));
-
-        // Any preparation changes at least one record, so the client is kept in
-        // step with a delta rather than a fresh full profile.
         CulinaryEvents.MEAL_PREPARED.register(event -> {
             sendRecordDelta(event.player(), event.profile(), event.meal());
             sendExtras(event.player());
             sendStatistics(event.player());
+            if (ConfigManager.server().discovery.mode == com.chi__you.cuisinejournal.config.ConfigEnums.DiscoveryMode.ALWAYS_VISIBLE)
+                com.chi__you.cuisinejournal.skills.SkillsIntegration.requestSync(event.player());
         });
-        CulinaryEvents.MEAL_EATEN.register(event ->
-                sendRecordDelta(event.player(), event.profile(), event.meal()));
+        CulinaryEvents.MEAL_EATEN.register(event -> {
+            sendRecordDelta(event.player(), event.profile(), event.meal());
+            if (ConfigManager.server().discovery.mode == com.chi__you.cuisinejournal.config.ConfigEnums.DiscoveryMode.ALWAYS_VISIBLE)
+                com.chi__you.cuisinejournal.skills.SkillsIntegration.requestSync(event.player());
+        });
         CulinaryEvents.PORTIONS_SERVED.register(event -> {
             sendRecordDelta(event.player(), event.profile(), event.meal());
             sendStatistics(event.player());
@@ -93,6 +98,8 @@ public final class ServerPacketHandler {
                 : packet instanceof Packets.RequestDishDetail || packet instanceof Packets.FlavorPreviewRequest ? 75 : 0;
         if (!REQUESTS.allow(player.getUUID(),packet.id().toString(),System.nanoTime()/1_000_000,cooldown)) return;
         if(packet instanceof JournalFeaturePackets.Track request){JournalFeatureHandler.track(player,request);
+        } else if (packet instanceof TrackingTreePackets.Query query) {
+            TrackingTreeServer.send(player, query);
         } else if(packet instanceof JournalFeaturePackets.Signature request){JournalFeatureHandler.signature(player,request.dish());
         } else if (packet instanceof JournalSyncPackets.TagRequest request) {
             JournalSyncServer.sendTag(player, request);
@@ -100,8 +107,12 @@ public final class ServerPacketHandler {
             JournalSyncServer.resync(player);
         } else if (packet instanceof Packets.RequestProfile) {
             sendEverything(player);
-        } else if (packet instanceof com.chi__you.cuisinejournal.skills.SkillPackets.Open) {
-            com.chi__you.cuisinejournal.skills.SkillsIntegration.open(player);
+        } else if (packet instanceof com.chi__you.cuisinejournal.skills.SkillPackets.Upgrade request) {
+            com.chi__you.cuisinejournal.skills.SkillsIntegration.upgrade(player, request.skillId());
+        } else if (packet instanceof com.chi__you.cuisinejournal.skills.SkillPackets.Downgrade request) {
+            com.chi__you.cuisinejournal.skills.SkillsIntegration.downgrade(player, request.skillId());
+        } else if (packet instanceof com.chi__you.cuisinejournal.skills.SkillPackets.Reset) {
+            com.chi__you.cuisinejournal.skills.SkillsIntegration.reset(player);
         } else if (packet instanceof Packets.SetServerSetting request) {
             ServerSettingsHandler.handle(player, request);
         } else if (packet instanceof Packets.RequestDishDetail request) {

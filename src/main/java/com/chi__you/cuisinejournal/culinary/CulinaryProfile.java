@@ -47,21 +47,21 @@ public final class CulinaryProfile {
             "schemaVersion", "cookingXp", "meals", "ingredients", "methods",
             "stats", "records", "streaks", "activity", "pinned",
             "challenges", "badges", "milestones", "collections", "signature",
-            "categoryAnnouncements", "experimentation", "socialRewards", "selectedBadge", "skillBonuses", "skillsActive", "recipeTracks", "signatureChosen", "signatureChangedDay", "skillMode");
+            "categoryAnnouncements", "experimentation", "socialRewards", "selectedBadge",
+            "recipeTracks", "signatureChosen", "signatureChangedDay",
+            "vanillaSkillLevels", "vanillaSkillSpent", "vanillaSkillPayments",
+            "valheimSkillLevels", "valheimSkillSpent", "valheimSkillPayments");
 
     private final UUID playerId;
 
     private int schemaVersion = Constants.PROFILE_SCHEMA_VERSION;
     private long cookingXp;
-    private CompoundTag skillBonuses = new CompoundTag();
-    private boolean skillsActive;
-    private String skillMode="valheim";
-    public String skillMode(){return skillMode;}
-    public void setSkillMode(String value){if(!skillMode.equals(value)){skillMode=value;markDirty();}}
-    public CompoundTag skillBonuses() { return skillBonuses; }
-    public boolean skillsActive() { return skillsActive; }
-    public void setSkillBonuses(CompoundTag value) { skillBonuses=value.copy();markDirty(); }
-    public void setSkillsActive(boolean value) { if(skillsActive!=value){skillsActive=value;markDirty();} }
+    private final Map<String, Integer> vanillaSkillLevels = new LinkedHashMap<>();
+    private final Map<String, Integer> valheimSkillLevels = new LinkedHashMap<>();
+    private final Map<String, List<Integer>> vanillaSkillPayments = new LinkedHashMap<>();
+    private final Map<String, List<Integer>> valheimSkillPayments = new LinkedHashMap<>();
+    private int vanillaSkillSpent;
+    private int valheimSkillSpent;
     private long experimentationDay = Long.MIN_VALUE;
     private int experimentationXp;
     private SocialRewards socialRewards = new SocialRewards();
@@ -134,6 +134,74 @@ public final class CulinaryProfile {
 
     public void clearDirty() {
         dirty = false;
+    }
+
+    private Map<String, Integer> skillLevels(boolean valheim) {
+        return valheim ? valheimSkillLevels : vanillaSkillLevels;
+    }
+
+    private Map<String, List<Integer>> skillPayments(boolean valheim) {
+        return valheim ? valheimSkillPayments : vanillaSkillPayments;
+    }
+
+    /** Purchased level, even if today's catalogue or configuration makes it ineffective. */
+    public int skillLevel(boolean valheim, String id) {
+        return skillLevels(valheim).getOrDefault(id, 0);
+    }
+
+    /** Exact points paid for the latest purchased level of this skill, or 0 if no stack history exists. */
+    public int lastSkillPayment(boolean valheim, String id) {
+        List<Integer> stack = skillPayments(valheim).get(id);
+        return stack == null || stack.isEmpty() ? 0 : stack.get(stack.size() - 1);
+    }
+
+    /** Historical points actually paid in this mode; never re-price old purchases. */
+    public int skillSpent(boolean valheim) {
+        return valheim ? valheimSkillSpent : vanillaSkillSpent;
+    }
+
+    /** Records one purchase after the skill engine has validated it. */
+    public void recordSkillPurchase(boolean valheim, String id, int price) {
+        if (price <= 0) throw new IllegalArgumentException("Skill price must be positive");
+        int spent = Math.addExact(skillSpent(valheim), price);
+        skillLevels(valheim).merge(id, 1, Math::addExact);
+        skillPayments(valheim).computeIfAbsent(id, k -> new ArrayList<>()).add(price);
+        if (valheim) valheimSkillSpent = spent;
+        else vanillaSkillSpent = spent;
+        markDirty();
+    }
+
+    /** Removes one purchased level and refunds the exact historical payment (or fallback when missing). */
+    public int recordSkillDowngrade(boolean valheim, String id, int fallbackRefund) {
+        Map<String, Integer> levels = skillLevels(valheim);
+        int current = levels.getOrDefault(id, 0);
+        if (current <= 0) return 0;
+        if (current == 1) levels.remove(id);
+        else levels.put(id, current - 1);
+
+        Map<String, List<Integer>> payments = skillPayments(valheim);
+        List<Integer> stack = payments.get(id);
+        int refund;
+        if (stack != null && !stack.isEmpty()) {
+            refund = stack.remove(stack.size() - 1);
+            if (stack.isEmpty()) payments.remove(id);
+        } else {
+            refund = Math.max(0, fallbackRefund);
+        }
+        int spent = skillSpent(valheim);
+        int applied = Math.min(spent, Math.max(0, refund));
+        if (valheim) valheimSkillSpent = spent - applied;
+        else vanillaSkillSpent = spent - applied;
+        markDirty();
+        return applied;
+    }
+
+    public void clearSkillPurchases(boolean valheim) {
+        skillLevels(valheim).clear();
+        skillPayments(valheim).clear();
+        if (valheim) valheimSkillSpent = 0;
+        else vanillaSkillSpent = 0;
+        markDirty();
     }
 
     // ------------------------------------------------------------ progression
@@ -219,13 +287,29 @@ public final class CulinaryProfile {
     }
 
     public int discoveredCount() {
-        if(CulinaryRegistries.current().size()>0)
-            return (int)CulinaryRegistries.current().targets().stream().filter(this::isDiscovered).count();
+        var registry = CulinaryRegistries.current();
+        // A published catalogue can legitimately have zero dishes. Only an offline profile
+        // with no catalogue at all should fall back to its lifetime records.
+        if (registry != CulinaryRegistry.EMPTY) {
+            int count = 0;
+            for (ResourceLocation target : registry.targets()) if (isDiscovered(target)) count++;
+            return count;
+        }
         int count = 0;
         for (MealRecord record : meals.values()) {
             if (record.isDiscovered()) {
                 count++;
             }
+        }
+        return count;
+    }
+
+    /** Only personally tried catalogue identities count, never a portion's inherited preparation. */
+    public int preparedOrEatenCount() {
+        Set<ResourceLocation> targets = CulinaryRegistries.current().targets();
+        int count = 0;
+        for (MealRecord record : meals.values()) {
+            if ((record.prepared() > 0 || record.eaten() > 0) && targets.contains(record.target())) count++;
         }
         return count;
     }
@@ -538,6 +622,8 @@ public final class CulinaryProfile {
             }
             case EVERYTHING -> {
                 cookingXp = 0L;
+                clearSkillPurchases(false);
+                clearSkillPurchases(true);
                 experimentationDay = Long.MIN_VALUE;
                 experimentationXp = 0;
                 socialRewards = new SocialRewards();
@@ -570,8 +656,12 @@ public final class CulinaryProfile {
         tag.put("rewardDeliveries",rewardDeliveries.copy());
         tag.putInt("schemaVersion", Constants.PROFILE_SCHEMA_VERSION);
         NbtUtil.putIfNonZero(tag, "cookingXp", cookingXp);
-        tag.put("skillBonuses",skillBonuses.copy());tag.putBoolean("skillsActive",skillsActive);
-        tag.putString("skillMode",skillMode);
+        saveSkillLevels(tag, "vanillaSkillLevels", vanillaSkillLevels);
+        saveSkillLevels(tag, "valheimSkillLevels", valheimSkillLevels);
+        saveSkillPayments(tag, "vanillaSkillPayments", vanillaSkillPayments);
+        saveSkillPayments(tag, "valheimSkillPayments", valheimSkillPayments);
+        NbtUtil.putIfNonZero(tag, "vanillaSkillSpent", vanillaSkillSpent);
+        NbtUtil.putIfNonZero(tag, "valheimSkillSpent", valheimSkillSpent);
         CompoundTag experimentation = new CompoundTag();
         experimentation.putLong("day", experimentationDay);
         experimentation.putInt("xp", experimentationXp);
@@ -624,14 +714,54 @@ public final class CulinaryProfile {
         return tag;
     }
 
+    private static void saveSkillLevels(CompoundTag root, String key, Map<String, Integer> levels) {
+        if (levels.isEmpty()) return;
+        CompoundTag tag = new CompoundTag();
+        levels.forEach(tag::putInt);
+        root.put(key, tag);
+    }
+
+    private static void saveSkillPayments(CompoundTag root, String key, Map<String, List<Integer>> payments) {
+        if (payments.isEmpty()) return;
+        CompoundTag tag = new CompoundTag();
+        payments.forEach((id, list) -> {
+            if (list == null || list.isEmpty()) return;
+            int[] values = new int[list.size()];
+            for (int i = 0; i < list.size(); i++) values[i] = Math.max(1, list.get(i));
+            tag.putIntArray(id, values);
+        });
+        if (!tag.isEmpty()) root.put(key, tag);
+    }
+
+    private static void loadSkillPayments(CompoundTag tag, Map<String, List<Integer>> payments) {
+        for (String id : tag.getAllKeys()) {
+            int[] values = tag.getIntArray(id);
+            if (values.length == 0) continue;
+            List<Integer> list = new ArrayList<>(values.length);
+            for (int value : values) if (value > 0) list.add(value);
+            if (!list.isEmpty()) payments.put(id, list);
+        }
+    }
+
+    private static void loadSkillLevels(CompoundTag tag, Map<String, Integer> levels) {
+        for (String id : tag.getAllKeys()) {
+            int level = tag.getInt(id);
+            if (level > 0) levels.put(id, level);
+        }
+    }
+
     public static CulinaryProfile load(UUID playerId, CompoundTag tag) {
         CulinaryProfile profile = new CulinaryProfile(playerId);
         profile.rewardDeliveries=tag.getList("rewardDeliveries",Tag.TAG_COMPOUND).copy();
         profile.schemaVersion = tag.contains("schemaVersion")
                 ? tag.getInt("schemaVersion") : Constants.PROFILE_SCHEMA_VERSION;
         profile.cookingXp = tag.getLong("cookingXp");
-        profile.skillBonuses=tag.getCompound("skillBonuses").copy();profile.skillsActive=tag.getBoolean("skillsActive");
-        profile.skillMode=tag.contains("skillMode")?tag.getString("skillMode"):"valheim";
+        loadSkillLevels(tag.getCompound("vanillaSkillLevels"), profile.vanillaSkillLevels);
+        loadSkillLevels(tag.getCompound("valheimSkillLevels"), profile.valheimSkillLevels);
+        loadSkillPayments(tag.getCompound("vanillaSkillPayments"), profile.vanillaSkillPayments);
+        loadSkillPayments(tag.getCompound("valheimSkillPayments"), profile.valheimSkillPayments);
+        profile.vanillaSkillSpent = Math.max(0, tag.getInt("vanillaSkillSpent"));
+        profile.valheimSkillSpent = Math.max(0, tag.getInt("valheimSkillSpent"));
         profile.socialRewards = SocialRewards.load(tag.getCompound("socialRewards"));
         if (tag.contains("experimentation", Tag.TAG_COMPOUND)) {
             profile.experimentationDay = tag.getCompound("experimentation").getLong("day");
@@ -712,8 +842,7 @@ public final class CulinaryProfile {
             return MasteryRank.byIndex(record.highestBrewedStars());
         // Per-dish scope: the dish's own mastery points (original Meal Mastery behaviour).
         if (com.chi__you.cuisinejournal.config.ConfigManager.server().mastery.perDish()) {
-            return MasteryRank.byIndex(Math.min(curve.rankFor(masteryPointsOf(target)).ordinal(),
-                    com.chi__you.cuisinejournal.skills.CookingSkills.starCap(this)));
+            return curve.rankFor(masteryPointsOf(target));
         }
         CulinaryRegistry registry = CulinaryRegistries.current();
         MealEntry entry = registry.progressEntry(target);
@@ -748,8 +877,7 @@ public final class CulinaryProfile {
                 discovered++;
             }
         }
-        return MasteryRank.byIndex(Math.min(CategoryMastery.rank(points, discovered,
-                registry.bySubcategory(category).size(), curve).ordinal(),com.chi__you.cuisinejournal.skills.CookingSkills.starCap(this)));
+        return CategoryMastery.rank(points, discovered, registry.bySubcategory(category).size(), curve);
     }
 
     public long categoryMasteryPoints(ResourceLocation category, CulinaryRegistry registry) {
@@ -774,7 +902,7 @@ public final class CulinaryProfile {
         }
         // A single dish has no "discover more" to unlock; once discovered it can reach five stars.
         if (com.chi__you.cuisinejournal.config.ConfigManager.server().mastery.perDish()) {
-            return isDiscovered(target) ? com.chi__you.cuisinejournal.skills.CookingSkills.starCap(this) : 0;
+            return isDiscovered(target) ? MasteryRank.highestIndex() : 0;
         }
         int discovered = 0;
         List<MealEntry> members = registry.bySubcategory(entry.masteryGroup());
@@ -783,6 +911,6 @@ public final class CulinaryProfile {
                 discovered++;
             }
         }
-        return Math.min(CategoryMastery.rankCap(discovered, members.size()),com.chi__you.cuisinejournal.skills.CookingSkills.starCap(this));
+        return CategoryMastery.rankCap(discovered, members.size());
     }
 }

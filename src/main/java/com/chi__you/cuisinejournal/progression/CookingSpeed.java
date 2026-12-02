@@ -74,12 +74,10 @@ public final class CookingSpeed {
         var config = ConfigManager.server();
         double extra = 0;
         var profiles = ProfileManager.get();
-        if (profiles != null && profiles.of(player).skillsActive()) {
-            extra = com.chi__you.cuisinejournal.skills.CookingSkills.value(profiles.of(player),"speed");
-        } else if (profiles != null && config.mastery.enabled && config.mastery.bonuses.enabled) {
-            var record = profiles.of(player).peekMethod(method);
-            int familiarity = record == null ? 0 : (int) Math.min(5, record.preparations() / 25);
-            extra = config.mastery.bonuses.cookingSpeedAtMaxRank * familiarity / 5.0;
+        if (profiles != null) {
+            var profile = profiles.of(player);
+            extra = com.chi__you.cuisinejournal.skills.CookingSkills.passiveSpeed(profile, config)
+                    + com.chi__you.cuisinejournal.skills.CookingSkills.bonus(profile, config, "cooking_speed");
         }
         for (var provider : PROVIDERS.values()) {
             Double supplied = provider.apply(player, method);

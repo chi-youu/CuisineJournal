@@ -3,6 +3,7 @@ package com.chi__you.cuisinejournal.client;
 import com.chi__you.cuisinejournal.client.hud.CookingExperienceHud;
 import com.chi__you.cuisinejournal.client.journal.JournalScreen;
 import com.chi__you.cuisinejournal.client.journal.JournalText;
+import com.chi__you.cuisinejournal.client.journal.JournalTheme;
 import com.chi__you.cuisinejournal.config.ClientConfig;
 import com.chi__you.cuisinejournal.config.ConfigManager;
 import com.chi__you.cuisinejournal.network.Packets;
@@ -35,10 +36,15 @@ public final class CuisineJournalClient {
     public static void initialize() {
         com.chi__you.cuisinejournal.food.ClientFoodRuleView.install(new JournalFoodRuleView());
         ConfigManager.initialize(Services.PLATFORM.configDirectory());
+        com.chi__you.cuisinejournal.client.journal.ClientSkillState.setRequestHandlers(
+                id -> com.chi__you.cuisinejournal.network.Network.toServer(new com.chi__you.cuisinejournal.skills.SkillPackets.Upgrade(id)),
+                id -> com.chi__you.cuisinejournal.network.Network.toServer(new com.chi__you.cuisinejournal.skills.SkillPackets.Downgrade(id)),
+                () -> com.chi__you.cuisinejournal.network.Network.toServer(new com.chi__you.cuisinejournal.skills.SkillPackets.Reset()));
     }
 
     /** Called once per client tick from the loader bridge. */
     public static void tick() {
+        JournalTheme.sync();
         com.chi__you.cuisinejournal.forge.ForgeNetwork.clientTick();
         ClientJournalState.tickSync();
         com.chi__you.cuisinejournal.client.compat.UnificationDisplayRefresh.tick();

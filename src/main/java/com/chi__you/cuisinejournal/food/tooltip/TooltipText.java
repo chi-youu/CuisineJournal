@@ -43,4 +43,12 @@ public final class TooltipText {
     public static MutableComponent star(int color) {
         return Component.literal("\uE001").withStyle(style -> style.withFont(ICON_FONT).withColor(color));
     }
+
+    public static MutableComponent xpOrb(int color) {
+        return Component.literal("\uE002").withStyle(style -> style.withFont(ICON_FONT).withColor(color));
+    }
+
+    public static MutableComponent vanillaHeart(int color) {
+        return Component.literal("\uE003").withStyle(style -> style.withFont(ICON_FONT).withColor(color));
+    }
 }

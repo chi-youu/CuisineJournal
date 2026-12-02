@@ -34,11 +34,15 @@ public final class Network {
         DECODERS.put(JournalSyncPackets.TagRequest.ID, JournalSyncPackets.TagRequest::read);
         DECODERS.put(JournalSyncPackets.TagDetails.ID, JournalSyncPackets.TagDetails::read);
         DECODERS.put(com.chi__you.cuisinejournal.skills.SkillPackets.Nutrition.ID,com.chi__you.cuisinejournal.skills.SkillPackets.Nutrition::read);
+        DECODERS.put(TrackingTreePackets.Query.ID, TrackingTreePackets.Query::read);
+        DECODERS.put(TrackingTreePackets.Reply.ID, TrackingTreePackets.Reply::read);
         DECODERS.put(JournalFeaturePackets.Track.ID,JournalFeaturePackets.Track::read);
         DECODERS.put(JournalFeaturePackets.Signature.ID,JournalFeaturePackets.Signature::read);
         DECODERS.put(JournalFeaturePackets.Sync.ID,JournalFeaturePackets.Sync::read);
-        DECODERS.put(com.chi__you.cuisinejournal.skills.SkillPackets.Sync.ID,com.chi__you.cuisinejournal.skills.SkillPackets.Sync::read);
-        DECODERS.put(com.chi__you.cuisinejournal.skills.SkillPackets.Open.ID, com.chi__you.cuisinejournal.skills.SkillPackets.Open::read);
+        DECODERS.put(com.chi__you.cuisinejournal.skills.SkillPackets.SyncState.ID,com.chi__you.cuisinejournal.skills.SkillPackets.SyncState::read);
+        DECODERS.put(com.chi__you.cuisinejournal.skills.SkillPackets.Upgrade.ID,com.chi__you.cuisinejournal.skills.SkillPackets.Upgrade::read);
+        DECODERS.put(com.chi__you.cuisinejournal.skills.SkillPackets.Downgrade.ID,com.chi__you.cuisinejournal.skills.SkillPackets.Downgrade::read);
+        DECODERS.put(com.chi__you.cuisinejournal.skills.SkillPackets.Reset.ID,com.chi__you.cuisinejournal.skills.SkillPackets.Reset::read);
         DECODERS.put(CuisineFoodSnapshot.ID, CuisineFoodSnapshot::read);
         DECODERS.put(com.chi__you.cuisinejournal.food.CuisineRegenPackets.Combat.ID,
                 com.chi__you.cuisinejournal.food.CuisineRegenPackets.Combat::read);
