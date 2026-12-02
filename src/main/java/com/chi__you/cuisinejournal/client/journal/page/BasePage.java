@@ -88,9 +88,9 @@ public abstract class BasePage implements JournalPage {
         int sx = localSearch.getX();
         int sy = localSearch.getY();
         int sw = localSearch.getWidth();
-        graphics.fill(sx, sy, sx + sw, sy + 13, 0xFF0A0705);
-        JournalTheme.border(graphics, sx, sy, sw, 13,
-                localSearch.isFocused() ? JournalTheme.TEXT_ACCENT : 0xFF4A3A2A);
+        boolean hovered = mouseX >= sx && mouseX < sx + sw && mouseY >= sy && mouseY < sy + 13;
+        JournalTheme.field(graphics, sx, sy, sw, 13, localSearch.isFocused(), hovered);
+        localSearch.setTextColor(JournalTheme.TEXT);
         localSearch.setHint(hint);
         graphics.enableScissor(sx + 2, sy + 1, sx + sw - 2, sy + 12);
         localSearch.render(graphics, mouseX, mouseY, partialTick);

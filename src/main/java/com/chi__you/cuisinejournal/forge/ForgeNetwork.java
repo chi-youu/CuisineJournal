@@ -31,7 +31,7 @@ import net.neoforged.neoforge.network.registration.HandlerThread;
 
 /** NeoForge payload transport; packet IDs, safety and reassembly stay domain-owned. */
 public final class ForgeNetwork implements Network.Transport {
-    private static final String PROTOCOL = "1.21.1-48";
+    private static final String PROTOCOL = "1.21.1-51";
     private static final AtomicLong TRANSFERS = new AtomicLong();
     private static final RequestBudget<UUID> INBOUND = new RequestBudget<>();
     private static boolean registered;

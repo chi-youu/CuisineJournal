@@ -14,10 +14,8 @@ public final class InteractionHostContractTest {
     public static void main(String[] args)throws Exception {
         for(String config:List.of("src/main/resources/mixins.food_interaction_recipes.json",
                 "src/standalone/resources/mixins.food_interaction_recipes_standalone.json")) {
-            var json=com.google.gson.JsonParser.parseString(Files.readString(Path.of(config))).getAsJsonObject();
-            var client=json.getAsJsonArray("client").asList().stream().map(com.google.gson.JsonElement::getAsString).toList();
-            if(!client.containsAll(List.of("LycheeJeiBlockClickMixin","LycheeBlockNameMixin")))
-                throw new AssertionError("Missing client-only preview compatibility in "+config);
+            if(Files.exists(Path.of(config)))
+                throw new AssertionError("Obsolete Lychee mixin config should be removed: "+config);
         }
         String directory=System.getenv("CUISINEJOURNAL_COMPAT_MODS");
         if(directory==null){System.out.println("InteractionHostContractTest: installed jars not configured");return;}

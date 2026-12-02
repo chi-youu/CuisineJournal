@@ -94,7 +94,9 @@ public final class CuisineFoodTooltip {
     }
 
     public static boolean hasPanel(ItemStack stack) {
-        if (!CuisineFoodClientState.active() || !CuisineEdibility.isEdible(stack)) return false;
+        if (!CuisineFoodClientState.active()
+                || !com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(stack)
+                || !CuisineEdibility.isEdible(stack)) return false;
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if ("youkaishomecoming:sake_bottle".equals(id.toString()) && CuisineAlcohol.sourceId(stack) == null) return false;
         return info(stack) != null;
@@ -221,8 +223,7 @@ public final class CuisineFoodTooltip {
                     colored(Component.literal(String.format(Locale.ROOT, "%.2f", data.regenPerSecond() / 2.0F)), regenColor)
                             .append(heart(regenColor)).append(colored(text("per_second"), regenColor))));
         }
-        var skills=com.chi__you.cuisinejournal.client.ClientJournalState.skills();
-        int duration=(int)Math.max(20,Math.round(data.durationTicks()*(skills!=null&&skills.active()&&!data.drink()?skills.ordinaryDuration():1)));
+        int duration = Math.max(20, data.durationTicks());
         bars.add(bar("duration", (float) Math.sqrt(duration / 1200.0F / DURATION_RANGE_MINUTES),
                 DURATION, 0, 0, colored(durationText(duration), DURATION)));
         return bars;
@@ -290,8 +291,9 @@ public final class CuisineFoodTooltip {
         MutableComponent line = data.drink() ? muted("drink_slot") : muted("uses")
                 .append(" ").append(colored(Component.literal("■".repeat(Math.max(1, data.slotCost()))), 0xD9D2C5));
         if (data.eatingTicks() > 0) {
-            var skills=com.chi__you.cuisinejournal.client.ClientJournalState.skills();
-            float seconds = (float)(data.eatingTicks() / 20.0 * (skills!=null&&skills.active()?skills.eat():1));
+            var skills = com.chi__you.cuisinejournal.client.ClientJournalState.skills();
+            double multiplier = com.chi__you.cuisinejournal.skills.CookingSkills.eatingDurationMultiplier(skills == null ? 0 : skills.eat());
+            double seconds = data.eatingTicks() / 20.0 * multiplier;
             line.append("　").append(muted(data.drink() ? "drink_time" : "eat_time", String.format(Locale.ROOT, "%.1f", seconds)));
             if (seconds <= 1.0F) line.append(colored(text("fast"), REGEN));
             else if (seconds > 2.0F) line.append(colored(text("slow"), DURATION));

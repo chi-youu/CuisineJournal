@@ -35,12 +35,10 @@ public final class CookingRewards {
         var entry = registry.progressEntry(meal);
         if(config.mastery.perDish()&&meal.getNamespace().equals("ltc2")
                 &&com.chi__you.cuisinejournal.recipe.LatiaoMastery.family(meal).size()>1)
-            return Math.min(config.mastery.toCurve().rankFor(profile.masteryPointsOf(meal)).ordinal(),
-                    com.chi__you.cuisinejournal.skills.CookingSkills.starCap(profile));
-        int stars = config.mastery.perDish() || entry == null
+            return config.mastery.toCurve().rankFor(profile.masteryPointsOf(meal)).ordinal();
+        return config.mastery.perDish() || entry == null
                 ? profile.rankOf(meal, config.mastery.toCurve()).ordinal()
                 : profile.categoryRank(entry.masteryGroup(), config.mastery.toCurve()).ordinal();
-        return Math.min(stars,com.chi__you.cuisinejournal.skills.CookingSkills.starCap(profile));
     }
 
     /** Marks only the result stack supplied by a crafting or furnace output. */
@@ -73,19 +71,24 @@ public final class CookingRewards {
         }
         CulinaryProfile profile = profiles.of(player);
         ServerConfig config = ConfigManager.server();
-        int earned = config.mastery.enabled ? starsFor(profile, meal, config) : 2;
+        if (!config.mastery.enabled) {
+            return;
+        }
+        int earned = starsFor(profile, meal, config);
         if(com.chi__you.cuisinejournal.food.LetsDoFood.beer(stack))earned=com.chi__you.cuisinejournal.food.LetsDoFood.stars(stack);
         boolean today=config.mastery.enabled&&TodayDishService.isToday(player,meal);
         int stars=ProductionQuality.stars(earned,today);
         // Discovery limits determine earned stars, not the identity of an already cooked item.
         int cap = MasteryRank.highestIndex();
+        double extraPerfect = com.chi__you.cuisinejournal.skills.CookingSkills.perfectChance(profile, config);
         boolean perfect = allowPerfect && !com.chi__you.cuisinejournal.food.LetsDoFood.wine(stack) && !com.chi__you.cuisinejournal.food.KaleidoscopeFood.noPerfect(stack)
                 && config.mastery.enabled && config.mastery.bonuses.enabled
                 && player.getRandom().nextDouble()
                 < ProductionQuality.chance(config.mastery.bonuses.perfectChanceAtMaxRank * earned / MasteryRank.highestIndex()
-                        +com.chi__you.cuisinejournal.skills.CookingSkills.value(profile,"perfect")+SignatureDishService.bonus(profile,meal),today,batchCount,
-                        com.chi__you.cuisinejournal.skills.CookingSkills.minimum(profile,config.mastery.bonuses.minimumPerfectChance),
-                        com.chi__you.cuisinejournal.skills.CookingSkills.penalty(profile));
+                        +extraPerfect+SignatureDishService.bonus(profile,meal),today,batchCount,
+                        com.chi__you.cuisinejournal.skills.CookingSkills.minimumPerfectChance(
+                                config.mastery.bonuses.minimumPerfectChance,extraPerfect),
+                        com.chi__you.cuisinejournal.skills.CookingSkills.batchPenalty(extraPerfect));
         MealStamp stamp = new MealStamp(stars, perfect, cap,
                 player.getUUID(), player.getGameProfile().getName());
         stamp.write(stack);
@@ -116,13 +119,15 @@ public final class CookingRewards {
         int earned=config.mastery.enabled?starsFor(profile,meal,config):2;
         if(com.chi__you.cuisinejournal.food.LetsDoFood.beer(stack))earned=com.chi__you.cuisinejournal.food.LetsDoFood.stars(stack);
         var selected=TodayDishService.current(server);
-        boolean today=config.mastery.enabled&&selected!=null&&registry.preparationTarget(selected).equals(registry.preparationTarget(meal));
+        boolean today=selected!=null&&registry.preparationTarget(selected).equals(registry.preparationTarget(meal));
+        double extraPerfect=com.chi__you.cuisinejournal.skills.CookingSkills.perfectChance(profile,config);
         boolean perfect=!com.chi__you.cuisinejournal.food.LetsDoFood.wine(stack)&&!com.chi__you.cuisinejournal.food.KaleidoscopeFood.noPerfect(stack)&&config.mastery.enabled&&config.mastery.bonuses.enabled
                 &&server.overworld().random.nextDouble()<ProductionQuality.chance(
-                        config.mastery.bonuses.perfectChanceAtMaxRank*earned/5+com.chi__you.cuisinejournal.skills.CookingSkills.value(profile,"perfect")
+                        config.mastery.bonuses.perfectChanceAtMaxRank*earned/5+extraPerfect
                                 +SignatureDishService.bonus(profile,meal),today,count,
-                        com.chi__you.cuisinejournal.skills.CookingSkills.minimum(profile,config.mastery.bonuses.minimumPerfectChance),
-                        com.chi__you.cuisinejournal.skills.CookingSkills.penalty(profile));
+                        com.chi__you.cuisinejournal.skills.CookingSkills.minimumPerfectChance(
+                                config.mastery.bonuses.minimumPerfectChance,extraPerfect),
+                        com.chi__you.cuisinejournal.skills.CookingSkills.batchPenalty(extraPerfect));
         var name=server.getProfileCache()==null?"":server.getProfileCache().get(cook).map(com.mojang.authlib.GameProfile::getName).orElse("");
         var stamp=new MealStamp(ProductionQuality.stars(earned,today),perfect,5,cook,name);stamp.write(stack);
         com.chi__you.cuisinejournal.food.KaleidoscopeFood.stamp(stack,stamp,today);

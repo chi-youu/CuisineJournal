@@ -178,10 +178,11 @@ public final class ForgeEventBridge {
                 && (event.getItem().getFoodProperties(event.getEntity()) != null || CuisineFoodService.definition(event.getItem()) != null)) {
             double multiplier=1;
             if(eater instanceof ServerPlayer serverPlayer && com.chi__you.cuisinejournal.culinary.ProfileManager.get()!=null)
-                multiplier=com.chi__you.cuisinejournal.skills.CookingSkills.eatMultiplier(com.chi__you.cuisinejournal.culinary.ProfileManager.get().of(serverPlayer));
+                multiplier=com.chi__you.cuisinejournal.skills.CookingSkills.eatingDurationMultiplier(
+                        com.chi__you.cuisinejournal.culinary.ProfileManager.get().of(serverPlayer));
             else {
                 var skill=com.chi__you.cuisinejournal.food.ClientFoodRuleView.current().skills();
-                if(skill!=null&&skill.active())multiplier=skill.eat();
+                if(skill!=null)multiplier=Math.max(.1,1-skill.eat());
             }
             event.setDuration(Math.max(1,(int)Math.round(event.getDuration()*multiplier)));
         }

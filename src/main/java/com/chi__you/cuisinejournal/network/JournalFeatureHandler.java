@@ -59,31 +59,33 @@ public final class JournalFeatureHandler {
     }
     private static void message(ServerPlayer player,String key,Object...args){player.displayClientMessage(Component.translatable("cuisinejournal.signature."+key,args),false);}
     public static void send(ServerPlayer player){
-        var manager=ProfileManager.get();if(manager==null)return;var profile=manager.of(player);var config=ConfigManager.server();
+        var manager = ProfileManager.get();
+        if (manager != null) Network.toPlayer(player, snapshot(manager.of(player), CulinaryClock.day(player.server)));
+    }
+
+    static JournalFeaturePackets.Sync snapshot(CulinaryProfile profile, long day) {
+        var config = ConfigManager.server();
         for(var dish:List.copyOf(profile.pinned()))if(!profile.recipeTracks().containsKey(dish)){
             // Legacy pins become tracks while there is room; a pin that no longer fits is cleared, not forced in.
             var options=recipes(dish);
             if(options.isEmpty()||!profile.trackRecipe(dish,options.get(0).recipeId(),1,config.advanced.maxPinnedRecipes))profile.trackRecipe(dish,null,0,1);
         }
         var tracked=new ArrayList<JournalFeaturePackets.Tracked>();
+        var roots = new HashMap<ResourceLocation, TrackingRecipeIndex.Candidate>();
         for(var pin:profile.recipeTracks().entrySet()){
             if(tracked.size()>=16)break;
-            if(!trackingVisible(profile,pin.getKey()))continue;
+            if(!CulinaryRegistries.current().isTracked(pin.getKey()) || !trackingVisible(profile,pin.getKey()))continue;
             var recipe=recipes(pin.getKey()).stream().filter(r->r.recipeId().equals(pin.getValue().recipe())).findFirst().orElse(null);
-            if(recipe==null||recipe.ingredients().isEmpty()||recipe.ingredients().size()>64
-                    ||recipe.ingredients().stream().anyMatch(s->s.items().isEmpty()||s.items().size()>8192))continue;
-            int batches=RecipeTracking.batches(pin.getValue().target(),recipe.outputCount());
-            var slots=new ArrayList<JournalFeaturePackets.Slot>();
-            for(var slot:recipe.ingredients()){
-                var tag=slot.explicitItems().isEmpty()&&slot.tags().size()==1?slot.tags().get(0):null;
-                int same=-1;for(int i=0;i<slots.size();i++)if(slots.get(i).items().equals(slot.items())&&Objects.equals(slots.get(i).tag(),tag)){same=i;break;}
-                if(same<0)slots.add(new JournalFeaturePackets.Slot(slot.items(),tag,batches));
-                else{var old=slots.get(same);slots.set(same,new JournalFeaturePackets.Slot(old.items(),tag,old.needed()+batches));}
-            }
+            var candidate = recipe == null ? null : TrackingRecipeIndex.root(recipe);
+            if (candidate == null) continue;
+            roots.put(pin.getKey(), candidate);
+            int batches = RecipeTracking.batches(pin.getValue().target(), recipe.outputCount());
+            var slots = TrackingTreeServer.slots(profile, candidate, batches, TrackingTreeServer.rootAncestors(pin.getKey(), candidate), true);
             tracked.add(new JournalFeaturePackets.Tracked(pin.getKey(),recipe.recipeId(),recipe.method()==null?null:recipe.method().id(),pin.getValue().target(),Math.max(1,recipe.outputCount()),slots));
         }
-        Network.toPlayer(player,new JournalFeaturePackets.Sync(profile.signatureDish(),profile.signatureChosen(),profile.signatureChangedDay(),
-                CulinaryClock.day(player.server),config.signatureDish.perfectChanceBonus,config.signatureDish.changeExperienceLevels,
-                SignatureDishService.eligible(profile,profile.signatureDish()),tracked,Math.max(1,Math.min(16,config.advanced.maxPinnedRecipes))));
+        return new JournalFeaturePackets.Sync(profile.signatureDish(),profile.signatureChosen(),profile.signatureChangedDay(),
+                day,config.signatureDish.perfectChanceBonus,config.signatureDish.changeExperienceLevels,
+                SignatureDishService.eligible(profile,profile.signatureDish()),tracked,Math.max(1,Math.min(16,config.advanced.maxPinnedRecipes)),
+                TrackingTreeServer.sync(profile, roots));
     }
 }

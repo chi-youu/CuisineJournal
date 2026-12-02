@@ -14,26 +14,31 @@ public final class DiscoveryTest {
     public static void main(String[] args) throws Exception {
         var config=new ServerConfig.Discovery();
         check(DiscoveryService.accepts(config,DiscoveryService.Trigger.PREPARED)
-                &&DiscoveryService.accepts(config,DiscoveryService.Trigger.OBTAINED),"default discovery accepts cooking and obtaining");
-        check(!DiscoveryService.accepts(config,DiscoveryService.Trigger.EATEN),"default does not discover merely by eating");
+                &&DiscoveryService.accepts(config,DiscoveryService.Trigger.EATEN)
+                &&!DiscoveryService.accepts(config,DiscoveryService.Trigger.OBTAINED),
+                "default discovery accepts cooking and eating, not obtaining");
+        config.discoverOnObtain=true;
+        check(DiscoveryService.accepts(config,DiscoveryService.Trigger.OBTAINED),
+                "explicit discoverOnObtain accepts obtaining independently of mode");
         config.discoverOnObtain=false;
         for(var mode:ConfigEnums.DiscoveryMode.values()) {
             config.mode=mode;
             for(var trigger:DiscoveryService.Trigger.values()) {
                 boolean expected=mode==ConfigEnums.DiscoveryMode.ALWAYS_VISIBLE||mode.name().equals(switch(trigger){
-                    case PREPARED->"COOK_RECIPE";case EATEN->"EAT_OUTPUT";case OBTAINED->"OBTAIN_OUTPUT";});
+                    case OBTAINED -> "OBTAIN_OUTPUT"; case EATEN -> "EAT_OUTPUT"; case PREPARED -> "COOK_RECIPE";})
+                    || mode==ConfigEnums.DiscoveryMode.COOK_OR_EAT && trigger!=DiscoveryService.Trigger.OBTAINED;
                 check(DiscoveryService.accepts(config,trigger)==expected,"discovery trigger follows selected mode");
             }
         }
-        var migrated=Toml.read("[discovery]\nmode = \"VIEW_RECIPE\"\nshared = \"TEAM\"\ndiscoverOnObtain = false\n",ServerConfig.class);
+        var migrated=Toml.read("[discovery]\nmode = \"VIEW_RECIPE\"\nshared = \"TEAM\"\ndiscoverOnObtain = true\n",ServerConfig.class);
         migrated.validate();
-        check(migrated.discovery.mode==ConfigEnums.DiscoveryMode.COOK_RECIPE
-                &&migrated.discovery.shared==ConfigEnums.SharedDiscovery.TEAM&&!migrated.discovery.discoverOnObtain,
-                "retired view mode migrates to cooking without changing other discovery preferences");
+        check(migrated.discovery.mode==ConfigEnums.DiscoveryMode.COOK_OR_EAT
+                &&migrated.discovery.shared==ConfigEnums.SharedDiscovery.TEAM&&migrated.discovery.discoverOnObtain,
+                "retired view mode uses the default cooking-or-eating rule and preserves discovery preferences");
         check(!Toml.write(migrated,List.of()).contains("VIEW_RECIPE"),"removed mode is not written back");
         var fileOnly=Toml.read("[discovery]\nmode = \"ALWAYS_VISIBLE\"\n",ServerConfig.class);fileOnly.validate();
         check(fileOnly.discovery.mode==ConfigEnums.DiscoveryMode.ALWAYS_VISIBLE,"explicit file-only automatic discovery remains supported");
-        for(String allowed:List.of("COOK_RECIPE","EAT_OUTPUT","OBTAIN_OUTPUT"))
+        for(String allowed:List.of("COOK_OR_EAT","COOK_RECIPE","EAT_OUTPUT","OBTAIN_OUTPUT"))
             check(ServerSettingsHandler.editableDiscoveryMode(allowed).name().equals(allowed),"normal discovery modes remain editable");
         for(String rejected:List.of("VIEW_RECIPE","ALWAYS_VISIBLE")) {
             boolean denied=false;try{ServerSettingsHandler.editableDiscoveryMode(rejected);}catch(IllegalArgumentException expected){denied=true;}

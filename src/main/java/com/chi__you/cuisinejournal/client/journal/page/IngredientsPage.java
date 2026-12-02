@@ -54,12 +54,9 @@ public final class IngredientsPage extends BasePage {
     private static final int DETAIL_SCROLL_STEP = DISH_ROW_HEIGHT * 3;
     private static final int DISH_ICON = 11;
     private static final int DETAIL_HEADER_HEIGHT = 48;
-    private static final int DETAIL_BG = 0xFF140F0A;
     private static final int BODY_BOTTOM_PADDING = 18;
     /** Gap between the chips and the trailing controls, and between those controls themselves. */
     private static final int TOOL_GAP = 6;
-    /** Tag entries are blue, matching the design's tag badge and chip. */
-    private static final int TAG_COLOR = JournalTheme.ADJUSTED;
     private static final int MEMBER_CELL = 18;
     // Text tiers: title (page heading, detail name), body (1.0), small (chips, row counts), badge.
     private static final float TITLE_TEXT_SCALE = 10.0F / 9.0F;
@@ -124,7 +121,12 @@ public final class IngredientsPage extends BasePage {
         listWidth = wide ? width - 196 : width;
         // Use the entire content width for controls; shrink only when a viewport requires it.
         layoutCanEdit = FlavorClientState.canEdit();
-        searchBox = new Box(right() - 90 - (layoutCanEdit ? PENCIL + 4 : 0), y, 90, 13);
+        int pencilSpace = layoutCanEdit ? PENCIL + 4 : 0;
+        int editSpace = flavorEditing ? editHeaderWidth() + 6 : 0;
+        int headingWidth = scaledWidth(tr("cuisinejournal.ingredients.title"), TITLE_TEXT_SCALE);
+        int searchWidth = Math.min(90, Math.max(32, width - pencilSpace - editSpace));
+        int searchY = width < pencilSpace + editSpace + searchWidth + headingWidth + 48 ? y + 16 : y;
+        searchBox = new Box(right() - searchWidth - pencilSpace, searchY, searchWidth, 13);
         setupLocalSearch(searchBox.x() + 4, searchBox.y() + TITLE_TEXT_Y, searchBox.width() - 8,
                 tr("cuisinejournal.journal.search"), query);
         localSearch.setHeight(9);
@@ -148,17 +150,13 @@ public final class IngredientsPage extends BasePage {
         int bodyHeight = Math.max(1, bottom() - bodyY - BODY_BOTTOM_PADDING);
         list.bounds(x, bodyY, listWidth, bodyHeight);
         detail = wide ? new Box(x + listWidth + 6, bodyY, 190, bodyHeight)
-                : new Box(x + Math.max(0, (width - Math.min(190, width)) / 2), bodyY,
-                Math.min(190, width), bodyHeight);
+                : new Box(x + (width - Math.min(190, width)) / 2, y + 4,
+                Math.min(190, width), Math.max(1, height - 8));
         rebuild(false);
     }
 
     private void layoutTools() {
-        // One row of kind chips with the sort button at its right end (sized to its own label).
-        // In flavor-edit mode the tag-translation filter sits immediately to the left of the sort
-        // button on that same row; only when the page is too narrow for the pair does it fall back
-        // to a row of its own under the chips.
-        // Only a very narrow page wraps the chips, keeping room for the buttons on the last row.
+        // Give chips the whole line. Put trailing controls on the next line only if needed.
         int sortWidth = Math.min(width / 2, sorts.preferredWidth(font()));
         int translationWidth = 0;
         if (flavorEditing) {
@@ -167,8 +165,8 @@ public final class IngredientsPage extends BasePage {
         }
         int reserved = sortWidth + (translationWidth > 0 ? translationWidth + TOOL_GAP : 0);
         int lastRowEnd = layoutChips(right());
-        if (lastRowEnd + TOOL_GAP + reserved > right()) layoutChips(right() - reserved - TOOL_GAP);
-        int cy = chips.isEmpty() ? y + TOOLS_Y : chips.get(chips.size() - 1).box().y();
+        int cy = chips.isEmpty() ? searchBox.y() + TOOLS_Y : chips.get(chips.size() - 1).box().y();
+        if (lastRowEnd + TOOL_GAP + reserved > right()) cy += 16;
         // The dropdown button is 12 tall with text at +2; chips are 13 tall with text at +3.
         // Offsetting it by one puts both on the same text line and the same bottom edge.
         sorts.bounds(right() - sortWidth, cy + 1, sortWidth, right(), bottom());
@@ -186,7 +184,7 @@ public final class IngredientsPage extends BasePage {
     /** Lays out the kind chips up to {@code rowRight}; returns where the last row ends. */
     private int layoutChips(int rowRight) {
         chips.clear();
-        int cx = x, cy = y + TOOLS_Y;
+        int cx = x, cy = searchBox.y() + TOOLS_Y;
         for (Kind value : Kind.values()) {
             Component label = tr("cuisinejournal.ingredients.filter." + value.key);
             int w = Math.min(chipWidth(label), Math.max(1, rowRight - x));
@@ -360,14 +358,17 @@ public final class IngredientsPage extends BasePage {
         headerIcon = null;
         pendingTooltip = null;
         pendingLines = null;
-        header(g, mx, my, partialTick);
+        boolean cover = blocksInput();
+        int backgroundX = cover ? -10000 : mx;
+        int backgroundY = cover ? -10000 : my;
+        header(g, backgroundX, backgroundY, partialTick);
         if (list.isEmpty()) {
             clipped(g, emptyMessage(), x + 4, bodyY + 12, listWidth - 8, JournalTheme.TEXT_DIM);
-        } else list.render(g, mx, my);
-        if (width >= 340) renderDetail(g, mx, my);
+        } else list.render(g, backgroundX, backgroundY);
+        if (width >= 340) renderDetail(g, backgroundX, backgroundY);
         else if (detailPopup) {
             g.pose().pushPose(); g.pose().translate(0, 0, 350);
-            g.fill(x, bodyY, right(), bottom(), JournalTheme.MASK);
+            g.fill(x, y, right(), bottom(), JournalTheme.MASK);
             renderDetail(g, mx, my);
             g.pose().popPose();
         }
@@ -379,7 +380,7 @@ public final class IngredientsPage extends BasePage {
             g.pose().popPose();
         } else if (pendingLines != null && !sorts.isOpen() && !translations.isOpen()) {
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
-            g.renderComponentTooltip(font(), pendingLines, mx, my);
+            g.renderComponentTooltip(font(), JournalTheme.tip(pendingLines), mx, my);
             g.pose().popPose();
         }
         if (modalOpen()) modal.render(g, font(), realX, realY, partialTick);
@@ -399,7 +400,7 @@ public final class IngredientsPage extends BasePage {
                 .append(Component.literal(" · ").withStyle(style -> style.withColor(JournalTheme.TEXT_FAINT)))
                 .append(tr("cuisinejournal.ingredients.used", JournalText.number(used)));
         // Statistics can be long in a modpack; fit them before the 90px local search.
-        int textRight = searchBox.x() - 5 - (flavorEditing ? editHeaderWidth() + 6 : 0);
+        int textRight = searchBox.y() > y ? right() : searchBox.x() - 5 - (flavorEditing ? editHeaderWidth() + 6 : 0);
         int cx = x;
         int titleY = y + TITLE_TEXT_Y;
         styledScaled(g, heading, cx, titleY, textRight - cx, JournalTheme.TEXT_ACCENT, TITLE_TEXT_SCALE);
@@ -407,38 +408,22 @@ public final class IngredientsPage extends BasePage {
         styledScaled(g, counts, cx, titleY + 1, textRight - cx, JournalTheme.TEXT_DIM, 1.0F);
         drawSearch(g, mx, my, partialTick);
         renderEditHeader(g, mx, my);
-        int barY = y + PROGRESS_Y;
-        g.fill(x, barY, right(), barY + PROGRESS_HEIGHT, JournalTheme.BAR_TRACK);
-        JournalTheme.border(g, x, barY, width, PROGRESS_HEIGHT, 0xFF3A2C1F);
-        if (known > 0 && total > 0) {
-            int innerWidth = Math.max(0, width - 2);
-            int fill = Math.min(innerWidth, (int) ((long) innerWidth * known / total));
-            for (int i = 0; i < fill; i++) {
-                float fraction = fill <= 1 ? 0 : (float) i / (fill - 1);
-                g.fill(x + 1 + i, barY + 1, x + 2 + i, barY + PROGRESS_HEIGHT - 1,
-                        blend(0xFFE8A93C, 0xFFC4762A, fraction));
-            }
-        }
-        // 渲染 chips 和分隔线
+        int barY = searchBox.y() + PROGRESS_Y;
+        JournalTheme.gradientBar(g, x, barY, width, PROGRESS_HEIGHT, total == 0 ? 0F : (float) known / total,
+                JournalTheme.BAR_FILL_START, JournalTheme.BAR_FILL_END);
+        // Kind filter chips: bare text at rest, a tinted pill when active (blue for 标签, like the tag badge).
         for (Chip chip : chips) {
-
             Box b = chip.box();
             boolean active = chip.kind() == kind;
             boolean hover = b.contains(mx, my) && !sorts.isOpen();
-            // The "标签" kind chip is blue when active, like the tag badge.
-            int activeColor = chip.kind() == Kind.TAG ? TAG_COLOR : JournalTheme.TEXT_ACCENT;
-
-            if (active) {
-                g.fill(b.x(), b.y(), b.x() + b.width(), b.y() + 13, (activeColor & 0x00FFFFFF) | 0x21000000);
-                JournalTheme.border(g, b.x(), b.y(), b.width(), 13, activeColor);
-            } else if (hover) {
-                g.fill(b.x(), b.y(), b.x() + b.width(), b.y() + 13, 0x21FFE9C7);
-            }
+            int activeColor = chip.kind() == Kind.TAG ? JournalTheme.ADJUSTED : JournalTheme.TEXT_ACCENT;
+            if (active) JournalTheme.box(g, b.x(), b.y(), b.width(), 13, JournalTheme.withAlpha(activeColor, 0x26), activeColor);
+            else if (hover) JournalTheme.rounded(g, b.x(), b.y(), b.width(), 13, JournalTheme.hover(0x1C));
 
             // Chips keep the one "small" tier the user asked for; text vertically centered in 13px.
             clippedScaled(g, chip.text(), b.x() + CHIP_PADDING,
                     b.y() + 3, b.width() - CHIP_PADDING * 2 + 1,
-                    active ? activeColor : hover ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT,
+                    active ? activeColor : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM,
                     SMALL_TEXT_SCALE);
         }
         sorts.renderButton(g, font(), mx, my);
@@ -452,13 +437,14 @@ public final class IngredientsPage extends BasePage {
 
     private void renderRow(GuiGraphics g, Packets.IngredientView value, int rx, int ry, int rw, int rh, boolean hover) {
         boolean active = value.item().equals(selected);
-        g.fill(rx, ry, rx + rw, ry + rh, active ? 0x33E8A93C : hover ? 0x21FFE9C7 : 0x40000000);
-        if (active) JournalTheme.border(g, rx, ry, rw, rh, 0xFFE8A93C);
+        JournalTheme.card(g, rx, ry, rw, rh, hover, active);
+        if (active) JournalTheme.outline(g, rx, ry, rw, rh, JournalTheme.accent(0x99));
         // Icon box (no backing slot); the icon is centered in it.
         int sx = rx + 3, sy = ry + 2;
         int inset = (ROW_SLOT - ROW_ICON) / 2;
-        int rowBg = active ? blend(0xFF201811, 0xFFE8A93C, 0x33 / 255.0F)
-                : hover ? blend(0xFF201811, 0xFFFFE9C7, 0x21 / 255.0F) : blend(0xFF201811, 0xFF000000, 0x40 / 255.0F);
+        int card = JournalTheme.over(JournalTheme.PANEL_BOTTOM, JournalTheme.CARD);
+        int rowBg = active ? JournalTheme.over(card, JournalTheme.CARD_SELECTED)
+                : hover ? JournalTheme.over(card, JournalTheme.hover(0x16)) : card;
         icon(g, iconOf(value), sx + inset, sy + inset, ROW_ICON, value.known(), rowBg);
         // Name, badge and use count share the slot's center line; line 2 starts under the name.
         int nameX = sx + ROW_SLOT + 4;
@@ -475,7 +461,7 @@ public final class IngredientsPage extends BasePage {
                 value.tag() || value.timesUsed() > 0 ? JournalTheme.TEXT_DIM
                         : value.known() ? JournalTheme.TEXT_GOOD : JournalTheme.TEXT_FAINT, SMALL_TEXT_SCALE);
         Component badge = tr(value.tag() ? "cuisinejournal.ingredients.badge.tag" : "cuisinejournal.ingredients.badge.cuisine");
-        int badgeColor = value.tag() ? TAG_COLOR : JournalTheme.TEXT_ACCENT;
+        int badgeColor = value.tag() ? JournalTheme.ADJUSTED : JournalTheme.TEXT_ACCENT;
         int badgeWidth = value.kind() == 0 || value.tag() ? scaledWidth(badge, BADGE_TEXT_SCALE) + 5 : 0;
         int available = Math.max(1, usesRight - usesWidth - 4 - nameX - (badgeWidth > 0 ? badgeWidth + 3 : 0));
         Component name = nameOf(value);
@@ -486,8 +472,7 @@ public final class IngredientsPage extends BasePage {
             int bx = nameX + font().width(shown) + 3;
             // 10px tall so the scaled glyphs have a pixel of air above and below.
             int badgeY = center - 5;
-            g.fill(bx, badgeY, bx + badgeWidth, badgeY + 10, (badgeColor & 0x00FFFFFF) | 0x33000000);
-            JournalTheme.border(g, bx, badgeY, badgeWidth, 10, (badgeColor & 0x00FFFFFF) | 0x80000000);
+            JournalTheme.tag(g, bx, badgeY, badgeWidth, 10, badgeColor);
             clippedScaled(g, badge, bx + 3, badgeY + 2, badgeWidth - 5, badgeColor, BADGE_TEXT_SCALE);
         }
         // "已发现" / "道菜" faint, the count itself in the discovery color (design .l2 .prog).
@@ -505,8 +490,8 @@ public final class IngredientsPage extends BasePage {
 
     private void renderDetail(GuiGraphics g, int mx, int my) {
         Box b = detail;
-        g.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), 0xFF140F0A);
-        JournalTheme.border(g, b.x(), b.y(), b.width(), b.height(), flavorEditing ? JournalTheme.EDIT_TINT : 0xFF3A2C1F);
+        JournalTheme.box(g, b.x(), b.y(), b.width(), b.height(), JournalTheme.WELL,
+                flavorEditing ? JournalTheme.EDIT_TINT : JournalTheme.LINE);
         Packets.IngredientView value = selected();
         if (value == null) {
             clipped(g, tr("cuisinejournal.ingredients.select"), b.x() + 6, b.y() + 10, b.width() - 12, JournalTheme.TEXT_FAINT);
@@ -528,7 +513,7 @@ public final class IngredientsPage extends BasePage {
         g.pose().pushPose();
         g.pose().translate(iconX + DETAIL_ICON / 2F, iconY + DETAIL_ICON / 2F, headerHover > 0F ? 50 : 0);
         g.pose().scale(grow, grow, 1F);
-        icon(g, iconOf(value), -DETAIL_ICON / 2, -DETAIL_ICON / 2, DETAIL_ICON, value.known(), DETAIL_BG);
+        icon(g, iconOf(value), -DETAIL_ICON / 2, -DETAIL_ICON / 2, DETAIL_ICON, value.known(), JournalTheme.WELL);
         g.pose().popPose();
         if (!value.tag() && iconY + DETAIL_ICON > b.y() && iconY < b.y() + b.height())
             headerIcon = new Box(iconX, iconY, DETAIL_ICON, DETAIL_ICON);
@@ -546,12 +531,11 @@ public final class IngredientsPage extends BasePage {
         styledScaled(g, detailName, nameX, headCenter - 4, nameMax, JournalTheme.TEXT_ACCENT, TITLE_TEXT_SCALE);
         if (tagBadgeWidth > 0) {
             int bx = nameX + Math.min(nameMax, scaledWidth(detailName, TITLE_TEXT_SCALE)) + 4;
-            g.fill(bx, headCenter - 5, bx + tagBadgeWidth, headCenter + 5, (TAG_COLOR & 0x00FFFFFF) | 0x33000000);
-            JournalTheme.border(g, bx, headCenter - 5, tagBadgeWidth, 10, (TAG_COLOR & 0x00FFFFFF) | 0x80000000);
-            clippedScaled(g, tagBadge, bx + 3, headCenter - 3, tagBadgeWidth - 5, TAG_COLOR, BADGE_TEXT_SCALE);
+            JournalTheme.tag(g, bx, headCenter - 5, tagBadgeWidth, 10, JournalTheme.ADJUSTED);
+            clippedScaled(g, tagBadge, bx + 3, headCenter - 3, tagBadgeWidth - 5, JournalTheme.ADJUSTED, BADGE_TEXT_SCALE);
         }
         JournalTheme.value(g, font(), status, rightEdge, headCenter - 4,
-                value.tag() ? TAG_COLOR : value.known() ? JournalTheme.TEXT_GOOD : JournalTheme.TEXT_FAINT);
+                value.tag() ? JournalTheme.ADJUSTED : value.known() ? JournalTheme.TEXT_GOOD : JournalTheme.TEXT_FAINT);
         // Kind/type and source (mod for items, merged tag ids for tags) sit under the icon.
         clipped(g, kindAndTypes(value), cx, cursor + DETAIL_SLOT + 5, available - tagToggleWidth(value), JournalTheme.TEXT_DIM);
         if (value.tag()) {
@@ -592,9 +576,9 @@ public final class IngredientsPage extends BasePage {
         for (ResourceLocation meal : sortedMeals(value)) {
             boolean known = ClientJournalState.isDiscovered(meal);
             boolean hit = inside(mx, my, cx, cursor, available, DISH_ROW_HEIGHT) && b.contains(mx, my) && !sorts.isOpen();
-            if (hit) g.fill(cx - 2, cursor, rightEdge + 2, cursor + DISH_ROW_HEIGHT, 0x21FFE9C7);
+            if (hit) JournalTheme.hoverRow(g, cx - 2, cursor, rightEdge - cx + 4, DISH_ROW_HEIGHT);
             int rowCenter = cursor + DISH_ROW_HEIGHT / 2;
-            int iconBg = hit ? blend(DETAIL_BG, 0xFFFFE9C7, 0x21 / 255.0F) : DETAIL_BG;
+            int iconBg = hit ? JournalTheme.over(JournalTheme.WELL, JournalTheme.hover(0x16)) : JournalTheme.WELL;
             icon(g, meal, cx, rowCenter - DISH_ICON / 2, DISH_ICON, known, iconBg);
             // Dish rows use the small tier so the names sit in proportion to the icons.
             Component unknown = tr("cuisinejournal.ingredients.dish_unknown");
@@ -629,12 +613,12 @@ public final class IngredientsPage extends BasePage {
         g.disableScissor();
         if (maxDetailScroll() > 0) {
             Box thumb = detailThumb();
-            g.fill(b.x() + b.width() - 4, b.y() + 1, b.x() + b.width() - 1, b.y() + b.height() - 1, 0x38000000);
-            g.fill(thumb.x(), thumb.y(), thumb.x() + thumb.width(), thumb.y() + thumb.height(), JournalTheme.TEXT_FAINT);
+            JournalTheme.scrollbar(g, b.x() + b.width() - 4, b.y() + 2, 3, b.height() - 4, thumb.y(), thumb.height(), draggingDetail);
         }
         if (detailPopup) {
-            g.fill(b.x() + b.width() - 13, b.y() + 1, b.x() + b.width() - 1, b.y() + 13, JournalTheme.PANEL_TOP);
-            g.drawString(font(), "x", b.x() + b.width() - 10, b.y() + 3, JournalTheme.TEXT_DIM, false);
+            boolean closeHover = inside(mx, my, b.x() + b.width() - 13, b.y(), 13, 13);
+            JournalTheme.iconButton(g, b.x() + b.width() - 13, b.y() + 1, 12, 12, closeHover, false);
+            g.drawString(font(), "x", b.x() + b.width() - 10, b.y() + 3, closeHover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
         }
     }
 
@@ -671,7 +655,7 @@ public final class IngredientsPage extends BasePage {
             g.pose().pushPose();
             g.pose().translate(bx + MEMBER_CELL / 2F, by + MEMBER_CELL / 2F, t > 0F ? 50 : 0);
             g.pose().scale(grow, grow, 1F);
-            icon(g, member, -8, -8, 16, memberKnown, DETAIL_BG);
+            icon(g, member, -8, -8, 16, memberKnown, JournalTheme.WELL);
             g.pose().popPose();
             // Names stay visible so players know what to collect; undiscovered is shown by the dim icon.
             if (hover) tooltip(JournalText.nameOf(member));
@@ -688,7 +672,7 @@ public final class IngredientsPage extends BasePage {
             String arrow = membersOpen ? " ▴" : " ▾";
             membersToggle = new Box(cx, cursor, available, MEMBERS_BAR_H);
             boolean over = membersToggle.contains(mx, my) && detail.contains(mx, my) && !sorts.isOpen();
-            g.fill(cx, cursor, cx + available, cursor + MEMBERS_BAR_H, over ? 0x21FFE9C7 : 0x26000000);
+            JournalTheme.rounded(g, cx, cursor, available, MEMBERS_BAR_H, over ? JournalTheme.hover(0x21) : JournalTheme.shade(0x26));
             int w = font().width(label) + font().width(arrow);
             int tx = cx + (available - w) / 2;
             int color = over ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
@@ -728,10 +712,10 @@ public final class IngredientsPage extends BasePage {
                 int nameMax = belongsNameMax(key, available), countW = scaledWidth(meals, SMALL_TEXT_SCALE);
                 int w = Math.min(font().width(label), nameMax) + 4 + countW + 6;
                 boolean hover = inside(mx, my, bx, y, w, BELONGS_CHIP_H) && detail.contains(mx, my) && !sorts.isOpen();
-                g.fill(bx, y, bx + w, y + BELONGS_CHIP_H, (TAG_COLOR & 0x00FFFFFF) | (hover ? 0x33000000 : 0x14000000));
-                JournalTheme.border(g, bx, y, w, BELONGS_CHIP_H, (TAG_COLOR & 0x00FFFFFF) | (hover ? 0xD9000000 : 0x73000000));
+                JournalTheme.box(g, bx, y, w, BELONGS_CHIP_H, JournalTheme.withAlpha(JournalTheme.ADJUSTED, hover ? 0x33 : 0x14),
+                        JournalTheme.withAlpha(JournalTheme.ADJUSTED, hover ? 0xD9 : 0x73));
                 // A chip can never outgrow the column: the name is cut first, never the row.
-                clipped(g, label, bx + 4, y + 3, nameMax, hover ? JournalTheme.TEXT : TAG_COLOR);
+                clipped(g, label, bx + 4, y + 3, nameMax, hover ? JournalTheme.TEXT : JournalTheme.ADJUSTED);
                 g.drawString(font(), meals, bx + w - 4 - countW, y + 4,
                         hover ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT, false);
                 if (tag != null) entryHits.add(new EntryHit(new Box(bx, y, w, BELONGS_CHIP_H), key));
@@ -746,7 +730,7 @@ public final class IngredientsPage extends BasePage {
             int barY = bottom + 1;
             tagsToggle = new Box(cx, barY, available, BELONGS_BAR_H);
             boolean over = tagsToggle.contains(mx, my) && detail.contains(mx, my) && !sorts.isOpen();
-            g.fill(cx, barY, cx + available, barY + BELONGS_BAR_H, over ? 0x21FFE9C7 : 0x26000000);
+            JournalTheme.rounded(g, cx, barY, available, BELONGS_BAR_H, over ? JournalTheme.hover(0x21) : JournalTheme.shade(0x26));
             Component label = tagsOpen ? tr("cuisinejournal.ingredients.tag_collapse")
                     : tr("cuisinejournal.ingredients.tag_expand", value.tagIds().size());
             String arrow = tagsOpen ? " ▴" : " ▾";
@@ -884,8 +868,7 @@ public final class IngredientsPage extends BasePage {
         if (!layoutCanEdit) return;
         int px = searchBox.x() + searchBox.width() + 4, py = searchBox.y() + 1;
         boolean hover = inside(mx, my, px, py, PENCIL, PENCIL);
-        g.fill(px, py, px + PENCIL, py + PENCIL, flavorEditing ? 0x40E8A93C : hover ? 0xFF2A2018 : 0xFF1B140E);
-        JournalTheme.border(g, px, py, PENCIL, PENCIL, flavorEditing ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER);
+        JournalTheme.iconButton(g, px, py, PENCIL, PENCIL, hover, flavorEditing);
         String[] shape = {".....##", "....#.#", "...##..", "..###..", ".###...", ".##....", "#......"};
         int color = flavorEditing ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
         for (int row = 0; row < 7; row++) for (int col = 0; col < 7; col++)
@@ -897,12 +880,12 @@ public final class IngredientsPage extends BasePage {
         // and the font's trailing pixel is left out when centring horizontally.
         int lw = font().width(library) + 9, lx = searchBox.x() - 4 - lw, ly = searchBox.y(), lh = searchBox.height();
         boolean libHover = inside(mx, my, lx, ly, lw, lh);
-        g.fill(lx, ly, lx + lw, ly + lh, libHover ? 0xFF2A2018 : 0xFF1B140E);
-        JournalTheme.border(g, lx, ly, lw, lh, libHover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER);
+        JournalTheme.button(g, lx, ly, lw, lh, JournalTheme.Button.NORMAL, libHover, false, true);
         g.drawString(font(), library, lx + (lw - font().width(library) + 1) / 2, ly + (lh - 7) / 2,
                 libHover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
         Component mode = editLabel();
-        g.drawString(font(), mode, lx - 6 - font().width(mode), ly + (lh - 7) / 2, JournalTheme.TEXT_ACCENT, false);
+        int modeX = Math.max(x, lx - 6 - font().width(mode));
+        clipped(g, mode, modeX, ly + (lh - 7) / 2, lx - 6 - modeX, JournalTheme.TEXT_ACCENT);
     }
 
     private boolean headerClick(double mx, double my) {
@@ -954,10 +937,7 @@ public final class IngredientsPage extends BasePage {
         if (edit) {
             boolean on = info.source();
             boolean hover = inside(mx, my, cx, cursor, available, 11) && detail.contains(mx, my);
-            g.fill(cx, cursor + 2, cx + 14, cursor + 9, on ? 0x66E8A93C : 0xFF120D09);
-            JournalTheme.border(g, cx, cursor + 2, 14, 7, on ? JournalTheme.TEXT_ACCENT : 0xFF3A2C1F);
-            int knob = on ? cx + 8 : cx + 1;
-            g.fill(knob, cursor + 3, knob + 5, cursor + 8, on ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_FAINT);
+            JournalTheme.toggle(g, cx, cursor + 2, 14, 7, on, hover);
             clippedScaled(g, tr("cuisinejournal.flavor.as_source"), cx + 18, cursor + 2, available - 18,
                     hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, SMALL_TEXT_SCALE);
             addFlavorHit(cx, cursor, available, 11, () -> send(Packets.FlavorEditRequest.Action.BIND, value, !on, info.flavors()));
@@ -995,7 +975,7 @@ public final class IngredientsPage extends BasePage {
         }
         if (edit) {
             boolean hover = inside(mx, my, cx, cursor + 1, available, 12) && detail.contains(mx, my);
-            int dash = hover ? JournalTheme.TEXT_ACCENT : 0xFF4A3A2A;
+            int dash = hover ? JournalTheme.TEXT_ACCENT : JournalTheme.LINE_STRONG;
             for (int i = cx; i < right; i += 4) { g.fill(i, cursor + 1, Math.min(i + 2, right), cursor + 2, dash); g.fill(i, cursor + 12, Math.min(i + 2, right), cursor + 13, dash); }
             g.fill(cx, cursor + 1, cx + 1, cursor + 13, dash); g.fill(right - 1, cursor + 1, right, cursor + 13, dash);
             clippedScaled(g, tr("cuisinejournal.flavor.add"), cx + 5, cursor + 4, available - 10,
@@ -1029,8 +1009,8 @@ public final class IngredientsPage extends BasePage {
         boolean overRemove = removeW > 0 && inside(mx, my, right - 8, cursor, 8, FLAVOR_ROW);
         boolean hover = inside(mx, my, cx - 2, cursor, available + 4, FLAVOR_ROW) && detail.contains(mx, my)
                 && !sorts.isOpen() && !overRemove;
-        if (open) g.fill(cx - 2, cursor, right + 2, cursor + FLAVOR_ROW, 0x1AE8A93C);
-        else if (hover) g.fill(cx - 2, cursor, right + 2, cursor + FLAVOR_ROW, 0x12FFE9C7);
+        if (open) JournalTheme.rounded(g, cx - 2, cursor, available + 4, FLAVOR_ROW, JournalTheme.accent(0x1A));
+        else if (hover) JournalTheme.rounded(g, cx - 2, cursor, available + 4, FLAVOR_ROW, JournalTheme.hover(0x12));
         if (entry != null) FlavorUi.icon(g, entry.preset(), cx, cursor, 12); else FlavorUi.leaf(g, cx, cursor, 12);
         boolean disabled = entry != null && !entry.preset().enabled();
         int nameColor = entry == null ? JournalTheme.DANGER : disabled || dimmed ? JournalTheme.TEXT_FAINT
@@ -1065,8 +1045,8 @@ public final class IngredientsPage extends BasePage {
         boolean rule = stages.size() > 1;
         if (rule) height += 9;
         height += 2;
-        g.fill(cx, top, right, top + height, 0x40000000);
-        g.fill(cx, top, cx + 1, top + height, 0x99E8A93C);
+        JournalTheme.rounded(g, cx, top, right - cx, height, JournalTheme.shade(0x40));
+        g.fill(cx, top + 1, cx + 1, top + height - 1, JournalTheme.accent(0x99));
         int ty = top + 3;
         for (int i = 0; i < stages.size(); i++) {
             clippedScaled(g, Component.literal(threshold + stages.get(i).minStars()), cx + 5, ty, labelW,
@@ -1104,22 +1084,21 @@ public final class IngredientsPage extends BasePage {
         int effectCount = ready ? (int) preview.effects().stream().filter(BuiltInRegistries.MOB_EFFECT::containsKey).count() : 0;
         int lines = ready ? (preview.values() ? 3 : 0) + effectCount + (visibleFlavors ? 0 : 1) : 1;
         int boxH = 16 + lines * 10 + 3;
-        g.fill(cx, top, cx + available, top + boxH, 0xFF0E0A07);
-        JournalTheme.border(g, cx, top, available, boxH, 0xFF2E2318);
+        JournalTheme.box(g, cx, top, available, boxH, JournalTheme.INSET, JournalTheme.LINE);
         int lx = cx + 4, ly = top + 3;
         clippedScaled(g, tr("cuisinejournal.flavor.preview"), lx, ly + 1, 30, JournalTheme.TEXT_DIM, SMALL_TEXT_SCALE);
         lx += scaledWidth(tr("cuisinejournal.flavor.preview"), SMALL_TEXT_SCALE) + 4;
         Component dishName = Component.literal("‹ ").append(JournalText.nameOf(dish)).append(" ›");
         int dw = Math.min(scaledWidth(dishName, SMALL_TEXT_SCALE) + 4, available - (lx - cx) - (rated ? 30 : 6));
         boolean dishHover = inside(mx, my, lx, ly - 1, dw, 10) && detail.contains(mx, my);
-        g.fill(lx, ly - 1, lx + dw, ly + 9, dishHover ? 0xFF2A2018 : 0xFF1B140E);
+        JournalTheme.rounded(g, lx, ly - 1, dw, 10, dishHover ? JournalTheme.SURFACE_HIGH : JournalTheme.SURFACE);
         clippedScaled(g, dishName, lx + 2, ly + 1, dw - 4, JournalTheme.TEXT, SMALL_TEXT_SCALE);
         addFlavorHit(lx, ly - 1, dw, 10, () -> previewIndex++);
         if (rated) {
             Component stars = Component.literal("★" + previewStars);
             int sw = scaledWidth(stars, SMALL_TEXT_SCALE) + 6, sx = cx + available - 4 - sw;
             boolean starHover = inside(mx, my, sx, ly - 1, sw, 10) && detail.contains(mx, my);
-            g.fill(sx, ly - 1, sx + sw, ly + 9, starHover ? 0xFF2A2018 : 0xFF1B140E);
+            JournalTheme.rounded(g, sx, ly - 1, sw, 10, starHover ? JournalTheme.SURFACE_HIGH : JournalTheme.SURFACE);
             clippedScaled(g, stars, sx + 3, ly + 1, sw - 4, JournalTheme.TEXT_ACCENT, SMALL_TEXT_SCALE);
             addFlavorHit(sx, ly - 1, sw, 10, () -> previewStars = (previewStars + 1) % 6);
         }
@@ -1427,7 +1406,7 @@ public final class IngredientsPage extends BasePage {
                     if (row == 0 || row == 7 || col == 0 || col == 7
                             || shape[row - 1].charAt(col) == '.' || shape[row + 1].charAt(col) == '.'
                             || shape[row].charAt(col - 1) == '.' || shape[row].charAt(col + 1) == '.')
-                        g.fill(px + col, sy + row, px + col + 1, sy + row + 1, 0xFF8A6F45);
+                        g.fill(px + col, sy + row, px + col + 1, sy + row + 1, JournalTheme.ACCENT_MUTED);
                 }
             }
         }
@@ -1524,12 +1503,6 @@ public final class IngredientsPage extends BasePage {
         if (font().width(value) <= maximum) return value;
         return font().plainSubstrByWidth(value, Math.max(0, maximum - font().width("…"))) + "…";
     }
-    private static int blend(int a, int b, float t) {
-        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
-        int gr = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
-        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
-        return 0xFF000000 | r << 16 | gr << 8 | bl;
-    }
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return new Box(x, y, Math.max(0, w), Math.max(0, h)).contains(mx, my);
     }
@@ -1539,7 +1512,6 @@ public final class IngredientsPage extends BasePage {
 
     @Override public boolean mouseClicked(double mx, double my, int button) {
         if (modalOpen()) { modal.mouseClicked(mx, my, button); return true; }
-        if (button == 0 && headerClick(mx, my)) return true;
         if (flavorEditing && translations != null && translations.isOpen()) {
             if (button == 0) translations.mouseClicked(font(), mx, my);
             else translations.close();
@@ -1555,6 +1527,7 @@ public final class IngredientsPage extends BasePage {
             detailPopup = false; return true;
         }
         if (!detailPopup) {
+            if (button == 0 && headerClick(mx, my)) return true;
             if (flavorEditing && button == 0 && translations.mouseClicked(font(), mx, my)) { sorts.close(); return true; }
             if (JournalSearchField.click(localSearch, mx, my, button, searchBox.x(), searchBox.y(),
                     searchBox.width(), searchBox.height())) return true;
@@ -1574,7 +1547,7 @@ public final class IngredientsPage extends BasePage {
             }
             if (clicked != null) return true;
         }
-        if (selected() != null && detail.contains(mx, my)) {
+        if ((width >= 340 || detailPopup) && selected() != null && detail.contains(mx, my)) {
             for (FlavorHit hit : flavorHits) if (hit.box().contains(mx, my)) {
                 if (button == 0) { CuisineUiSoundCompat.click(); hit.action().run(); }
                 return true;
@@ -1654,7 +1627,7 @@ public final class IngredientsPage extends BasePage {
     @Override public boolean mouseReleased(double mx, double my, int button) {
         if (modalOpen()) return modal.mouseReleased(mx, my, button);
         if (button == 0 && draggingDetail) { draggingDetail = false; return true; }
-        return list.mouseReleased(button);
+        return detailPopup || list.mouseReleased(button);
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
         if (modalOpen()) { modal.keyPressed(key, scan, modifiers); return true; }
@@ -1665,6 +1638,7 @@ public final class IngredientsPage extends BasePage {
             if (textInputFocused()) { localSearch.setFocused(false); return true; }
             if (flavorEditing) { flavorEditing = false; resetTranslationFilter(); onLayout(); rebuild(true); CuisineUiSoundCompat.toggle(false); return true; }
         }
+        if (blocksInput()) return true;
         if (textInputFocused()) {
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_TAB) localSearch.setFocused(false);
             else super.keyPressed(key, scan, modifiers);
@@ -1676,11 +1650,11 @@ public final class IngredientsPage extends BasePage {
             || flavorEditing && translations != null && translations.isOpen() || detailPopup; }
     @Override public boolean charTyped(char c, int modifiers) {
         if (modalOpen()) { modal.charTyped(c, modifiers); return true; }
-        return super.charTyped(c, modifiers);
+        return blocksInput() || super.charTyped(c, modifiers);
     }
     @Override public boolean textInputFocused() {
         if (modalOpen()) return modal.textInputFocused();
-        return super.textInputFocused();
+        return !blocksInput() && super.textInputFocused();
     }
     @Override public void tick() {
         super.tick();

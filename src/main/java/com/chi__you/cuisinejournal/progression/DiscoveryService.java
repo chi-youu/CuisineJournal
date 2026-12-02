@@ -19,6 +19,7 @@ public final class DiscoveryService {
 
     public static boolean accepts(ServerConfig.Discovery config, Trigger trigger) {
         return config.mode == ConfigEnums.DiscoveryMode.ALWAYS_VISIBLE
+                || config.mode == ConfigEnums.DiscoveryMode.COOK_OR_EAT && trigger != Trigger.OBTAINED
                 || trigger == Trigger.OBTAINED && (config.discoverOnObtain || config.mode == ConfigEnums.DiscoveryMode.OBTAIN_OUTPUT)
                 || trigger == Trigger.PREPARED && config.mode == ConfigEnums.DiscoveryMode.COOK_RECIPE
                 || trigger == Trigger.EATEN && config.mode == ConfigEnums.DiscoveryMode.EAT_OUTPUT;

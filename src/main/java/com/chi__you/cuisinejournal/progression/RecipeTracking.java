@@ -9,8 +9,13 @@ public final class RecipeTracking {
     public record Need(List<ResourceLocation> alternatives,int count) {
         public Need { alternatives=List.copyOf(alternatives);if(count<1)throw new IllegalArgumentException("Invalid requirement"); }
     }
-    public static int batches(int target,int output) { return (target+Math.max(1,output)-1)/Math.max(1,output); }
+    public static int batches(int target,int output) { return target <= 0 ? 0 : 1 + (target - 1) / Math.max(1, output); }
     public static int[] allocate(List<Need> needs,Map<ResourceLocation,Integer> inventory) {
+        return allocateAndConsume(needs, new HashMap<>(inventory));
+    }
+
+    /** Reserve this recipe's ingredients before allocating supplies to its subrecipes. */
+    public static int[] allocateAndConsume(List<Need> needs, Map<ResourceLocation,Integer> inventory) {
         List<ResourceLocation> items=inventory.keySet().stream().filter(k->inventory.get(k)>0).sorted().toList();
         int slots=needs.size(),source=0,itemStart=1,slotStart=itemStart+items.size(),sink=slotStart+slots,size=sink+1;
         int[][] residual=new int[size][size];
@@ -32,6 +37,11 @@ public final class RecipeTracking {
         }
         int[] supplied=new int[slots];
         for(int j=0;j<slots;j++)supplied[j]=needs.get(j).count()-residual[slotStart+j][sink];
+        for (int i = 0; i < items.size(); i++) {
+            var item = items.get(i);
+            int used = residual[itemStart + i][source];
+            if (used > 0) inventory.put(item, inventory.get(item) - used);
+        }
         return supplied;
     }
 }

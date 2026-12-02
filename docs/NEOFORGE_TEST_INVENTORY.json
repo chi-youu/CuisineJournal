@@ -1,5 +1,23 @@
 [
   {
+    "task": "verifyTrackingTreeServer",
+    "mainClass": "com.chi__you.cuisinejournal.network.TrackingTreeServerTest",
+    "status": "required-core",
+    "reason": "Verify the production acquisition index, packet round trips and path validation."
+  },
+  {
+    "task": "verifyTrackingTreeView",
+    "mainClass": "com.chi__you.cuisinejournal.client.journal.TrackingTreeViewTest",
+    "status": "required-core",
+    "reason": "Check shared tracking tree state, inventory allocation, depth and reply handling."
+  },
+  {
+    "task": "verifyHudLayoutGeometry",
+    "mainClass": "com.chi__you.cuisinejournal.client.hud.HudLayoutGeometryTest",
+    "status": "required-core",
+    "reason": "Check HUD bounds, anchor inversion, independent reset and row scaling."
+  },
+  {
     "task": "verifyFoodMath",
     "mainClass": "com.chi__you.cuisinejournal.food.CuisineFoodMathTest",
     "status": "required-core",
@@ -276,17 +294,16 @@
     "runner": "neoforge-junit"
   },
   {
-    "task": "verifyCookingSkills",
-    "mainClass": "com.chi__you.cuisinejournal.skills.CookingSkillsTest",
+    "task": "verifyBuiltinSkills",
+    "mainClass": "com.chi__you.cuisinejournal.skills.SkillEngineTest",
     "status": "required-core",
-    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient.",
-    "runner": "neoforge-junit"
+    "reason": "The built-in skills engine must retain its gameplay and profile regressions without an external skills mod."
   },
   {
-    "task": "verifySkillsApiContracts",
-    "mainClass": "com.chi__you.cuisinejournal.skills.SkillsApiContractTest",
+    "task": "verifyVanillaNutritionHooks",
+    "mainClass": "com.chi__you.cuisinejournal.skills.VanillaNutritionHooksTest",
     "status": "required-core",
-    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
+    "reason": "Nutrition hook and host-compatibility bytecode regressions remain required."
   },
   {
     "task": "verifyJournalFeatures",
@@ -389,12 +406,6 @@
   {
     "task": "verifyUnificationContent",
     "mainClass": "com.chi__you.cuisinejournal.compat.UnificationContentTest",
-    "status": "required-core",
-    "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
-  },
-  {
-    "task": "verifyScreenReturnSession",
-    "mainClass": "com.chi__you.cuisinejournal.client.journal.ScreenReturnSessionTest",
     "status": "required-core",
     "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
   },
@@ -541,14 +552,5 @@
     "mainClass": "com.chi__you.cuisinejournal.tracking.CookingContextTest",
     "status": "required-core",
     "reason": "Must migrate existing behavioral assertions; compile success alone is insufficient."
-  },
-  {
-    "task": "verifyLegacyCookingSkills",
-    "status": "replaced-platform",
-    "reason": "Obsolete Forge 0.18.3 fixture replaced by actual NeoForge 0.19.2 parser/production API tests.",
-    "replacement": [
-      "verifyCookingSkills",
-      "verifySkillsApiContracts"
-    ]
   }
 ]

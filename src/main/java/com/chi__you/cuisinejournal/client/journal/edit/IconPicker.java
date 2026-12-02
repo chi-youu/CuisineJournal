@@ -115,8 +115,7 @@ public final class IconPicker {
 
     public void render(GuiGraphics g, int mouseX, int mouseY) {
         // Preview of the current choice, then the search box on the same 18px line.
-        g.fill(x, y, x + 18, y + 18, 0xFF0A0705);
-        JournalTheme.border(g, x, y, 18, 18, JournalTheme.PANEL_BORDER);
+        JournalTheme.box(g, x, y, 18, 18, JournalTheme.INSET, JournalTheme.LINE_STRONG);
         if (selectedEffect() != null) FlavorUi.effectIcon(g, BuiltInRegistries.MOB_EFFECT.get(com.chi__you.cuisinejournal.food.CuisineEffectIds.resolve(selectedEffect())), x + 1, y + 1, 16);
         else if (selectedIcon() != null && BuiltInRegistries.ITEM.get(selectedIcon()) != Items.AIR)
             g.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(selectedIcon())), x + 1, y + 1);
@@ -141,18 +140,17 @@ public final class IconPicker {
             boolean hover = mouseX >= px && mouseX < px + CELL && mouseY >= py && mouseY < py + CELL;
             if (hover) hovered = entry;
             boolean chosen = !emptySelection && entry.id().equals(selected) && entry.effect() == selectedEffect;
-            g.fill(px, py, px + CELL, py + CELL, hover ? JournalTheme.CARD_HOVER : JournalTheme.CARD);
-            JournalTheme.border(g, px, py, CELL, CELL, chosen ? JournalTheme.TEXT_ACCENT
-                    : entry.effect() ? 0xFF4A3A2A : JournalTheme.PANEL_BORDER);
+            JournalTheme.box(g, px, py, CELL, CELL, chosen ? JournalTheme.accent(0x2A) : hover ? JournalTheme.CARD_HOVER : JournalTheme.CARD,
+                    chosen ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.LINE_HOVER
+                    : entry.effect() ? JournalTheme.LINE_STRONG : JournalTheme.LINE);
             if (entry.effect()) FlavorUi.effectIcon(g, BuiltInRegistries.MOB_EFFECT.get(entry.id()), px + 2, py + 2, 16);
             else g.renderItem(entry.stack(), px + 2, py + 2);
         }
         if (rows > maxRows) {
-            int barX = x + width - 1;
-            g.fill(barX, gridY, barX + 1, gridY + gridHeight(), JournalTheme.BAR_TRACK);
+            int barX = x + width - 2;
             int thumb = Math.max(6, gridHeight() * maxRows / Math.max(1, rows));
             int top = gridY + (gridHeight() - thumb) * scroll / Math.max(1, maxScroll);
-            g.fill(barX, top, barX + 1, top + thumb, JournalTheme.TEXT_DIM);
+            JournalTheme.scrollbar(g, barX, gridY, 2, gridHeight(), top, thumb, false);
         }
         if (hovered != null) {
             g.pose().pushPose(); g.pose().translate(0, 0, 300);

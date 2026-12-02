@@ -15,14 +15,8 @@ JDK 21，JAVA_HOME指向该JDK；Gradle Wrapper 9.2.1，ModDevGradle 2.0.148，N
 Linux/macOS：`bash ./gradlew build`。用户缓存目录遵循 GRADLE_USER_HOME。
 源码编译编码保持UTF-8；本机中文路径的Java参数文件编码处理见下文。
 
-本工作区两个版本各自已有项目缓存；在目标工程根目录运行下列命令可复用它。先将 `JAVA_HOME` 指向本版 JDK。
-
-```powershell
-$env:GRADLE_USER_HOME = Join-Path $PWD '.gradle-user'
-.\gradlew.bat --offline verifyProfileStorage
-```
-
-新机器首次构建时移除 `--offline`，以正常 HTTPS 下载 Wrapper 以及该任务的依赖。Wrapper 分发和 Maven 工件是两份缓存：已有依赖但缺少 Wrapper 时，离线启动仍会尝试下载 Gradle。如果报 `PKIX path building failed`，先确认构建实际使用的 JDK（`./gradlew --version`）和代理；若网络要求使用组织的 CA，请从管理员确认指纹后为这次构建配置信任库。下载超时与证书不受信是不同故障，不要关闭证书验证。
+项目级 `.gradle-user/` 缓存 Gradle 分发与仓库依赖。旧缓存可能仍保留历史下载的工件，但不会成为当前构建输入。常规 `build` 不读取游戏实例的 `mods` 目录，也不需要外部技能模组。
+`verifyNeoHostContracts` 与 `auditPortHostContracts` 仅在显式提供 `-PneoHostMods=<mods目录>` 后读取宿主 JAR，并按 `gradle/neo-hosts.sha256` 校验清单中的文件。默认 `build` 不需要此宿主目录。
 
 ## 编译依赖
 
@@ -31,24 +25,20 @@ Modrinth Maven 坐标使用不可变版本 ID：
 | 项目 | 版本 | 坐标 | 用途 |
 | --- | --- | --- | --- |
 | JEI | 19.69.0.457，1.21.1 | maven.modrinth:u6dRKJwZ:rsnYBmN3 | 可选API，compileOnly |
-| Pufferfish's Skills | 0.19.2，1.21 NeoForge | maven.modrinth:hqQqvaa4:8tfcI2wU | 必需技能API，不嵌入产物 |
 | JEED | 1.21目标发布ID 3dTukOBl | maven.modrinth:EO27GKs1:3dTukOBl | 可选API，compileOnly |
 
-依赖从发布者下载，不提交或嵌套第三方 JAR。Skills 为自定义许可，JEED 保留所有权利，
-JEI 为 MIT。编译使用不等于获得任意打包许可。
+依赖从发布者下载，不提交或嵌套第三方 JAR。JEED 保留所有权利，JEI 为 MIT。编译使用不等于获得任意打包许可。
 
 Youkai适配使用可选类名/反射，不直接引用宿主编译类型；已移除无必要的整份模组编译依赖。
 其运行支持仍保留，宿主专项检查仍可通过已有实例目录执行。
 
-Skills运行范围为`[0.19.2,0.20)`；本分支不再加载1.20 Forge旧版Skills做双版本回归。
-检查目标0.19.2生产API，以及已迁移的双树解析、路线互斥、点数/退款与存取行为。
-这些自动检查不等于整合包实机已验收；Skills客户端与服务端还须彼此匹配，整合包技能桥等附属也须满足其自身版本要求。
+技能系统由百味纪内置。`verifyBuiltinSkills` 运行 `SkillEngineTest`，覆盖双模式点数、升级、重置、属性加成与等级被动，不读取外部技能 JAR或宿主缓存。
+客户端与服务端仍须使用匹配版本的百味纪。这些自动检查不等于整合包实机已验收。
 
 ## 测试边界
 
-build运行gradle/neoforge-verification.gradle登记的回归及NeoForge JUnit；独立产物由gradle/interaction-artifacts.gradle生成并核类隔离。
-gradle/verification.gradle仅为旧入口历史参考，不在本分支直接执行。纯Java/ASM检查不启动游戏；平台JUnit不等同客户端或专服玩法验收。
-普通 `build` 不需要实例目录：运行本地 JavaExec、未筛选的 NeoForge JUnit 和双产物隔离检查。验收时不要设置 `-PportTestClasses`。
+build运行`gradle/neoforge-verification.gradle`登记的回归任务与NeoForge JUnit，其中包含内置技能引擎测试及保留的营养钩子回归。独立产物由`gradle/interaction-artifacts.gradle`生成并检查类隔离、元数据和包内容。
+普通 `build` 不需要实例目录。验收时不要设置 `-PportTestClasses`，以执行完整回归及产物检查。
 
 真包专项通过 Gradle 属性指定只读 mods 目录（相对路径从工程根解析）：
 
@@ -63,7 +53,6 @@ gradle/verification.gradle仅为旧入口历史参考，不在本分支直接执
 
 可选宿主注入有契约预检，方法或调用点漂移时会明确警告并跳过对应适配，不意味着该版本完整支持。
 另有通用共享目标冲突检查，识别第三方Overwrite与争用指令的Redirect后整组避让；原版/Forge和必需注入不降级。verifyOptionalMixinConflicts核所用Mixin库准备顺序与目标映射契约；CUISINEJOURNAL_CONFLICT_MODS可给实际冲突实例mods目录，读取直接及内嵌JAR作回归，不改实例或启动游戏。
-CUISINEJOURNAL_LEGACY_MODS可给旧代宿主目录，核预期降级；新版检查不应因容错而被静默跳过。
 涉及注入/专服隔离的新改动必须再编译及启动验证，不能以源码语法检查代替。
 
 ## 干净副本
@@ -81,7 +70,7 @@ cd build/repository-preparation/clean-source
 这用于核对复制范围，不代表本NeoForge分支已完成无本机路径依赖的干净副本验证。首次下载验证另设全新GRADLE_USER_HOME；
 复用已有依赖缓存的结果不能称为首次下载验证。不要默认关闭 TLS 校验，也不要提交代理密码或私钥。
 
-产物在build/libs/，主模组cuisinejournal-0.1.0.jar必需Skills、Lychee可选；独立food-interaction-recipes-0.1.0.jar必需Lychee而不依赖Skills。
+产物在 `build/libs/`，主模组 `cuisinejournal-<mod_version>.jar` 无额外技能模组前置，Lychee 可选。独立 `food-interaction-recipes-<food_interaction_recipes_version>.jar` 需要 Lychee，不依赖百味纪或外部技能模组。两个版本号分别取自 `gradle.properties`。
 主模组已带展示时不必再双装；当前两产物同装有限范围证据见迁移表。
 源码不含成品JAR；构建不自动部署PCL、移动标签或发布。
 

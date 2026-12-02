@@ -9,6 +9,7 @@ import com.chi__you.cuisinejournal.client.journal.FoodDetailPanel;
 import com.chi__you.cuisinejournal.client.journal.JournalDropdown;
 import com.chi__you.cuisinejournal.client.journal.JournalSearchField;
 import com.chi__you.cuisinejournal.client.journal.CreativeFoodOrder;
+import com.chi__you.cuisinejournal.client.journal.DishSort;
 import com.chi__you.cuisinejournal.client.compat.CuisineUiSoundCompat;
 import com.chi__you.cuisinejournal.client.journal.edit.SchemeModal;
 import com.chi__you.cuisinejournal.client.journal.edit.*;
@@ -42,10 +43,9 @@ import java.util.Locale;
  */
 public final class CollectionsPage extends BasePage {
     private static final int SEARCH_WIDTH = 92;
-    private int gridSearchX, gridSearchY;
+    private int gridSearchX, gridSearchY, gridSearchWidth;
     private enum Level { ROOT, SUBCATEGORY, GRID }
     private enum Status { ALL, DISCOVERED, UNDISCOVERED }
-    private enum Sort { CREATIVE, PREPARED, NUTRITION_ASC, NUTRITION_DESC, CATEGORY }
     private record Key(ResourceLocation category, ResourceLocation subcategory) { }
     private record Group(Packets.SubcategoryView view, List<ResourceLocation> foods, List<ResourceLocation> ratedFoods,
                          long prepared, int discovered) {
@@ -98,7 +98,7 @@ public final class CollectionsPage extends BasePage {
     private EditBox search;
     private JournalDropdown<ResourceLocation> dimensions;
     private JournalDropdown<Status> statuses;
-    private JournalDropdown<Sort> sorts;
+    private JournalDropdown<DishSort.Key> sorts;
     private int toolY, toolHeight, bodyY, detailX, detailWidth, bodyHeight;
     private boolean wide, detailPopup;
     private boolean editing;
@@ -134,7 +134,7 @@ public final class CollectionsPage extends BasePage {
         String query = "";
         ResourceLocation dimension;
         Status status = Status.ALL;
-        Sort sort = Sort.PREPARED;
+        final DishSort sort = new DishSort();
         int detailScroll, detailMaxScroll;
 
         /** Clears only the selected food; the rest of this subcategory's browse state remains. */
@@ -492,13 +492,11 @@ public final class CollectionsPage extends BasePage {
             Session s = session(); Group group = currentGroup(); if (group == null) return;
             // The all-foods grid sits under the home overview and has no search box of its own.
             toolY = allGrid() ? y + 46 + ROOT_SHIFT : y + 43;
-            toolHeight = width < 340 && !allGrid() ? 34 : 18; bodyY = toolY + toolHeight + 6;
-            bodyHeight = Math.max(0, bottom() - bodyY); wide = width >= 340;
+            wide = width >= 340;
+            if (wide) detailPopup = false;
             detailWidth = wide ? 185 : Math.min(230, width);
-            int gridWidth = wide ? width - detailWidth - 6 : Math.min(width, width < 260 ? 115 : 181);
-            detailX = wide ? x + gridWidth + 6 : x + (width - detailWidth) / 2;
+            detailX = wide ? x + gridWidth() + 6 : x + (width - detailWidth) / 2;
             s.grid.selectionModel(editing ? editState.selected::contains : null);
-            s.grid.bounds(x, bodyY, gridWidth, Math.max(0, bodyHeight - batchHeight()));
             dimensions = new JournalDropdown<>(tr("cuisinejournal.filter.dimension"), s.dimension,
                     value -> { s.dimension = value; filterChanged(); });
             List<JournalDropdown.Option<ResourceLocation>> options = new ArrayList<>();
@@ -512,23 +510,15 @@ public final class CollectionsPage extends BasePage {
             statuses.options(List.of(new JournalDropdown.Option<>(Status.ALL, tr("cuisinejournal.filter.all")),
                     new JournalDropdown.Option<>(Status.DISCOVERED, tr("cuisinejournal.category.discovered")),
                     new JournalDropdown.Option<>(Status.UNDISCOVERED, tr("cuisinejournal.category.undiscovered"))));
-            sorts = new JournalDropdown<>(tr("cuisinejournal.filter.sort"), s.sort,
-                    value -> { s.sort = value; filterChanged(); });
-            List<JournalDropdown.Option<Sort>> sortOptions = new ArrayList<>(List.of(
-                    new JournalDropdown.Option<>(Sort.PREPARED, tr("cuisinejournal.sort.most_cooked")),
-                    new JournalDropdown.Option<>(Sort.CREATIVE, tr("cuisinejournal.sort.creative")),
-                    new JournalDropdown.Option<>(Sort.NUTRITION_ASC, tr("cuisinejournal.sort.nutrition_asc")),
-                    new JournalDropdown.Option<>(Sort.NUTRITION_DESC, tr("cuisinejournal.sort.nutrition_desc"))));
-            if (allGrid()) sortOptions.add(new JournalDropdown.Option<>(Sort.CATEGORY, tr("cuisinejournal.sort.category")));
-            sorts.options(sortOptions);
+            sorts = new JournalDropdown<>(tr("cuisinejournal.filter.sort"), s.sort.key(), value -> {
+                s.sort.select(value);
+                updateSortOptions(s.sort);
+                filterChanged();
+            });
+            updateSortOptions(s.sort);
             if (allGrid()) { layoutTools(); rebuildFoods(group, s); return; }
-            search = new EditBox(font(), right() - SEARCH_WIDTH - 3, toolY + (toolHeight == 18 ? 3 : 18), SEARCH_WIDTH, 12,
-                    tr("cuisinejournal.journal.search"));
-            search.setBordered(false);
+            search = new EditBox(font(), x, toolY, SEARCH_WIDTH, 12, tr("cuisinejournal.journal.search"));
             search.setMaxLength(128);
-            search.setHint(Component.empty());
-            JournalSearchField.bounds(search, right() - SEARCH_WIDTH - 3,
-                    toolY + (toolHeight == 18 ? 3 : 18), SEARCH_WIDTH, 12);
             search.setValue(s.query);
             search.setCursorPosition(cursor);
             search.setHighlightPos(search.getCursorPosition());
@@ -538,35 +528,43 @@ public final class CollectionsPage extends BasePage {
             rebuildFoods(group, s);
         }
     }
+    private void updateSortOptions(DishSort selection) {
+        var options = new ArrayList<JournalDropdown.Option<DishSort.Key>>();
+        for (var option : DishSort.Key.values()) {
+            if (option != DishSort.Key.CATEGORY || allGrid())
+                options.add(new JournalDropdown.Option<>(option, selection.label(option)));
+        }
+        sorts.options(options);
+    }
     private void filterChanged() {
         if (!grid()) return;
         Session s = session(); rebuildFoods(currentGroup(), s); s.grid.scrollToTop(); s.detailScroll = 0;
         layoutTools();
     }
     private void layoutTools() {
-        int dw = dimensions.preferredWidth(font()), sw = statuses.preferredWidth(font()), ow = sorts.preferredWidth(font());
-        int addWidth = editing && !inModCategory() && !allGrid() ? 16 : 0;
-        int searchSpace = allGrid() ? 0 : SEARCH_WIDTH + 10;
-        toolHeight = allGrid() ? 18 : width < 340 || dw + sw + ow + addWidth + 8 > width - searchSpace ? 34 : 18;
-        int budget = width - (toolHeight == 18 ? Math.max(6, searchSpace) : 6) - 8 - addWidth;
-        // Preserve content widths whenever possible, shrink only overflowing labels.
-        int[] widths = { dw, sw, ow };
-        while (widths[0] + widths[1] + widths[2] > budget) {
-            int largest = widths[1] > widths[0] ? 1 : 0;
-            if (widths[2] > widths[largest]) largest = 2;
-            if (widths[largest] <= 24) break;
-            widths[largest]--;
+        int left = x + 3, end = right() - 3;
+        int cx = left + (editing && !inModCategory() && !allGrid() ? 16 : 0);
+        int cy = toolY + 3;
+        for (JournalDropdown<?> filter : List.of(dimensions, statuses, sorts)) {
+            int w = Math.min(filter.preferredWidth(font()), end - left);
+            if (cx > left && cx + w > end) {
+                cx = left;
+                cy += 16;
+            }
+            filter.bounds(cx, cy, w, right(), bottom());
+            cx += w + 4;
         }
-        dimensions.bounds(x + 3 + addWidth, toolY + 3, widths[0], right(), bottom());
-        statuses.bounds(x + 7 + addWidth + widths[0], toolY + 3, widths[1], right(), bottom());
-        sorts.bounds(x + 11 + addWidth + widths[0] + widths[1], toolY + 3, widths[2], right(), bottom());
-        gridSearchX = right() - SEARCH_WIDTH - 3;
-        gridSearchY = toolY + (toolHeight == 18 ? 3 : 18);
-        if (search != null) JournalSearchField.bounds(search, gridSearchX, gridSearchY, SEARCH_WIDTH, 12);
+        if (search != null) {
+            gridSearchWidth = Math.min(SEARCH_WIDTH, end - left);
+            gridSearchX = end - gridSearchWidth;
+            gridSearchY = cx > gridSearchX ? cy + 16 : cy;
+            cy = gridSearchY;
+            JournalSearchField.bounds(search, gridSearchX, gridSearchY, gridSearchWidth, 12);
+        }
+        toolHeight = cy + 15 - toolY;
         bodyY = toolY + toolHeight + 6;
         bodyHeight = Math.max(0, bottom() - bodyY);
-        int gridWidth = wide ? width - detailWidth - 6 : Math.min(width, width < 260 ? 115 : 181);
-        session().grid.bounds(x, bodyY, gridWidth, Math.max(0, bodyHeight - batchHeight()));
+        session().grid.bounds(x, bodyY, gridWidth(), Math.max(0, bodyHeight - batchHeight()));
     }
     private void rebuildFoods(Group group, Session s) {
         if (group == null) return;
@@ -579,41 +577,63 @@ public final class CollectionsPage extends BasePage {
             if (!query.isEmpty() && !foodMatches(food,s.query)) continue;
             visible.add(food);
         }
-        Comparator<ResourceLocation> within = Comparator.comparing(food -> names.get(food).getString(),
-                String.CASE_INSENSITIVE_ORDER);
-        if (s.sort == Sort.CREATIVE) within = creativeOrder.comparator();
-        if (s.sort == Sort.CATEGORY) within = Comparator.<ResourceLocation>comparingInt(food -> {
-            Packets.DishView d = ClientJournalState.dish(food);
-            return d == null ? Integer.MAX_VALUE : categoryIndex.getOrDefault(new Key(d.category(), d.subcategory()), Integer.MAX_VALUE);
-        }).thenComparing(creativeOrder.comparator());
-        if (s.sort == Sort.PREPARED) within = CreativeFoodOrder.preparedComparator(food -> {
-            Packets.RecordView r = ClientJournalState.record(food); return r == null ? 0 : r.prepared();
-        }, creativeOrder.comparator());
-        boolean nutritionSort = s.sort == Sort.NUTRITION_ASC || s.sort == Sort.NUTRITION_DESC;
-        if (nutritionSort) {
-            within = Comparator.comparingInt(food -> ClientJournalState.dish(food).nutrition());
-            within = within.thenComparingDouble(food -> ClientJournalState.dish(food).saturation());
-            if (s.sort == Sort.NUTRITION_DESC) within = within.reversed();
-            within = within.thenComparing(creativeOrder.comparator());
-        }
+        var creative = creativeOrder.comparator();
+        Comparator<ResourceLocation> within = switch (s.sort.key()) {
+            case CREATIVE -> creative;
+            case CATEGORY -> Comparator.<ResourceLocation>comparingInt(food -> {
+                var dish = ClientJournalState.dish(food);
+                return categoryIndex.getOrDefault(new Key(dish.category(), dish.subcategory()), Integer.MAX_VALUE);
+            }).thenComparing(creative);
+            case PREPARED -> CreativeFoodOrder.preparedComparator(food -> {
+                var record = ClientJournalState.record(food);
+                return record == null ? 0 : record.prepared();
+            }, creative);
+            case NUTRITION -> {
+                var nutrition = new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<ResourceLocation>(visible.size());
+                var saturation = new it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap<ResourceLocation>(visible.size());
+                nutrition.defaultReturnValue(-1);
+                for (var food : visible) {
+                    var stack = JournalText.stackOf(food);
+                    if (!JournalText.canConsumeInHand(stack)) continue;
+                    var properties = stack.getFoodProperties(null);
+                    if (!com.chi__you.cuisinejournal.food.CuisineEdibility.isFood(properties)) continue;
+                    nutrition.put(food, properties.nutrition());
+                    saturation.put(food, com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties));
+                }
+                yield s.sort.numericOrder(nutrition::containsKey,
+                        Comparator.<ResourceLocation>comparingInt(nutrition::getInt)
+                                .thenComparingDouble(saturation::getFloat), creative);
+            }
+            case EATING_TIME -> {
+                var ticks = new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<ResourceLocation>(visible.size());
+                for (var food : visible) {
+                    var stack = JournalText.stackOf(food);
+                    if (!JournalText.canConsumeInHand(stack)) continue;
+                    int duration = stack.getUseDuration(Minecraft.getInstance().player);
+                    if (duration > 0) ticks.put(food, duration);
+                }
+                yield s.sort.numericOrder(ticks::containsKey, Comparator.comparingInt(ticks::getInt), creative);
+            }
+        };
         visible.sort(Comparator.<ResourceLocation>comparingInt(food -> editState.addingFoods && !belongsHere(food) ? 1 : 0)
-                .thenComparingInt(food -> s.sort == Sort.CREATIVE || s.sort == Sort.CATEGORY || nutritionSort
-                        || ClientJournalState.isDiscovered(food) ? 0 : 1)
+                .thenComparingInt(food -> s.sort.key() == DishSort.Key.PREPARED && !ClientJournalState.isDiscovered(food) ? 1 : 0)
                 .thenComparing(within).thenComparing(ResourceLocation::toString));
         s.grid.items(visible);
+        if (s.grid.selected() == null) detailPopup = false;
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.mouseX = mouseX; this.mouseY = mouseY;
         int actualX = mouseX, actualY = mouseY;
         if (blocksInput()) { mouseX = -10000; mouseY = -10000; }
+        this.mouseX = mouseX;
+        this.mouseY = mouseY;
         refresh(); breadcrumbs(graphics, mouseX, mouseY);
         if (level != Level.GRID) renderBrowse(graphics, mouseX, mouseY, partialTick);
         if (screen != null) screen.toastBatchOffset(grid() && batchHeight() > 0 ? 22 : 0);
         if (allGrid()) {
             grandOverview(graphics);
-            renderFoodGrid(graphics, mouseX, mouseY, partialTick);
+            renderFoodGrid(graphics, mouseX, mouseY, actualX, actualY, partialTick);
         } else if (level == Level.ROOT) {
             grandOverview(graphics);
             if (roots.items().isEmpty()) renderEmpty(graphics); else {
@@ -643,13 +663,13 @@ public final class CollectionsPage extends BasePage {
             }
         } else {
             summary(graphics, true, mouseX, mouseY);
-            renderFoodGrid(graphics, mouseX, mouseY, partialTick);
+            renderFoodGrid(graphics, mouseX, mouseY, actualX, actualY, partialTick);
         }
         renderEditOverlays(graphics, actualX, actualY, partialTick);
     }
 
     /** Filter bar, food grid, batch bar and detail panel — shared by a subcategory and the all-foods view. */
-    private void renderFoodGrid(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    private void renderFoodGrid(GuiGraphics graphics, int mouseX, int mouseY, int actualMouseX, int actualMouseY, float partialTick) {
         if (dimensions == null || currentGroup() == null) return;
         {
             tools(graphics, mouseX, mouseY, partialTick);
@@ -658,11 +678,19 @@ public final class CollectionsPage extends BasePage {
             if (s.grid.items().isEmpty()) renderCenteredEmpty(graphics,
                     Math.max(1, wide ? detailX - x - 10 : width - 8));
             if (s.grid.selected() != null && (wide || detailPopup)) {
+                if (detailPopup && !editOverlayOpen()) {
+                    mouseX = actualMouseX;
+                    mouseY = actualMouseY;
+                }
                 detail(graphics, s, mouseX, mouseY);
-                if (!blocksInput() && !menusOpen()) renderDetailIngredientTooltips(graphics, s, mouseX, mouseY);
+                if (!editOverlayOpen() && !menusOpen()) renderDetailIngredientTooltips(graphics, s, mouseX, mouseY);
             } else FoodDetailPanel.clearHotspots();
             ResourceLocation hovered = s.grid.itemAt(mouseX, mouseY);
             if (!detailPopup && hovered != null && !menusOpen()) foodTooltip(graphics, hovered, mouseX, mouseY);
+            if (menusOpen() && !editOverlayOpen()) {
+                mouseX = actualMouseX;
+                mouseY = actualMouseY;
+            }
             dimensions.renderPopup(graphics, font(), mouseX, mouseY);
             statuses.renderPopup(graphics, font(), mouseX, mouseY);
             sorts.renderPopup(graphics, font(), mouseX, mouseY);
@@ -690,7 +718,7 @@ public final class CollectionsPage extends BasePage {
         if (root.isModCategory()) {
             Component modLabel = Component.literal("MOD");
             int labelWidth = font().width(modLabel);
-            g.drawString(font(), modLabel, cx + cw - labelWidth - 5, cy + 5, 0xFF8B7355, false);
+            g.drawString(font(), modLabel, cx + cw - labelWidth - 5, cy + 5, JournalTheme.ACCENT_MUTED, false);
         }
         if (editing && !root.isModCategory()) editCardDecorations(g, id, cx, cy, cw, ch);
         for (int i = previewCount - 1; i >= 0; i--) {
@@ -747,14 +775,16 @@ public final class CollectionsPage extends BasePage {
         if (isModCategory) {
             Component modLabel = Component.literal("MOD");
             int labelWidth = font().width(modLabel);
-            g.drawString(font(), modLabel, cx + cw - labelWidth - 5, cy + 5, 0xFF8B7355, false);
+            g.drawString(font(), modLabel, cx + cw - labelWidth - 5, cy + 5, JournalTheme.ACCENT_MUTED, false);
         }
         if (editing && !isModCategory) editCardDecorations(g, id, cx, cy, cw, ch);
         Component groupName = groupName(group.view());
         drawTruncated(g, groupName, cx + 25, cy + 9, editing && !isModCategory ? cw - 44 : 46, JournalTheme.TEXT);
         // Per-dish scope: the card sums its dishes' stars instead of drawing one 5-star row.
-        if (ClientJournalState.perDishMastery()) starTotal(g, group.stars(), group.maxStars(), cx + 5, cy + 28);
-        else stars(g, group, cx + 5, cy + 28);
+        if (ClientJournalState.starsEnabled()) {
+            if (ClientJournalState.perDishMastery()) starTotal(g, group.stars(), group.maxStars(), cx + 5, cy + 28);
+            else stars(g, group, cx + 5, cy + 28);
+        }
         int hits = browsing() ? searchHits.getOrDefault(new Key(category, id), 0) : 0;
         clipped(g, hits > 0 ? tr("cuisinejournal.category.search_hits", hits)
                         : tr("cuisinejournal.category.progress", group.discovered(), group.foods().size()),
@@ -763,35 +793,33 @@ public final class CollectionsPage extends BasePage {
                 group.discovered() == group.foods().size() && !group.foods().isEmpty());
     }
     private void foodCell(GuiGraphics g, ResourceLocation food, int cx, int cy, int cw, int ch, boolean hover, boolean selected) {
-        g.fill(cx, cy, cx + cw, cy + ch, selected ? 0xFF1E1610 : 0xFF140F0A);
+        // A slot: recessed cell, tinted with the accent when selected, lifted when hovered.
+        int cell = selected ? JournalTheme.over(JournalTheme.WELL, JournalTheme.accent(0x26))
+                : hover ? JournalTheme.over(JournalTheme.WELL, JournalTheme.hover(0x14)) : JournalTheme.WELL;
+        JournalTheme.rounded(g, cx, cy, cw, ch, cell);
         g.renderFakeItem(JournalText.stackOf(food), cx + 2, cy + 2);
         if (!ClientJournalState.isDiscovered(food)) {
             g.pose().pushPose(); g.pose().translate(0, 0, 200);
             // Undiscovered: a heavy veil of the cell colour, so only a faint outline of the icon shows.
-            g.fill(cx + 2, cy + 2, cx + 18, cy + 18, 0xC4140F0A); g.pose().popPose();
+            g.fill(cx + 2, cy + 2, cx + 18, cy + 18, JournalTheme.withAlpha(cell, 0xC4)); g.pose().popPose();
         }
         if (selected) {
             g.pose().pushPose();
             g.pose().translate(0, 0, 220);
-            g.fill(cx - 1, cy - 1, cx + cw, cy, 0x59E8A93C);
-            g.fill(cx - 1, cy + ch, cx + cw, cy + ch + 1, 0x59E8A93C);
-            g.fill(cx - 1, cy, cx, cy + ch, 0x59E8A93C);
-            g.fill(cx + cw, cy, cx + cw + 1, cy + ch, 0x59E8A93C);
-            g.fill(cx + 1, cy + 1, cx + cw - 1, cy + 2, 0x55FFE9C7);
-            g.fill(cx + 1, cy + 1, cx + 2, cy + ch - 1, 0x55FFE9C7);
-            g.fill(cx + 1, cy + ch - 2, cx + cw - 1, cy + ch - 1, 0x66000000);
-            g.fill(cx + cw - 2, cy + 1, cx + cw - 1, cy + ch - 1, 0x66000000);
+            // Soft halo one pixel outside the cell.
+            JournalTheme.outline(g, cx - 1, cy - 1, cw + 2, ch + 2, JournalTheme.accent(0x59));
             g.pose().popPose();
         }
-        JournalTheme.border(g, cx, cy, cw, ch, selected ? JournalTheme.TEXT_ACCENT
-                : hover ? JournalTheme.TEXT_DIM : 0xFF3A2C1F);
+        JournalTheme.outline(g, cx, cy, cw, ch, selected ? JournalTheme.TEXT_ACCENT
+                : hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE);
         // Per-dish scope: a row of five 1px-tall pips along the cell bottom shows the dish's stars.
-        if (ClientJournalState.perDishMastery() && ClientJournalState.isDiscovered(food) && ClientJournalState.ratedDish(food)) {
+        if (ClientJournalState.starsEnabled() && ClientJournalState.perDishMastery()
+                && ClientJournalState.isDiscovered(food) && ClientJournalState.ratedDish(food)) {
             int rank = ClientJournalState.rank(food).ordinal();
             g.pose().pushPose(); g.pose().translate(0, 0, 240);
             for (int i = 0; i < MasteryRank.highestIndex(); i++) {
                 int px = cx + 2 + i * 3;
-                g.fill(px, cy + ch - 3, px + 2, cy + ch - 2, i < rank ? JournalTheme.TEXT_ACCENT : 0x663E332A);
+                g.fill(px, cy + ch - 3, px + 2, cy + ch - 2, i < rank ? JournalTheme.TEXT_ACCENT : JournalTheme.STAR_EMPTY);
             }
             g.pose().popPose();
         }
@@ -799,7 +827,7 @@ public final class CollectionsPage extends BasePage {
             g.pose().pushPose(); g.pose().translate(0, 0, 230);
             boolean manual = ClientJournalState.categoryEditor().manualItems().contains(food);
             if (editState.addingFoods && !belongsHere(food)) {
-                g.fill(cx + 2, cy + 2, cx + 18, cy + 18, hover ? 0x33000000 : 0x66000000);
+                g.fill(cx + 2, cy + 2, cx + 18, cy + 18, JournalTheme.withAlpha(cell, hover ? 0x66 : 0xA0));
                 // Grey "other subcategory" dot in top-right corner
                 int dotX = cx + cw - 4;
                 int dotY = cy + 1;
@@ -813,10 +841,10 @@ public final class CollectionsPage extends BasePage {
             }
             if (selected) {
                 g.fill(cx + cw - 6, cy + 1, cx + cw - 1, cy + 6, JournalTheme.TEXT_ACCENT);
-                g.fill(cx + cw - 5, cy + 3, cx + cw - 4, cy + 4, 0xFF000000);
-                g.fill(cx + cw - 4, cy + 4, cx + cw - 3, cy + 5, 0xFF000000);
-                g.fill(cx + cw - 3, cy + 2, cx + cw - 2, cy + 4, 0xFF000000);
-                if (food.equals(session().grid.selected())) JournalTheme.border(g, cx + 1, cy + 1, cw - 2, ch - 2, JournalTheme.TEXT_ACCENT);
+                g.fill(cx + cw - 5, cy + 3, cx + cw - 4, cy + 4, JournalTheme.TEXT_ON_ACCENT);
+                g.fill(cx + cw - 4, cy + 4, cx + cw - 3, cy + 5, JournalTheme.TEXT_ON_ACCENT);
+                g.fill(cx + cw - 3, cy + 2, cx + cw - 2, cy + 4, JournalTheme.TEXT_ON_ACCENT);
+                if (food.equals(session().grid.selected())) JournalTheme.outline(g, cx + 1, cy + 1, cw - 2, ch - 2, JournalTheme.TEXT_ACCENT);
             }
             g.pose().popPose();
         }
@@ -874,8 +902,7 @@ public final class CollectionsPage extends BasePage {
             // Export the in-game edits (categories, and flavors if any) into a data pack.
             int[] export = exportBounds();
             boolean exportHover = inside(mx, my, export[0], export[1], export[2], export[3]);
-            g.fill(export[0], export[1], export[0] + export[2], export[1] + export[3], exportHover ? 0xFF2A2018 : 0xFF1B140E);
-            JournalTheme.border(g, export[0], export[1], export[2], export[3], exportHover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER);
+            JournalTheme.button(g, export[0], export[1], export[2], export[3], JournalTheme.Button.NORMAL, exportHover, false, true);
             g.drawString(font(), tr("cuisinejournal.scheme.button"), export[0] + 3, export[1] + 2,
                     exportHover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
             if (exportHover) g.renderTooltip(font(), tr("cuisinejournal.scheme.tooltip.category"), mx, my);
@@ -914,9 +941,7 @@ public final class CollectionsPage extends BasePage {
      * always has a dark fill and a border so it reads as a button, not a stray glyph.
      */
     private void squareButton(GuiGraphics g, int bx, int by, int size, boolean hover, boolean active) {
-        g.fill(bx, by, bx + size, by + size, active ? 0x40E8A93C : hover ? 0xFF2A2018 : 0xFF1B140E);
-        JournalTheme.border(g, bx, by, size, size,
-                active ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER);
+        JournalTheme.iconButton(g, bx, by, size, size, hover, active);
     }
     private void drawDots(GuiGraphics g, int px, int py, int color) {
         for (int col = 0; col < 3; col++) g.fill(px + col * 3, py, px + col * 3 + 2, py + 2, color);
@@ -975,7 +1000,7 @@ public final class CollectionsPage extends BasePage {
     }
     private void newCard(GuiGraphics g, int cx, int cy, int cw, int ch, boolean hover, boolean root) {
         int color = hover ? JournalTheme.TEXT_DIM : JournalTheme.TEXT_FAINT;
-        g.fill(cx, cy, cx + cw, cy + ch, hover ? 0x22FFE9C7 : 0x10000000);
+        JournalTheme.rounded(g, cx, cy, cw, ch, hover ? JournalTheme.hover(0x22) : JournalTheme.shade(0x10));
         for (int dx = 0; dx < cw; dx += 4) {
             g.fill(cx + dx, cy, cx + Math.min(cw, dx + 2), cy + 1, color);
             g.fill(cx + dx, cy + ch - 1, cx + Math.min(cw, dx + 2), cy + ch, color);
@@ -999,7 +1024,7 @@ public final class CollectionsPage extends BasePage {
     }
     private void editCardDecorations(GuiGraphics g, ResourceLocation id, int cx, int cy, int cw, int ch) {
         boolean hover = !blocksInput() && inside(mouseX, mouseY, cx + cw - 16, cy + 3, 12, 10);
-        if (hover) g.fill(cx + cw - 16, cy + 3, cx + cw - 4, cy + 13, 0x1AFFE9C7);
+        if (hover) JournalTheme.rounded(g, cx + cw - 16, cy + 3, 12, 10, JournalTheme.hover(0x1A));
         drawDots(g, cx + cw - 14, cy + 7, hover ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT);
         Packets.CategoryMetadata value = metadata(id, level == Level.ROOT);
         boolean created = value != null && value.source() == 1;
@@ -1009,7 +1034,7 @@ public final class CollectionsPage extends BasePage {
                 cx + 14, cy + 15, color, value != null && value.source() == 2);
         g.pose().popPose();
         if (id.equals(flashId) && flashTicks > 0) {
-            g.fill(cx + 1, cy + 1, cx + cw - 1, cy + ch - 1, 0x33E8A93C);
+            JournalTheme.rounded(g, cx + 1, cy + 1, cw - 2, ch - 2, JournalTheme.accent(0x33));
         }
     }
     /** Hover tooltip for the 9×9 source badge drawn by {@link #editCardDecorations}. */
@@ -1030,10 +1055,10 @@ public final class CollectionsPage extends BasePage {
             lines.add(tr("cuisinejournal.edit.source.namespace", id.getNamespace())
                     .withStyle(s -> s.withColor(JournalTheme.TEXT_DIM)));
         }
-        g.renderComponentTooltip(font(), lines, mx, my);
+        g.renderComponentTooltip(font(), JournalTheme.tip(lines), mx, my);
     }
 
-    private int gridWidth() { return wide ? width - detailWidth - 6 : Math.min(width, width < 260 ? 115 : 181); }
+    private int gridWidth() { return wide ? width - detailWidth - 6 : width; }
 
     /** Batch bar geometry shared by drawing and clicks: {actionX, actionWidth, returnX (or -1), clearX}. */
     private int[] batchLayout() {
@@ -1059,8 +1084,8 @@ public final class CollectionsPage extends BasePage {
 
     private void renderBatch(GuiGraphics g, int mx, int my) {
         int gw = gridWidth(), by = bottom() - 20;
-        g.fill(x, by, x + gw, bottom(), 0xFF140F0A);
-        g.fill(x, by, x + gw, by + 1, JournalTheme.TEXT_ACCENT);
+        JournalTheme.rounded(g, x, by, gw, bottom() - by, JournalTheme.WELL);
+        g.fill(x + 1, by, x + gw - 1, by + 1, JournalTheme.TEXT_ACCENT);
         int[] layout = batchLayout();
         int actionWidth = layout[1], returnX = layout[2], clearX = layout[3];
         Component count = gw < 180 ? Component.literal(Integer.toString(editState.selected.size()))
@@ -1085,18 +1110,16 @@ public final class CollectionsPage extends BasePage {
         }
         int ax = layout[0];
         boolean actionHover = !editState.waiting() && inside(mx, my, ax, by + 4, actionWidth, 13);
-        g.fill(ax, by + 4, ax + actionWidth, by + 17, editState.waiting() ? 0xFF1B140E
-                : actionHover ? 0xFF6B4A1C : 0xFF4A3418);
-        JournalTheme.border(g, ax, by + 4, actionWidth, 13, editState.waiting() ? JournalTheme.TEXT_FAINT : JournalTheme.TEXT_ACCENT);
+        JournalTheme.button(g, ax, by + 4, actionWidth, 13, JournalTheme.Button.PRIMARY, actionHover, false, !editState.waiting());
         Component action = tr(editState.addingFoods ? "cuisinejournal.edit.move_into" : "cuisinejournal.edit.assign_short");
         int actionTextWidth = Math.min(font().width(action), actionWidth - 8);
         clipped(g, action, ax + (actionWidth - actionTextWidth) / 2, by + 7, actionWidth - 8,
-                editState.waiting() ? JournalTheme.TEXT_FAINT : actionHover ? 0xFFFFF4DE : JournalTheme.TEXT);
+                JournalTheme.buttonText(JournalTheme.Button.PRIMARY, actionHover, !editState.waiting()));
         if (clearHover) g.renderTooltip(font(), tr("cuisinejournal.edit.clear_selection"), mx, my);
         else if (returnHover) {
             List<ResourceLocation> back = returnableSelection();
-            g.renderComponentTooltip(font(), List.of(tr("cuisinejournal.edit.return_mod", back.size()),
-                    tr("cuisinejournal.edit.return_mod_tip").withStyle(s -> s.withColor(JournalTheme.TEXT_DIM))), mx, my);
+            g.renderComponentTooltip(font(), JournalTheme.tip(List.of(tr("cuisinejournal.edit.return_mod", back.size()),
+                    tr("cuisinejournal.edit.return_mod_tip").withStyle(s -> s.withColor(JournalTheme.TEXT_DIM)))), mx, my);
         }
         else if (editState.waiting() && inside(mx, my, ax, by + 4, actionWidth, 13))
             g.renderTooltip(font(), tr("cuisinejournal.edit.disabled.waiting"), mx, my);
@@ -1436,22 +1459,44 @@ public final class CollectionsPage extends BasePage {
         ResourceLocation icon = small ? group.view().icon() : root.icon();
         if (icon != null) g.renderFakeItem(JournalText.stackOf(icon), x, y + 15);
         int found = small ? group.discovered() : found(category), total = small ? group.foods().size() : total(category);
-        int countWidth = Math.min(width / 2, font().width(tr("cuisinejournal.category.progress", found, total)));
+        boolean starsOn = ClientJournalState.starsEnabled();
+        boolean perDish = ClientJournalState.perDishMastery();
+        boolean discoveryHeader = small && (!starsOn || perDish);
         Component name = small ? groupName(group.view()) : rootName(root);
-        int nameWidth = Math.max(1, width - countWidth - 27 - (small && group.maxStars() > 0 ? (ClientJournalState.perDishMastery()
-                ? font().width(totalStars(group.stars(), group.maxStars(), JournalTheme.TEXT_FAINT)) : starsWidth()) + 6 : 0));
         int titleY = y + 19;
+
+        if (discoveryHeader) {
+            Component foundFraction = Component.literal(JournalText.number(found)).withStyle(s -> s.withColor(JournalTheme.TEXT))
+                    .append(Component.literal(" / " + JournalText.number(total)).withStyle(s -> s.withColor(JournalTheme.TEXT_FAINT)));
+            Component starSummary = starsOn && group.maxStars() > 0
+                    ? totalStars(group.stars(), group.maxStars(), JournalTheme.TEXT_FAINT) : Component.empty();
+            int rightWidth = starSummary.getString().isEmpty() ? 0 : Math.min(width / 2, font().width(starSummary));
+            int fractionWidth = font().width(foundFraction);
+            int nameWidth = Math.max(1, width - rightWidth - 27 - fractionWidth - 6);
+            clipped(g, name, x + 21, titleY, nameWidth, JournalTheme.TEXT);
+            int countX = x + 21 + Math.min(nameWidth, font().width(name)) + 6;
+            g.drawString(font(), foundFraction, countX, titleY, JournalTheme.TEXT_FAINT, false);
+            if (rightWidth > 0) clipped(g, starSummary, right() - rightWidth, titleY, rightWidth, JournalTheme.TEXT_FAINT);
+            JournalTheme.bar(g, x, y + 33, width, 4, total == 0 ? 0F : (float) found / total, found == total && total > 0);
+            return;
+        }
+
+        int countWidth = Math.min(width / 2, font().width(tr("cuisinejournal.category.progress", found, total)));
+        int nameWidth = Math.max(1, width - countWidth - 27 - (small && group.maxStars() > 0 ? starsWidth() + 6 : 0));
         clipped(g, name, x + 21, titleY, nameWidth, JournalTheme.TEXT);
-        if (!editing || small) progress(g, found, total, right(), small ? y + 19 : y + 15, countWidth);
+        if (!editing || small) progress(g, found, total, right(), small || !starsOn ? y + 19 : y + 15, countWidth);
         if (!small) {
-            List<Group> rootGroups = children.getOrDefault(category, List.of()).stream()
-                    .map(sub -> groups.get(new Key(category, sub))).filter(java.util.Objects::nonNull).toList();
-            int totalStars = rootGroups.stream().mapToInt(Group::stars).sum();
-            Component compactTotal = totalStars(totalStars,
-                    rootGroups.stream().mapToInt(Group::maxStars).sum(), JournalTheme.TEXT_FAINT);
-            int totalWidth = Math.min(width / 2, font().width(compactTotal));
-            if (!editing) clipped(g, compactTotal, right() - totalWidth, y + 26, totalWidth, JournalTheme.TEXT_FAINT);
-            else if (root.isModCategory()) {
+            if (!editing) {
+                if (starsOn) {
+                    List<Group> rootGroups = children.getOrDefault(category, List.of()).stream()
+                            .map(sub -> groups.get(new Key(category, sub))).filter(java.util.Objects::nonNull).toList();
+                    int totalStars = rootGroups.stream().mapToInt(Group::stars).sum();
+                    Component compactTotal = totalStars(totalStars,
+                            rootGroups.stream().mapToInt(Group::maxStars).sum(), JournalTheme.TEXT_FAINT);
+                    int totalWidth = Math.min(width / 2, font().width(compactTotal));
+                    clipped(g, compactTotal, right() - totalWidth, y + 26, totalWidth, JournalTheme.TEXT_FAINT);
+                }
+            } else if (root.isModCategory()) {
                 Component source = tr("cuisinejournal.edit.source.mod");
                 JournalTheme.value(g, font(), source, right(), y + 15, JournalTheme.TEXT_DIM);
                 clipped(g, tr("cuisinejournal.edit.mod_locked"), right() - Math.min(font().width(tr("cuisinejournal.edit.mod_locked")), width / 2),
@@ -1471,19 +1516,7 @@ public final class CollectionsPage extends BasePage {
         }
         if (small && group.maxStars() == 0) return;
         int starX = x + 21 + Math.min(nameWidth, font().width(name)) + 6;
-        if (small && ClientJournalState.perDishMastery()) {
-            // Per-dish scope: the subcategory shows its dishes' star total; each dish's own
-            // progress lives in its cell and the detail panel.
-            Component starTotal = totalStars(group.stars(), group.maxStars(), JournalTheme.TEXT_FAINT);
-            g.drawString(font(), starTotal, starX, titleY, JournalTheme.TEXT_FAINT, false);
-            Component label = tr("cuisinejournal.category.rank_dish_hint");
-            int labelWidth = Math.min(font().width(label), width - 24);
-            int labelX = right() - labelWidth;
-            int barWidth = Math.max(3, labelX - x - 6);
-            JournalTheme.bar(g, x, y + 33, barWidth, 4,
-                    group.maxStars() == 0 ? 0 : (float) group.stars() / group.maxStars(), false);
-            clipped(g, label, labelX, y + 31, labelWidth, JournalTheme.TEXT_DIM);
-        } else if (small) {
+        if (small) {
             stars(g, group, starX, titleY);
             int threshold = ClientJournalState.masteryCurve().thresholdFor(group.rank() + 1);
             Component label = group.cap() <= 0 ? tr("cuisinejournal.category.rank_locked")
@@ -1508,10 +1541,10 @@ public final class CollectionsPage extends BasePage {
                 Component glyph = glyph("\uE001", JournalTheme.TEXT_ACCENT);
                 g.drawString(font(), glyph, cursor, sy, JournalTheme.TEXT_ACCENT, false);
             } else if (slot < group.cap()) {
-                drawHollowStar(g, cursor, sy, 0xFF8A6F45);
+                drawHollowStar(g, cursor, sy, JournalTheme.ACCENT_MUTED);
             } else {
-                Component glyph = glyph("\uE001", 0xFF3E332A);
-                g.drawString(font(), glyph, cursor, sy, 0xFF3E332A, false);
+                Component glyph = glyph("\uE001", JournalTheme.STAR_EMPTY);
+                g.drawString(font(), glyph, cursor, sy, JournalTheme.STAR_EMPTY, false);
             }
             cursor += 8 + 1;
         }
@@ -1553,7 +1586,7 @@ public final class CollectionsPage extends BasePage {
             link(g, tr("cuisinejournal.edit.blocked.count", hiddenCount()), right(), oy + 16, mouseX, mouseY);
             clipped(g, tr("cuisinejournal.edit.hint_right_click"), right() - (width - leftWidth - 12), oy + 26,
                     width - leftWidth - 12, JournalTheme.TEXT_FAINT);
-        } else {
+        } else if (ClientJournalState.starsEnabled()) {
             JournalTheme.value(g, font(), totalStars(rankTotal, maxStars, JournalTheme.TEXT_FAINT), right(), oy + 16, JournalTheme.TEXT_FAINT);
             JournalTheme.value(g, font(), tr("cuisinejournal.category.grand_unlockable", unlockable), right(), oy + 26, JournalTheme.TEXT_FAINT);
         }
@@ -1591,8 +1624,7 @@ public final class CollectionsPage extends BasePage {
         }
     }
     private void tools(GuiGraphics g, int mx, int my, float partialTick) {
-        g.fill(x, toolY, right(), toolY + toolHeight, 0xFF140F0A);
-        JournalTheme.border(g, x, toolY, width, toolHeight, 0xFF3A2C1F);
+        JournalTheme.well(g, x, toolY, width, toolHeight);
         if (editing && !allGrid()) {
             // Don't show add button for mod categories
             Packets.CollectionView root = categories.get(category);
@@ -1611,21 +1643,21 @@ public final class CollectionsPage extends BasePage {
             }
         }
         dimensions.renderButton(g, font(), mx, my); statuses.renderButton(g, font(), mx, my); sorts.renderButton(g, font(), mx, my);
-        if (search != null) JournalSearchField.render(g, font(), search, gridSearchX, gridSearchY, SEARCH_WIDTH, 12,
+        if (search != null) JournalSearchField.render(g, font(), search, gridSearchX, gridSearchY, gridSearchWidth, 12,
                 editing && editState.addingFoods ? tr("cuisinejournal.edit.search_all")
                         : tr("cuisinejournal.journal.search_category", groupName(groups.get(key).view())),
                 mx, my, partialTick);
     }
 
     private void smallItem(GuiGraphics g, ResourceLocation item, int x, int y, boolean dim) {
-        g.fill(x, y, x + 9, y + 9, 0xFF0E0A07);
+        JournalTheme.rounded(g, x, y, 9, 9, JournalTheme.INSET);
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(0.5F, 0.5F, 1.0F);
         g.renderFakeItem(JournalText.stackOf(item), 0, 0);
         if (dim) {
             g.pose().translate(0, 0, 200);
-            g.fill(0, 0, 16, 16, 0x88140F0A);
+            g.fill(0, 0, 16, 16, JournalTheme.withAlpha(JournalTheme.INSET, 0x88));
         }
         g.pose().popPose();
     }
@@ -1666,10 +1698,10 @@ public final class CollectionsPage extends BasePage {
         }
         if (!wide) {
             g.pose().pushPose(); g.pose().translate(0, 0, 350);
-            g.fill(x, y, right(), bottom(), 0xB0000000);
-            g.fill(detailX, y + 16, detailX + detailWidth, bottom(), 0xFF140F0A);
-            JournalTheme.border(g, detailX, y + 16, detailWidth, bottom() - y - 16, JournalTheme.PANEL_BORDER);
-            g.fill(detailX, y + 32, detailX + detailWidth, y + 33, 0xFF3A2C1F);
+            g.fill(x, y, right(), bottom(), JournalTheme.MASK);
+            JournalTheme.shadow(g, detailX, y + 16, detailWidth, bottom() - y - 16);
+            JournalTheme.box(g, detailX, y + 16, detailWidth, bottom() - y - 16, JournalTheme.WELL, JournalTheme.LINE_STRONG);
+            g.fill(detailX + 1, y + 32, detailX + detailWidth - 1, y + 33, JournalTheme.LINE);
         }
         int padding = wide ? 0 : 14;
         s.detailMaxScroll = FoodDetailPanel.render(g, font(), dish, detailX, dy + padding, detailWidth, dh - padding,
@@ -1688,10 +1720,7 @@ public final class CollectionsPage extends BasePage {
             clipped(g, tr("cuisinejournal.category.detail.title"), detailX + 6, y + 20, detailWidth - 23, JournalTheme.TEXT_DIM);
             int[] close = closeButtonBounds();
             boolean hover = inside(mouseX, mouseY, close[0], close[1], close[2], close[3]);
-            if (hover) {
-                g.fill(close[0], close[1], close[0] + close[2], close[1] + close[3], 0x33FFE9C7);
-                JournalTheme.border(g, close[0], close[1], close[2], close[3], JournalTheme.TEXT_DIM);
-            }
+            if (hover) JournalTheme.box(g, close[0], close[1], close[2], close[3], JournalTheme.hover(0x26), JournalTheme.LINE_HOVER);
             int color = hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
             for (int i = 0; i < 7; i++) {
                 g.fill(close[0] + 3 + i, close[1] + 3 + i, close[0] + 4 + i, close[1] + 4 + i, color);
@@ -1702,16 +1731,33 @@ public final class CollectionsPage extends BasePage {
         }
     }
     private void card(GuiGraphics g, int x, int y, int w, int h, boolean hover) {
-        g.fill(x, y, x + w, y + h, JournalTheme.CARD);
+        JournalTheme.box(g, x, y, w, h, JournalTheme.CARD, hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE);
         // Same highlight as the dashed "new" card so every card brightens equally on hover.
-        if (hover) g.fill(x, y, x + w, y + h, 0x22FFE9C7);
-        JournalTheme.border(g, x, y, w, h, JournalTheme.PANEL_BORDER);
+        if (hover) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, JournalTheme.hover(0x16));
     }
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         refresh();
         if (modal != null && modal.isOpen()) { modal.mouseClicked(mx, my, button); return true; }
         if (editMenu != null && editMenu.isOpen()) { editMenu.mouseClicked(mx, my, button); return true; }
+        if (menusOpen()) {
+            if (button == 0) clickMenus(mx, my);
+            else closeMenus();
+            return true;
+        }
+        // Detail-panel items (dish header, ingredients) open the recipe viewer; checked before
+        // the grid because the panel lies outside it and would otherwise never see the click.
+        if (grid() && (wide || detailPopup) && session().grid.selected() != null
+                && !menusOpen() && detailIngredientClick(mx, my, button)) return true;
+        if (grid() && detailPopup && !wide) {
+            if (editing && detailChangeClick(mx, my, button)) return true;
+            int[] close = closeButtonBounds();
+            if (button == 0 && (inside(mx, my, close[0], close[1], close[2], close[3])
+                    || !inside(mx, my, detailX, y + 16, detailWidth, height - 16))) {
+                CuisineUiSoundCompat.click(); detailPopup = false;
+            }
+            return true;
+        }
         if (editing && editHeaderClick(mx, my, button)) return true;
         if (viewToggleClick(mx, my, button)) return true;
         if (browseClick(mx, my, button)) return true;
@@ -1733,19 +1779,6 @@ public final class CollectionsPage extends BasePage {
                 return true;
             }
         }
-        // Detail-panel items (dish header, ingredients) open the recipe viewer; checked before
-        // the grid because the panel lies outside it and would otherwise never see the click.
-        if (grid() && (wide || detailPopup) && session().grid.selected() != null
-                && !menusOpen() && detailIngredientClick(mx, my, button)) return true;
-        if (grid() && detailPopup && !wide) {
-            if (editing && detailChangeClick(mx, my, button)) return true;
-            int[] close = closeButtonBounds();
-            if (button == 0 && (inside(mx, my, close[0], close[1], close[2], close[3])
-                    || !inside(mx, my, detailX, y + 16, detailWidth, height - 16))) {
-                CuisineUiSoundCompat.click(); detailPopup = false;
-            }
-            return true;
-        }
         if (editing && grid() && detailChangeClick(mx, my, button)) return true;
         if (grid() && button == 0 && clickMenus(mx, my)) return true;
         if (button == 0) {
@@ -1761,8 +1794,9 @@ public final class CollectionsPage extends BasePage {
         if (button == 0 && level == Level.GRID && !directModGrid()) {
             int cx = x + 15 + font().width(journalLabel()) + font().width(" \u203a ");
             if (inside(mx, my, cx, y, font().width(rootName(categories.get(category))), 11)) { back(); return true; }
-            if (JournalSearchField.click(search, mx, my, button, gridSearchX, gridSearchY, SEARCH_WIDTH, 12)) return true;
         }
+        if (search != null && button == 0 && JournalSearchField.click(search, mx, my, button,
+                gridSearchX, gridSearchY, gridSearchWidth, 12)) return true;
         ResourceLocation clicked = grid() ? session().grid.itemAt(mx, my) : switch (level) {
             case ROOT -> roots.itemAt(mx, my); case SUBCATEGORY -> subgrid(category).itemAt(mx, my); case GRID -> session().grid.itemAt(mx, my);
         };
@@ -1870,6 +1904,7 @@ public final class CollectionsPage extends BasePage {
     public boolean mouseDragged(double mx, double my, int button, double dragX, double dragY) {
         if (modal != null && modal.isOpen()) return modal.mouseDragged(mx, my, button, dragX, dragY);
         if (editMenu != null && editMenu.isOpen()) return true;
+        if (detailPopup || menusOpen()) return true;
         if (level == Level.ROOT && !allView) return roots.mouseDragged(mx, my, button);
         if (level == Level.SUBCATEGORY) return subgrid(category).mouseDragged(mx, my, button);
         return session().grid.mouseDragged(mx, my, button);
@@ -1879,6 +1914,7 @@ public final class CollectionsPage extends BasePage {
     public boolean mouseReleased(double mx, double my, int button) {
         if (modal != null && modal.isOpen()) return modal.mouseReleased(mx, my, button);
         if (editMenu != null && editMenu.isOpen()) return true;
+        if (detailPopup || menusOpen()) return true;
         if (level == Level.ROOT && !allView) return roots.mouseReleased(button);
         if (level == Level.SUBCATEGORY) return subgrid(category).mouseReleased(button);
         return session().grid.mouseReleased(button);
@@ -1907,12 +1943,23 @@ public final class CollectionsPage extends BasePage {
 
     @Override public boolean textInputFocused() {
         if (modal != null && modal.isOpen()) return modal.textInputFocused();
-        return search != null && search.isFocused() || browse != null && browse.isFocused();
+        return !blocksInput() && (search != null && search.isFocused() || browse != null && browse.isFocused());
     }
 
     @Override public boolean keyPressed(int k, int scan, int modifiers) {
         if (modal != null && modal.isOpen()) { modal.keyPressed(k, scan, modifiers); return true; }
         if (editMenu != null && editMenu.isOpen()) { if (k == GLFW.GLFW_KEY_ESCAPE) editMenu.close(); return true; }
+        if (detailPopup) {
+            if (k == GLFW.GLFW_KEY_ESCAPE) {
+                detailPopup = false;
+                if (screen != null && screen.hasReturn() && !editing) return false;
+            }
+            return true;
+        }
+        if (menusOpen()) {
+            if (k == GLFW.GLFW_KEY_ESCAPE) closeMenus();
+            return true;
+        }
         if (browse != null && browse.isFocused()) {
             // Esc clears the query first, then leaves the box; Enter/Tab just leave it.
             if (k == GLFW.GLFW_KEY_ESCAPE) { if (!browse.getValue().isEmpty()) browse.setValue(""); else browse.setFocused(false); }
@@ -1923,8 +1970,6 @@ public final class CollectionsPage extends BasePage {
         if (k == GLFW.GLFW_KEY_ESCAPE) {
             // Opened from another page's link: Esc goes back there first (the screen handles it).
             if (screen != null && screen.hasReturn() && !editing && !menusOpen()) return false;
-            if (detailPopup) { detailPopup = false; return true; }
-            if (menusOpen()) { closeMenus(); return true; }
             if (search != null && search.isFocused()) { search.setFocused(false); return true; }
             if (editing) {
                 // Esc peels back edit state one layer at a time and never closes the journal directly.
@@ -1947,7 +1992,6 @@ public final class CollectionsPage extends BasePage {
             if (k == GLFW.GLFW_KEY_TAB || k == GLFW.GLFW_KEY_ENTER) search.setFocused(false);
             else search.keyPressed(k, scan, modifiers); return true;
         }
-        if (detailPopup || menusOpen()) return true;
         if (editing && k == GLFW.GLFW_KEY_A && Screen.hasControlDown()) {
             CuisineUiSoundCompat.selectAll();
             editState.beginSelection();
@@ -1966,7 +2010,7 @@ public final class CollectionsPage extends BasePage {
     }
     @Override public boolean charTyped(char c, int modifiers) {
         if (modal != null && modal.isOpen()) { modal.charTyped(c, modifiers); return true; }
-        if (editMenu != null && editMenu.isOpen()) return true;
+        if (blocksInput()) return true;
         if (browse != null && browse.isFocused()) return browse.charTyped(c, modifiers);
         return search != null && search.isFocused() && search.charTyped(c, modifiers);
     }
@@ -2019,7 +2063,10 @@ public final class CollectionsPage extends BasePage {
         FoodDetailPanel.clearHotspots();
         if (screen != null) screen.toastBatchOffset(0);
     }
-    @Override public boolean blocksInput() { return (modal != null && modal.isOpen()) || (editMenu != null && editMenu.isOpen()); }
+    private boolean editOverlayOpen() {
+        return modal != null && modal.isOpen() || editMenu != null && editMenu.isOpen();
+    }
+    @Override public boolean blocksInput() { return editOverlayOpen() || detailPopup || menusOpen(); }
     private void back() {
         if (screen != null) screen.clearReturn();
         CuisineUiSoundCompat.page();

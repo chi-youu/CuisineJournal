@@ -371,10 +371,12 @@ public abstract class JournalModal {
         graphics.fill(contentArea.x, contentArea.y,
                 contentArea.x + contentArea.width, contentArea.y + contentArea.height, JournalTheme.MASK);
         JournalTheme.panel(graphics, bounds.x, bounds.y, bounds.width, bounds.height);
-        graphics.drawString(font, title, bounds.x + 6, bounds.y + 4,
-                dangerTitle ? JournalTheme.DANGER : JournalTheme.TEXT, false);
+        JournalTheme.rounded(graphics, bounds.x + 5, bounds.y + 4, 2, 8,
+                dangerTitle ? JournalTheme.DANGER : JournalTheme.TEXT_ACCENT);
+        graphics.drawString(font, font.plainSubstrByWidth(title.getString(), Math.max(0, bounds.width - 18)),
+                bounds.x + 10, bounds.y + 4, dangerTitle ? JournalTheme.DANGER : JournalTheme.TEXT, false);
         graphics.fill(bounds.x + 1, bounds.y + HEADER_HEIGHT - 1,
-                bounds.x + bounds.width - 1, bounds.y + HEADER_HEIGHT, 0xFF3A2C1F);
+                bounds.x + bounds.width - 1, bounds.y + HEADER_HEIGHT, JournalTheme.LINE);
         graphics.enableScissor(bodyBounds.x, bodyBounds.y,
                 bodyBounds.x + bodyBounds.width, bodyBounds.y + bodyBounds.height);
         graphics.pose().pushPose();
@@ -386,9 +388,8 @@ public abstract class JournalModal {
         if (contentHeight > bodyBounds.height) {
             ModalScrollbar scrollbar = scrollbar();
             Rectangle track = scrollbar.track(), thumb = scrollbar.thumb();
-            graphics.fill(track.x, track.y, track.x + track.width, track.y + track.height, 0x662A2018);
-            graphics.fill(thumb.x, thumb.y, thumb.x + thumb.width, thumb.y + thumb.height,
-                    draggingScrollbar || scrollbar.contains(mouseX, mouseY) ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_FAINT);
+            JournalTheme.scrollbar(graphics, track.x, track.y, track.width, track.height, thumb.y, thumb.height,
+                    draggingScrollbar || scrollbar.contains(mouseX, mouseY));
         }
         if (hasCancelButton()) cancelButton.render(graphics, font, mouseX, mouseY);
         JournalButton footer = footerButton();

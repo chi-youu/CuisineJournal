@@ -74,7 +74,7 @@ public final class CuisineJournalJeiPlugin implements IModPlugin {
                     return List.of();
                 }
                 Rect2i area = StatsSidePanel.extraArea(screen.getMenu(),
-                        screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(),
+                        screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(), screen.getYSize(),
                         screen.width, screen.height);
                 return area == null ? List.of() : List.of(area);
             }

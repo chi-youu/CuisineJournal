@@ -1,12 +1,19 @@
 package com.chi__you.cuisinejournal.client.journal;
 
 import com.chi__you.cuisinejournal.client.ClientJournalState;
+import com.chi__you.cuisinejournal.client.tooltip.NativeFoodEffectTooltip;
+import com.chi__you.cuisinejournal.food.CuisineGameplayRules;
+import com.chi__you.cuisinejournal.food.KaleidoscopeFood;
+import com.chi__you.cuisinejournal.food.ModFoodCompat;
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.food.FoodProperties;
 import com.chi__you.cuisinejournal.client.FlavorClientState;
 import com.chi__you.cuisinejournal.culinary.MealStamp;
 import com.chi__you.cuisinejournal.food.CuisineFoodClientState;
 import com.chi__you.cuisinejournal.food.CuisineFoodTooltip;
 import com.chi__you.cuisinejournal.food.CuisineVanillaBonuses;
-import com.chi__you.cuisinejournal.food.client.tooltip.ClientFoodTooltipComponent;
+import com.chi__you.cuisinejournal.food.tooltip.FoodBarScale;
 import com.chi__you.cuisinejournal.food.tooltip.FoodTooltipComponent;
 import com.chi__you.cuisinejournal.mastery.MasteryRank;
 import com.chi__you.cuisinejournal.network.Packets;
@@ -23,6 +30,9 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static com.chi__you.cuisinejournal.food.tooltip.TooltipText.BAR_HEIGHT;
+import static com.chi__you.cuisinejournal.food.tooltip.TooltipText.BAR_WIDTH;
 
 /**
  * The dish detail panel of the category browser: header, records, stars, attributes (with a
@@ -82,7 +92,7 @@ public final class FoodDetailPanel {
         if (spot != null && TEXT_TIPS.containsKey(spot)) { g.renderComponentTooltip(font, TEXT_TIPS.get(spot), mx, my); return; }
         if (spot == null || spot.kind() == HotKind.ACTION || spot.item() == null) return;
         List<Component> extra = spot.tag() == null ? null : List.of(Component.translatable("cuisinejournal.detail.tag",
-                "#" + spot.tag()).withStyle(s -> s.withColor(JournalTheme.ADJUSTED)));
+                "#" + spot.tag()).withStyle(s -> s.withColor(JournalTheme.tip(JournalTheme.ADJUSTED))));
         JournalText.renderItemTooltip(g, font, spot.item(), extra, mx, my);
     }
 
@@ -194,8 +204,7 @@ public final class FoodDetailPanel {
         syncState(dish.target());
         clipX = x + 1; clipY = y + 1; clipWidth = Math.max(0, width - 2); clipHeight = Math.max(0, height - 2);
         beginFrame(mouseX, mouseY);
-        g.fill(x, y, x + width, y + height, 0xFF140F0A);
-        JournalTheme.border(g, x, y, width, height, 0xFF3A2C1F);
+        JournalTheme.well(g, x, y, width, height);
         g.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
         int left = x + 6, available = Math.max(1, width - 12), right = left + available;
         int top = y + 6 - scroll, cursor = top;
@@ -242,9 +251,10 @@ public final class FoodDetailPanel {
             g.drawString(font, Component.translatable("cuisinejournal.panel.undiscovered"), left, cursor, JournalTheme.TEXT_FAINT, false);
             cursor += 12;
         } else {
+            boolean starsOn = ClientJournalState.starsEnabled();
             boolean rated = ClientJournalState.ratedDish(dish.target());
-            if (rated && found) cursor = stars(g, font, dish, left, right, cursor);
-            if (rated && found) cursor = signature(g,font,dish,left,right,cursor);
+            if (starsOn && rated && found) cursor = stars(g, font, dish, left, right, cursor);
+            if (starsOn && rated && found) cursor = signature(g,font,dish,left,right,cursor);
             if (shownStars < 0) shownStars = found ? ClientJournalState.rank(dish.target()).ordinal() : 0;
             cursor = attributes(g, font, dish, left, right, cursor, rated);
             cursor = flavors(g, font, dish, left, right, cursor, rated);
@@ -255,10 +265,9 @@ public final class FoodDetailPanel {
         int maxScroll = Math.max(0, cursor - top + 12 - height);
         if (maxScroll > 0) {
             int trackX = x + width - 3;
-            g.fill(trackX, y + 1, trackX + 2, y + height - 1, JournalTheme.BAR_TRACK);
             int thumb = Math.max(8, (height - 2) * (height - 2) / Math.max(height, cursor - top));
             int thumbY = y + 1 + (height - 2 - thumb) * scroll / maxScroll;
-            g.fill(trackX, thumbY, trackX + 2, thumbY + thumb, JournalTheme.TEXT_FAINT);
+            JournalTheme.scrollbar(g, trackX, y + 2, 2, height - 4, thumbY, thumb, false);
         }
         return maxScroll;
     }
@@ -273,7 +282,7 @@ public final class FoodDetailPanel {
         String key=signatureConfirm?"cuisinejournal.signature.confirm":selected?"cuisinejournal.signature.clear":"cuisinejournal.signature.choose";
         Component label=Component.translatable(key);
         int w=Math.min(right-left,font.width(label)+12);boolean hover=hovered(left,cursor,w,12);
-        g.fill(left,cursor,left+w,cursor+12,hover?0x443E6F42:0x222A2418);
+        JournalTheme.rounded(g,left,cursor,w,12,hover?JournalTheme.good(0x30):JournalTheme.hover(0x12));
         clippedText(g,font,label,left+4,cursor+2,w-8,selected?JournalTheme.TEXT_GOOD:JournalTheme.TEXT_ACCENT);
         action(left,cursor,w,12,()->{
             if(!signatureConfirm){signatureConfirm=true;return;}
@@ -301,8 +310,8 @@ public final class FoodDetailPanel {
         int filled = rank.ordinal(), sx = left;
         for (int i = 0; i < MasteryRank.highestIndex(); i++) {
             // Same bitmap star as the item tooltip and the cooking side panel.
-            g.drawString(font, com.chi__you.cuisinejournal.food.tooltip.TooltipText.star(i < filled ? JournalTheme.TEXT_ACCENT : 0x4A3E33),
-                    sx, cursor, 0xFFFFFFFF, false);
+            g.drawString(font, com.chi__you.cuisinejournal.food.tooltip.TooltipText.star(i < filled ? JournalTheme.TEXT_ACCENT : JournalTheme.STAR_EMPTY),
+                    sx, cursor, JournalTheme.TEXT, false);
             sx += 9;
         }
         Component rankName = Component.translatable(rank.translationKey());
@@ -339,40 +348,43 @@ public final class FoodDetailPanel {
 
     /** Health / regen / duration bars as in the item tooltip, with a ★0–★5 switch; vanilla food shows hunger icons. */
     private static int attributes(GuiGraphics g, Font font, Packets.DishView dish, int left, int right, int cursor, boolean rated) {
+        boolean starsOn = ClientJournalState.starsEnabled();
         boolean vanilla = ClientJournalState.vanillaFood();
         boolean valheim = !vanilla && CuisineFoodClientState.active();
-        var data = valheim ? CuisineFoodTooltip.info(dish.target(), rated ? shownStars : MasteryRank.highestIndex()) : null;
+        int previewStars = !rated ? MasteryRank.highestIndex() : starsOn ? shownStars : 2;
+        var data = valheim ? CuisineFoodTooltip.info(dish.target(), previewStars) : null;
         if (!vanilla && data == null) return cursor;
         int titleY = cursor;
         var rules = ClientJournalState.rules();
-        boolean switchable = rated && (valheim || rules != null && rules.bonusesEnabled());
+        boolean switchable = starsOn && rated && (valheim || rules != null && rules.bonusesEnabled());
         int switchWidth = switchable ? (MasteryRank.highestIndex() + 1) * 14 + 4 : 0;
         cursor = section(g, font, "attributes", left, cursor, right - left - switchWidth);
         if (switchable) starSwitch(g, font, dish, right, titleY);
         if (vanilla) {
             ItemStack stack = JournalText.stackOf(dish.target());
             var properties = stack.getFoodProperties(null);
-            int nutrition = properties == null ? dish.nutrition() : properties.nutrition();
-            float modifier = properties == null ? dish.saturation() : com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties);
-            if (rated && rules != null && rules.bonusesEnabled() && shownStars > 0) {
-                var value = CuisineVanillaBonuses.calculate(nutrition, modifier, new MealStamp(shownStars, false, 5, null, ""),
-                        rules.vanillaSaturationMultiplierPerStar(), rules.vanillaMaxStarSaturation(),
-                        rules.vanillaPerfectNutritionMultiplier());
-                nutrition = value.nutrition(); modifier = value.saturationModifier();
-            }
-            if (com.chi__you.cuisinejournal.food.CuisineGameplayRules.nutritionDisplayEnabled()) {
+            if (JournalText.canConsumeInHand(stack)
+                    && com.chi__you.cuisinejournal.food.CuisineEdibility.isFood(properties)
+                    && CuisineGameplayRules.nutritionDisplayEnabled()) {
+                int nutrition = properties.nutrition();
+                float modifier = com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties);
+                if (rated && rules != null && rules.bonusesEnabled() && shownStars > 0) {
+                    var value = CuisineVanillaBonuses.calculate(nutrition, modifier, new MealStamp(shownStars, false, 5, null, ""),
+                            rules.vanillaSaturationMultiplierPerStar(), rules.vanillaMaxStarSaturation(),
+                            rules.vanillaPerfectNutritionMultiplier());
+                    nutrition = value.nutrition(); modifier = value.saturationModifier();
+                }
                 Component line = com.chi__you.cuisinejournal.client.tooltip.NutritionTooltip.format(nutrition, modifier);
                 g.drawString(font, line, left, cursor + 1, 0xFFFFFFFF, true);
                 cursor += 13;
             }
-            // Same wording as the item tooltip: "滋养（03:00）", level and chance included.
-            if (properties != null) for (var pair : com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(properties)) {
-                var instance = pair.getFirst();
-                if (instance == null || !Float.isFinite(pair.getSecond()) || pair.getSecond() <= 0) continue;
-                Component line = com.chi__you.cuisinejournal.client.tooltip.NativeFoodEffectTooltip
-                        .format(instance, Math.min(1F, pair.getSecond()));
-                effectRow(g, font, instance.getEffect().value(), line, left, right, cursor);
-                cursor += 11;
+            if (CuisineGameplayRules.nativeEffectsEnabled()) {
+                for (var pair : nativeEffects(dish, stack, properties)) {
+                    var instance = pair.getFirst();
+                    Component line = NativeFoodEffectTooltip.format(instance, Math.min(1F, pair.getSecond()));
+                    effectRow(g, font, instance.getEffect().value(), line, left, right, cursor);
+                    cursor += 11;
+                }
             }
             return cursor + 4;
         }
@@ -380,15 +392,15 @@ public final class FoodDetailPanel {
         List<FoodTooltipComponent.StatBar> bars = CuisineFoodTooltip.statBars(data, false);
         int labelWidth = 0;
         for (var bar : bars) labelWidth = Math.max(labelWidth, font.width(bar.label()));
-        int barX = left + labelWidth + 6, valueX = barX + 40 + 6;
+        int barX = left + labelWidth + 6, valueX = barX + BAR_WIDTH + 6;
         for (var bar : bars) {
-            g.drawString(font, bar.label(), left, cursor + 1, 0xFFFFFFFF, false);
-            ClientFoodTooltipComponent.drawBar(g, barX, cursor + 4, bar);
-            clippedText(g, font, bar.value(), valueX, cursor + 1, right - valueX, 0xFFFFFFFF);
+            g.drawString(font, JournalTheme.legible(bar.label()), left, cursor + 1, JournalTheme.TEXT, false);
+            attributeBar(g, barX, cursor + 4, bar);
+            clippedText(g, font, JournalTheme.legible(bar.value()), valueX, cursor + 1, right - valueX, JournalTheme.TEXT);
             cursor += 12;
         }
         cursor += 1;
-        clippedText(g, font, CuisineFoodTooltip.slotSummary(data), left, cursor, right - left, 0xFFFFFFFF);
+        clippedText(g, font, JournalTheme.legible(CuisineFoodTooltip.slotSummary(data)), left, cursor, right - left, JournalTheme.TEXT);
         cursor += 11;
         for (var entry : CuisineFoodTooltip.effectEntries(data)) {
             effectRow(g, font, entry.effect(), entry.text(), left, right, cursor);
@@ -397,16 +409,56 @@ public final class FoodDetailPanel {
         return cursor + 4;
     }
 
+    private static void attributeBar(GuiGraphics g, int x, int y, FoodTooltipComponent.StatBar bar) {
+        int shadow = JournalTheme.shade(0x90);
+        g.fill(x + 1, y + 1, x + BAR_WIDTH + 1, y + BAR_HEIGHT + 1, shadow);
+        g.fill(x, y, x + BAR_WIDTH, y + BAR_HEIGHT, JournalTheme.BAR_TRACK);
+        attributeFill(g, x, y, bar.ghostFill(), bar.ghostColor());
+        attributeFill(g, x, y, bar.fill(), bar.fillColor());
+        int overflow = FoodBarScale.overflowWidth(bar.overflowFill(), BAR_WIDTH);
+        if (overflow > 0) {
+            int lineY = y + BAR_HEIGHT + 1;
+            g.fill(x + 1, lineY + 1, x + overflow + 1, lineY + 2, shadow);
+            g.fill(x, lineY, x + overflow, lineY + 1, 0xFF000000 | FoodBarScale.overflowColor(bar.fillColor()));
+        }
+    }
+
+    private static void attributeFill(GuiGraphics g, int x, int y, float fraction, int color) {
+        if (!Float.isFinite(fraction) || fraction <= 0F) return;
+        int width = Math.max(2, Math.min(BAR_WIDTH, Math.round(fraction * BAR_WIDTH)));
+        g.fill(x, y, x + width, y + BAR_HEIGHT, 0xFF000000 | color);
+    }
+
+    private static Packets.DishView effectDish;
+    private static long effectRevision;
+    private static List<Pair<MobEffectInstance, Float>> effectRows = List.of();
+
+    private static List<Pair<MobEffectInstance, Float>> nativeEffects(Packets.DishView dish, ItemStack stack, FoodProperties properties) {
+        long revision = ClientJournalState.revision();
+        if (effectDish == dish && effectRevision == revision) return effectRows;
+        List<Pair<MobEffectInstance, Float>> rows = new ArrayList<>();
+        if (properties != null) rows.addAll(com.chi__you.cuisinejournal.food.FoodPropertiesAccess.effects(properties));
+        if (KaleidoscopeFood.nativeDrink(stack)) {
+            KaleidoscopeFood.collectEffects(stack, false, (effect, chance) -> rows.add(Pair.of(effect, chance)));
+        } else {
+            for (var effect : ModFoodCompat.previewEffects(stack)) rows.add(Pair.of(effect, 1F));
+        }
+        effectRows = rows.stream().filter(pair -> pair.getFirst() != null
+                        && Float.isFinite(pair.getSecond()) && pair.getSecond() > 0)
+                .distinct().toList();
+        effectDish = dish;
+        effectRevision = revision;
+        return effectRows;
+    }
+
     /** "★0 … ★5" on the section title line; the player's own star is slightly brighter. */
     private static void starSwitch(GuiGraphics g, Font font, Packets.DishView dish, int right, int y) {
         int current = ClientJournalState.isDiscovered(dish.target()) ? ClientJournalState.rank(dish.target()).ordinal() : -1;
         int chipW = 13, cx = right - (MasteryRank.highestIndex() + 1) * (chipW + 1) + 1;
         for (int i = 0; i <= MasteryRank.highestIndex(); i++) {
             boolean on = i == shownStars, hover = hovered(cx, y - 1, chipW, 10);
-            if (on) {
-                g.fill(cx, y - 1, cx + chipW, y + 9, 0x24E8A93C);
-                JournalTheme.border(g, cx, y - 1, chipW, 10, 0xA0E8A93C);
-            } else if (hover) g.fill(cx, y - 1, cx + chipW, y + 9, 0x21FFE9C7);
+            if (on) JournalTheme.box(g, cx, y - 1, chipW, 10, JournalTheme.accent(0x24), JournalTheme.accent(0xA0));
+            else if (hover) JournalTheme.rounded(g, cx, y - 1, chipW, 10, JournalTheme.hover(0x21));
             int colour = on ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT : i == current ? JournalTheme.TEXT_DIM : JournalTheme.TEXT_FAINT;
             Component label = Component.literal("\u2605" + i);
             int lw = Math.round(font.width(label) * 0.75F);
@@ -424,7 +476,7 @@ public final class FoodDetailPanel {
     private static void effectRow(GuiGraphics g, Font font, MobEffect effect, Component text, int left, int right, int y) {
         int rowW = Math.min(right - left, 12 + font.width(text) + 2);
         boolean hover = hovered(left - 2, y - 1, rowW + 4, 11);
-        if (hover) g.fill(left - 2, y - 1, left + rowW + 2, y + 10, 0x21FFE9C7);
+        if (hover) JournalTheme.hoverRow(g, left - 2, y - 1, rowW + 4, 11);
         String slot = "effect/" + com.chi__you.cuisinejournal.food.EffectAccess.id(effect);
         float t = HOVER.getOrDefault(slot, 0F);
         t = hover ? Math.min(1F, t + frameStep) : Math.max(0F, t - frameStep);
@@ -433,18 +485,18 @@ public final class FoodDetailPanel {
         var sprite = Minecraft.getInstance().getMobEffectTextures().get(com.chi__you.cuisinejournal.food.EffectAccess.holder(effect));
         g.pose().pushPose();
         g.pose().translate(left + 4.5F, y + 4.5F, t > 0F ? 50 : 0);
-        g.pose().scale(scale, scale, 1F);
-        g.blit(-4, -4, 0, 9, 9, sprite);
+        g.pose().scale(scale * 0.5F, scale * 0.5F, 1F);
+        g.blit(-9, -9, 0, 18, 18, sprite);
         g.pose().popPose();
-        clippedText(g, font, text, left + 12, y + 1, right - left - 12, 0xFFFFFFFF);
+        clippedText(g, font, JournalTheme.legible(text), left + 12, y + 1, right - left - 12, JournalTheme.TEXT);
         List<Component> tip = new ArrayList<>();
         tip.add(effect.getDisplayName().copy().withStyle(effect.getCategory().getTooltipFormatting()));
         String key = effect.getDescriptionId() + ".description";
         if (net.minecraft.client.resources.language.I18n.exists(key))
             for (var line : font.getSplitter().splitLines(Component.translatable(key), 200, net.minecraft.network.chat.Style.EMPTY))
-                tip.add(Component.literal(line.getString()).withStyle(s -> s.withColor(0xA79279)));
+                tip.add(Component.literal(line.getString()).withStyle(s -> s.withColor(JournalTheme.tip(JournalTheme.TEXT_DIM))));
         boolean viewer = com.chi__you.cuisinejournal.client.compat.RecipeViewerBridge.canShowEffect();
-        if (viewer) tip.add(Component.translatable("cuisinejournal.detail.effect_open").withStyle(s -> s.withColor(0x6E6153)));
+        if (viewer) tip.add(Component.translatable("cuisinejournal.detail.effect_open").withStyle(s -> s.withColor(JournalTheme.tip(JournalTheme.TEXT_FAINT))));
         Hotspot spot = new Hotspot(left - 2, y - 1, rowW + 4, 11, HotKind.ACTION, null, null,
                 viewer ? () -> com.chi__you.cuisinejournal.client.compat.RecipeViewerBridge.showEffect(effect) : () -> { });
         HOTSPOTS.add(spot);
@@ -469,10 +521,8 @@ public final class FoodDetailPanel {
             int w = 12 + font.width(name) + 9;
             if (fx > left && fx + w > right) { fx = left; cursor += 13; }
             boolean open = id.equals(openFlavor), hover = hovered(fx - 2, cursor - 2, w + 3, 13);
-            if (open) {
-                g.fill(fx - 2, cursor - 2, fx + w + 1, cursor + 11, 0x1AE8A93C);
-                JournalTheme.border(g, fx - 2, cursor - 2, w + 3, 13, 0x99E8A93C);
-            } else if (hover) g.fill(fx - 2, cursor - 2, fx + w + 1, cursor + 11, 0x21FFE9C7);
+            if (open) JournalTheme.box(g, fx - 2, cursor - 2, w + 3, 13, JournalTheme.accent(0x1A), JournalTheme.accent(0x99));
+            else if (hover) JournalTheme.rounded(g, fx - 2, cursor - 2, w + 3, 13, JournalTheme.hover(0x21));
             if (entry != null) FlavorUi.icon(g, entry.preset(), fx, cursor - 1, 10);
             else FlavorUi.leaf(g, fx, cursor - 1, 10);
             g.drawString(font, name, fx + 12, cursor, hover || open ? JournalTheme.TEXT : JournalTheme.DISCOVERY, false);
@@ -498,8 +548,8 @@ public final class FoodDetailPanel {
             boolean rule = stages.size() > 1;
             if (rule) boxHeight += 9;
             // Background first so the stage text stays fully bright on top of it.
-            g.fill(left, cursor, right, cursor + boxHeight, 0x40000000);
-            g.fill(left, cursor, left + 1, cursor + boxHeight, 0x99E8A93C);
+            JournalTheme.rounded(g, left, cursor, right - left, boxHeight, JournalTheme.shade(0x40));
+            g.fill(left, cursor + 1, left + 1, cursor + boxHeight - 1, JournalTheme.accent(0x99));
             int ty = cursor + 3;
             for (int i = 0; i < stages.size(); i++) {
                 FlavorStage stage = stages.get(i);
@@ -574,7 +624,7 @@ public final class FoodDetailPanel {
             if (slot.count() > 1) {
                 String n = "\u00d7" + slot.count();
                 g.pose().pushPose(); g.pose().translate(0, 0, 200);
-                small(g, font, Component.literal(n), cx + 18 - Math.round(font.width(n) * 0.75F), cy + 12, 0xFFFFFFFF);
+                small(g, font, Component.literal(n), cx + 18 - Math.round(font.width(n) * 0.75F), cy + 12, JournalTheme.TEXT);
                 g.pose().popPose();
             }
             HOTSPOTS.add(new Hotspot(cx, cy, 18, 18, HotKind.SLOT, shown, slot.tag(), null));
@@ -604,17 +654,16 @@ public final class FoodDetailPanel {
     private static void pin(GuiGraphics g, int px, int py, ResourceLocation dish, ResourceLocation recipe, int target,
                             boolean on, boolean full) {
         boolean hover = !full && hovered(px, py, PIN_W, PIN_H);
-        int edge = on ? (hover ? 0xFFB5DD8A : JournalTheme.TEXT_GOOD) : full ? 0xFF3A2C1F
-                : hover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER;
-        g.fill(px, py, px + PIN_W, py + PIN_H, on ? 0x268FBF5E : 0xFF1B140E);
-        JournalTheme.border(g, px, py, PIN_W, PIN_H, edge);
+        int edge = on ? (hover ? JournalTheme.mix(JournalTheme.TEXT_GOOD, 0xFFFFFFFF, 0.35F) : JournalTheme.TEXT_GOOD)
+                : full ? JournalTheme.LINE : hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE_STRONG;
+        JournalTheme.box(g, px, py, PIN_W, PIN_H, on ? JournalTheme.good(0x26) : hover ? JournalTheme.SURFACE_HIGH : JournalTheme.SURFACE, edge);
         // Pushpin, 7×7 pixel art centred by arithmetic rather than by eye: the frame is odd on both
         // axes so the remainder is exactly zero (3px / 2px clear on every side).
         int artW = PIN_ART[0].length(), artH = PIN_ART.length;
-        int ink = on ? JournalTheme.TEXT_GOOD : full ? 0xFF4A3A2A : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
-        int shine = on ? 0xFFC8EBA0 : full ? 0xFF5A4A38 : 0xFFE6D7BE;
-        int shade = on ? 0xFF50783A : full ? 0xFF2E2318 : 0xFF6E6153;
-        int needle = full ? 0xFF3A2C1F : 0xFFA79279;
+        int ink = on ? JournalTheme.TEXT_GOOD : full ? JournalTheme.LINE_STRONG : hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM;
+        int shine = JournalTheme.mix(ink, 0xFFFFFFFF, 0.45F);
+        int shade = JournalTheme.mix(ink, 0xFF000000, 0.4F);
+        int needle = full ? JournalTheme.LINE : JournalTheme.TEXT_DIM;
         int ox = px + (PIN_W - artW) / 2, oy = py + (PIN_H - artH) / 2;
         for (int row = 0; row < PIN_ART.length; row++) {
             String line = PIN_ART[row];
@@ -642,8 +691,7 @@ public final class FoodDetailPanel {
                                     int trackedIndex, boolean thisTracked, boolean full, int left, int right, int cursor) {
         if (thisTracked) {
             int target = tracked.target();
-            g.fill(left, cursor, right, cursor + 16, 0xFF1B140E);
-            JournalTheme.border(g, left, cursor, right - left, 16, JournalTheme.PANEL_BORDER);
+            JournalTheme.box(g, left, cursor, right - left, 16, JournalTheme.good(0x14), JournalTheme.good(0x66));
             Component label = Component.translatable("cuisinejournal.tracking.active");
             g.drawString(font, label, left + 5, cursor + 4, JournalTheme.TEXT_GOOD, false);
             int x = left + 5 + font.width(label) + 6;
@@ -676,8 +724,7 @@ public final class FoodDetailPanel {
 
     private static void arrow(GuiGraphics g, Font font, int x, int y, String glyph, Runnable run) {
         boolean hover = hovered(x, y, 12, 11);
-        g.fill(x, y, x + 12, y + 11, hover ? 0xFF2A2018 : 0xFF1B140E);
-        JournalTheme.border(g, x, y, 12, 11, hover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER);
+        JournalTheme.iconButton(g, x, y, 12, 11, hover, false);
         g.drawString(font, glyph, x + (12 - font.width(glyph) + 1) / 2, y + 2, hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
         action(x, y, 12, 11, run);
     }
@@ -731,9 +778,9 @@ public final class FoodDetailPanel {
         g.drawString(font, font.plainSubstrByWidth(path.getString(), Math.max(1, available - 12)), left, cursor, JournalTheme.TEXT_DIM, false);
         boolean manual = ClientJournalState.categoryEditor().manualItems().contains(dish.target());
         int markerX = left + available - 9;
-        g.fill(markerX, cursor, markerX + 9, cursor + 9, 0xFF0E0A07);
+        JournalTheme.rounded(g, markerX, cursor, 9, 9, JournalTheme.INSET);
         if (manual) g.fill(markerX + 3, cursor + 3, markerX + 6, cursor + 6, JournalTheme.ADJUSTED);
-        else JournalTheme.border(g, markerX + 1, cursor + 1, 7, 7, JournalTheme.TEXT_FAINT);
+        else JournalTheme.outline(g, markerX + 1, cursor + 1, 7, 7, JournalTheme.TEXT_FAINT);
         if (editing) {
             Component change = Component.translatable("cuisinejournal.edit.change");
             JournalTheme.value(g, font, change, left + available, cursor + 12, JournalTheme.TEXT_ACCENT);

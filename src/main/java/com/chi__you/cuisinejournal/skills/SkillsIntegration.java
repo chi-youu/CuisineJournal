@@ -1,202 +1,308 @@
 package com.chi__you.cuisinejournal.skills;
 
 import com.chi__you.cuisinejournal.config.ConfigManager;
+import com.chi__you.cuisinejournal.config.ServerConfig;
+import com.chi__you.cuisinejournal.culinary.CulinaryProfile;
 import com.chi__you.cuisinejournal.culinary.ProfileManager;
 import com.chi__you.cuisinejournal.food.*;
 import com.chi__you.cuisinejournal.network.Network;
-import com.chi__you.cuisinejournal.network.ServerPacketHandler;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.puffish.skillsmod.api.SkillsAPI;
-import net.puffish.skillsmod.api.reward.*;
-import java.util.*;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Applies persisted skill purchases and publishes their authoritative client view. */
 public final class SkillsIntegration {
-    public static final ResourceLocation TREE = ResourceLocation.parse("cuisinejournal:valheim");
-    public static final ResourceLocation VANILLA_TREE = ResourceLocation.parse("cuisinejournal:vanilla");
-    public static ResourceLocation currentTree() { return CuisineFoodRuntime.active() ? TREE : VANILLA_TREE; }
-    private static final ResourceLocation SOURCE = ResourceLocation.parse("cuisinejournal:cooking_level");
-    private static final Map<UUID,Map<String,CompoundTag>> CONTRIBUTIONS = new HashMap<>();
-    private static final Set<UUID> PENDING = new HashSet<>();
-    private static final Map<UUID,Boolean> MODES = new HashMap<>();
-    private static final Map<UUID,Float> SHIELDS = new HashMap<>();
-    private static final Map<UUID,Long> REFILLS = new HashMap<>();
-    private static final Map<UUID,Set<String>> EXPECTED = new HashMap<>();
-    private static final Set<UUID> REFRESH = new HashSet<>();
+    private static final Map<UUID, Boolean> MODES = new HashMap<>();
+    private static final Map<UUID, Float> SHIELDS = new HashMap<>();
+    private static final Map<UUID, Float> SHIELD_CAPACITIES = new HashMap<>();
+    private static final Map<UUID, Long> REFILLS = new HashMap<>();
+    private static final Set<UUID> SYNC_PENDING = new HashSet<>();
+    private static final Set<UUID> RECONCILE_PENDING = new HashSet<>();
+
     private SkillsIntegration() {}
 
-    public static void install() {
-        installRewards();
+    /** Coalesces page-only refreshes such as newly discovered dishes. */
+    public static void requestSync(ServerPlayer player) {
+        SYNC_PENDING.add(player.getUUID());
     }
-    public static void installRewards() {
-        SkillsAPI.registerReward(ResourceLocation.parse("cuisinejournal:skill"), context -> context.getData()
-                .andThen(element -> element.getAsObject()).andThen(object -> object.getString("id").andThen(id -> object.getObject("effects").mapSuccess(effectObject -> {
-                    CompoundTag effects = new CompoundTag();
-                    var json = effectObject.getJson();
-                    json.entrySet().forEach(e -> effects.putDouble(e.getKey(),e.getValue().getAsDouble()));
-                    String tree = object.getJson().has("tree")
-                            ? object.getString("tree").getSuccess().orElseThrow() : "valheim";
-                    if(!tree.equals("valheim")&&!tree.equals("vanilla"))throw new IllegalArgumentException("Unknown skill tree " + tree);
-                    return new SkillReward(tree,id,effects);
-                }))));
-    }
-    private record SkillReward(String tree, String id, CompoundTag effects) implements Reward {
-        private String key() { return tree + "/" + id; }
-        public void update(RewardUpdateContext context) {
-            UUID uuid = context.getPlayer().getUUID();
-            var values = CONTRIBUTIONS.computeIfAbsent(uuid, ignored -> new LinkedHashMap<>());
-            if (context.getCount() <= 0) values.remove(key());
-            else {
-                var scaled = new CompoundTag();
-                effects.getAllKeys().forEach(k -> scaled.putDouble(k,effects.getDouble(k)*context.getCount()));
-                if (tree.equals(CuisineFoodRuntime.active() ? "valheim" : "vanilla")) values.put(key(),scaled);
-                else values.remove(key());
-            }
-            PENDING.add(uuid);
-        }
-        public void dispose(RewardDisposeContext context) {
-            CONTRIBUTIONS.forEach((uuid,map) -> { map.remove(key()); REFRESH.add(uuid); });
-        }
+
+    /** Coalesces updates that also change derived gameplay attributes. */
+    public static void requestReconcile(ServerPlayer player) {
+        UUID id = player.getUUID();
+        SYNC_PENDING.add(id);
+        RECONCILE_PENDING.add(id);
     }
 
     public static void tick(ServerPlayer player) {
-        var manager = ProfileManager.get();
+        ProfileManager manager = ProfileManager.get();
         if (manager == null) return;
-        var profile = manager.of(player);
-        ((VanillaSkillNutrition.NutritionOwner)player.getFoodData()).cuisinejournal$owner(player);
-        if (REFRESH.remove(player.getUUID())) {
-            SkillsAPI.updateRewards(player,SkillReward.class);
-            PENDING.add(player.getUUID());
-        }
-        boolean active = CuisineFoodRuntime.active();
-        ResourceLocation activeTree = currentTree();
-        boolean available = SkillsAPI.getCategory(activeTree).isPresent();
-        if (profile.skillsActive()!=available) PENDING.add(player.getUUID());
-        SkillsAPI.getCategory(active ? VANILLA_TREE : TREE).ifPresent(tree -> {
-            if(tree.isUnlocked(player))tree.lock(player);
-        });
-        Boolean previous = MODES.put(player.getUUID(),active);
-        if (previous == null || previous != active) {
-            CONTRIBUTIONS.remove(player.getUUID());
-            EXPECTED.remove(player.getUUID());
-            SHIELDS.remove(player.getUUID());
-            for (var id : List.of(TREE,VANILLA_TREE)) SkillsAPI.getCategory(id).ifPresent(tree -> {
-                if (id.equals(activeTree)) tree.unlock(player); else tree.lock(player);
-            });
-            SkillsAPI.updateRewards(player,SkillReward.class);
-            profile.setSkillsActive(available);
-            PENDING.add(player.getUUID());
-            if(previous!=null&&previous!=active)CuisineFoodService.clear(player);
-        }
-        SkillsAPI.getCategory(activeTree).ifPresent(tree -> {
-            if(!tree.isUnlocked(player)) {
-                tree.unlock(player);SkillsAPI.updateRewards(player,SkillReward.class);PENDING.add(player.getUUID());
-            }
-            int points = profile.cookingLevel(ConfigManager.server().progression.toCurve());
-            if (tree.getPoints(player,SOURCE) != points) {
-                tree.setPointsSilently(player,SOURCE,points);
-                PENDING.add(player.getUUID());
-            }
-            if(player.tickCount%20==0 || previous==null) {
-                Set<String> current=tree.streamUnlockedSkills(player).map(net.puffish.skillsmod.api.Skill::getId)
-                        .collect(java.util.stream.Collectors.toSet());
-                Set<String> expected=EXPECTED.put(player.getUUID(),current);
-                if(!current.equals(expected))SkillsAPI.updateRewards(player,SkillReward.class);
-            }
-        });
-        if (!active) VanillaSkillNutrition.sendIfChanged(player);
-        if (PENDING.remove(player.getUUID())) {
-            if(!player.isDeadOrDying())SkillsAPI.getCategory(activeTree).ifPresent(tree -> {
-                if(tree.getSpentPoints(player)>tree.getPointsTotal(player))tree.resetSkills(player);
-            });
-            profile.setSkillBonuses(CookingSkills.sum(CONTRIBUTIONS.getOrDefault(player.getUUID(),Map.of()).values()));
-            profile.setSkillMode(active?"valheim":"vanilla");
-            profile.setSkillsActive(available);
-            reconcileCapacity(player);
-            VanillaSkillNutrition.reconcile(player);
-            if (active) CuisineFoodEvents.synchronizeHealth(player,CuisineFoodService.state(player));
-            player.setHealth(Math.min(player.getHealth(),player.getMaxHealth()));
-            sync(player);
-            ServerPacketHandler.sendProfile(player);
-            ServerPacketHandler.sendExtras(player);
-            ServerPacketHandler.sendStatistics(player);
-            CuisineFoodSync.send(player);
-        }
-        float before = SHIELDS.getOrDefault(player.getUUID(),0F);
-        if (!available || player.isDeadOrDying() || CookingSkills.value(profile,"shield") <= 0) {
-            SHIELDS.remove(player.getUUID());
-            if(player.isDeadOrDying())REFILLS.remove(player.getUUID());
-            if (before > 0) sync(player);
-            return;
-        }
-        long now = player.server.overworld().getGameTime();
-        long next = REFILLS.computeIfAbsent(player.getUUID(),id -> Math.max(now+200,player.getPersistentData().getLong("cuisinejournal:shield_next_refill")));
-        if (now >= next) {
-            SHIELDS.put(player.getUUID(),(float)CookingSkills.value(profile,"shield"));
-            REFILLS.put(player.getUUID(),now + 200);
-            player.getPersistentData().putLong("cuisinejournal:shield_next_refill",now+200);
-            sync(player);
-        }
+        ((VanillaSkillNutrition.NutritionOwner) player.getFoodData()).cuisinejournal$owner(player);
+
+        UUID id = player.getUUID();
+        boolean valheim = CuisineFoodRuntime.active();
+        boolean modeNeedsReconcile = updateMode(player, valheim);
+        boolean reconcile = modeNeedsReconcile || RECONCILE_PENDING.remove(id);
+        boolean refresh = SYNC_PENDING.remove(id);
+        CulinaryProfile profile = manager.of(player);
+        ServerConfig config = ConfigManager.server();
+        if (reconcile) reconcileGameplay(player, profile, config, valheim);
+        boolean shieldChanged = updateShield(player);
+        if (!valheim) VanillaSkillNutrition.sendIfChanged(player);
+        if (reconcile || refresh || shieldChanged) sync(player);
     }
+
+    /** Reconciles skill-dependent attributes after a catalogue or config publication. */
+    public static void reconcile(ServerPlayer player) {
+        ProfileManager manager = ProfileManager.get();
+        if (manager == null) return;
+        UUID id = player.getUUID();
+        boolean valheim = CuisineFoodRuntime.active();
+        updateMode(player, valheim);
+        SYNC_PENDING.remove(id);
+        RECONCILE_PENDING.remove(id);
+        reconcileGameplay(player, manager.of(player), ConfigManager.server(), valheim);
+        updateShield(player);
+        if (!valheim) VanillaSkillNutrition.sendIfChanged(player);
+        sync(player);
+    }
+
     public static void sync(ServerPlayer player) {
-        var p = ProfileManager.get().of(player);
-        Network.toPlayer(player,new SkillPackets.Sync(p.skillsActive(),CookingSkills.starCap(p),CookingSkills.eatMultiplier(p),
-                CookingSkills.value(p,"perfect"),CookingSkills.value(p,"floor"),CookingSkills.value(p,"batch"),
-                SHIELDS.getOrDefault(player.getUUID(),0F),Math.max(.05,1+CookingSkills.value(p,"duration")),
-                VanillaSkillNutrition.hungerCap(player),VanillaSkillNutrition.saturationCap(player)));
+        ProfileManager manager = ProfileManager.get();
+        if (manager == null) return;
+        CulinaryProfile profile = manager.of(player);
+        ServerConfig config = ConfigManager.server();
+        boolean valheim = CuisineFoodRuntime.active();
+        int dishCount = com.chi__you.cuisinejournal.recipe.CulinaryRegistries.current().size();
+        int cookingLevel = profile.cookingLevel(config.progression.toCurve());
+        double cookingSpeed = SkillEngine.passiveSpeed(cookingLevel, config)
+                + SkillEngine.bonus(profile, config, valheim, dishCount, "cooking_speed");
+        double perfect = SkillEngine.passivePerfect(cookingLevel, config)
+                + SkillEngine.bonus(profile, config, valheim, dishCount, "perfect_chance");
+        Network.toPlayer(player, new SkillPackets.SyncState(
+                config.skills.enabled, config.skills.levelPassiveEnabled, config.skills.experimentalFeatures,
+                valheim, SkillEngine.totalPoints(profile, config), profile.skillSpent(valheim),
+                config.skills.resetExperienceLevels, 0, config.skills.downgradeXpCost,
+                config.skills.levelPassiveCap,
+                config.skills.speedPerLevel, config.skills.perfectPerLevel,
+                SkillEngine.entries(profile, config, valheim, dishCount), cookingSpeed, perfect,
+                SkillEngine.bonus(profile, config, valheim, dishCount, "eating_speed"),
+                SHIELDS.getOrDefault(player.getUUID(), 0F),
+                valheim ? CuisineFoodCapacity.ordinary(player) : 0,
+                valheim ? CuisineFoodCapacity.temporary(player) : 0,
+                VanillaSkillNutrition.hungerCap(player), VanillaSkillNutrition.saturationCap(player)));
     }
-    public static float absorb(ServerPlayer player,float damage) {
-        if (damage <= 0 || CookingSkills.value(player,"shield")<=0) return damage;
-        float shield = SHIELDS.getOrDefault(player.getUUID(),0F);
-        if(shield>0) { SHIELDS.put(player.getUUID(),CookingSkills.shieldRemaining(shield,damage)); sync(player); }
-        return CookingSkills.shieldDamage(shield,damage);
+
+    public static boolean upgrade(ServerPlayer player, String skillId) {
+        ProfileManager manager = ProfileManager.get();
+        if (manager == null) return false;
+        boolean valheim = CuisineFoodRuntime.active();
+        boolean modeNeedsReconcile = updateMode(player, valheim);
+        ServerConfig config = ConfigManager.server();
+        CulinaryProfile profile = manager.of(player);
+        int dishCount = com.chi__you.cuisinejournal.recipe.CulinaryRegistries.current().size();
+        if (player.isDeadOrDying()) {
+            if (modeNeedsReconcile) reconcile(player);
+            else sync(player);
+            return false;
+        }
+        int xpCost = SkillEngine.upgrade(profile, config, valheim, dishCount, skillId,
+                player.experienceLevel, player.isCreative());
+        if (xpCost < 0) {
+            if (modeNeedsReconcile) {
+                reconcileGameplay(player, profile, config, valheim);
+                updateShield(player);
+            }
+            sync(player);
+            return false;
+        }
+        if (xpCost > 0) player.giveExperienceLevels(-xpCost);
+        reconcileGameplay(player, profile, config, valheim);
+        updateShield(player);
+        if (!valheim) VanillaSkillNutrition.sendIfChanged(player);
+        sync(player);
+        return true;
     }
-    private static void reconcileCapacity(ServerPlayer player) {
-        if (!CuisineFoodRuntime.active()) return;
-        var s = CuisineFoodService.state(player);
-        // Drop newest records only when a reload/admin change removes capacity; never re-grant food.
-        var removed=new ArrayList<CuisineFoodEntry>();
-        while (s.usedFoodSlots() > CuisineFoodCapacity.ordinary(player) && !s.foods().isEmpty())
-            removed.add(s.foods().remove(s.foods().size()-1));
-        while (s.temporaryFoods().stream().mapToInt(CuisineFoodEntry::slotCost).sum() > CuisineFoodCapacity.temporary(player)
-                && !s.temporaryFoods().isEmpty()) removed.add(s.temporaryFoods().remove(s.temporaryFoods().size()-1));
-        CuisineFoodEffects.replaceTemporary(player,s,removed);
-        CuisineFoodService.save(player,s);
+
+    public static boolean downgrade(ServerPlayer player, String skillId) {
+        ProfileManager manager = ProfileManager.get();
+        if (manager == null) return false;
+        boolean valheim = CuisineFoodRuntime.active();
+        boolean modeNeedsReconcile = updateMode(player, valheim);
+        ServerConfig config = ConfigManager.server();
+        CulinaryProfile profile = manager.of(player);
+        int dishCount = com.chi__you.cuisinejournal.recipe.CulinaryRegistries.current().size();
+        if (player.isDeadOrDying() || (valheim && CuisineFoodService.state(player).isReadOnly())) {
+            if (modeNeedsReconcile) reconcile(player);
+            else sync(player);
+            return false;
+        }
+        int xpCost = SkillEngine.downgrade(profile, config, valheim, dishCount, skillId,
+                player.experienceLevel, player.isCreative());
+        if (xpCost < 0) {
+            if (modeNeedsReconcile) {
+                reconcileGameplay(player, profile, config, valheim);
+                updateShield(player);
+            }
+            sync(player);
+            return false;
+        }
+        if (xpCost > 0) player.giveExperienceLevels(-xpCost);
+        if ("food_shield".equals(skillId)) {
+            SHIELDS.remove(player.getUUID());
+            delayShieldRefill(player);
+        }
+        reconcileGameplay(player, profile, config, valheim);
+        updateShield(player);
+        if (!valheim) VanillaSkillNutrition.sendIfChanged(player);
+        sync(player);
+        return true;
     }
-    public static int open(ServerPlayer player) {
-        tick(player);
-        var tree=SkillsAPI.getCategory(currentTree());
-        if(tree.isEmpty()) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal("百味纪技能树未能加载，请检查日志中的 puffish_skills 数据包错误。"),false);
+
+    public static int reset(ServerPlayer player) {
+        ProfileManager manager = ProfileManager.get();
+        if (manager == null) return 0;
+        boolean valheim = CuisineFoodRuntime.active();
+        boolean modeNeedsReconcile = updateMode(player, valheim);
+        if (player.isDeadOrDying() || valheim && CuisineFoodService.state(player).isReadOnly()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("当前状态无法洗点。"), false);
+            if (modeNeedsReconcile) reconcile(player);
             return 0;
         }
-        tree.get().openScreen(player);
-        return 1;
-    }
-    public static int reset(ServerPlayer player) {
-        tick(player);
-        if (player.isDeadOrDying() || CuisineFoodRuntime.active() && CuisineFoodService.state(player).isReadOnly() || player.experienceLevel < 5) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal("洗点需要5级原版经验。"),false); return 0;
+
+        ServerConfig config = ConfigManager.server();
+        CulinaryProfile profile = manager.of(player);
+        int experience = player.experienceLevel;
+        int cost = SkillEngine.reset(profile, config, valheim, experience, player.isCreative());
+        if (cost < 0) {
+            int required = Math.max(0, config.skills.resetExperienceLevels);
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "洗点需要" + required + "级原版经验。"), false);
+            if (modeNeedsReconcile) reconcile(player);
+            else sync(player);
+            return 0;
         }
-        var tree = SkillsAPI.getCategory(currentTree());
-        if (tree.isEmpty() || tree.get().getSpentPoints(player) == 0) return 0;
-        player.giveExperienceLevels(-5);
-        if (CuisineFoodRuntime.active()) CuisineFoodService.clear(player);
-        tree.get().resetSkills(player);
-        REFILLS.put(player.getUUID(),player.server.overworld().getGameTime()+200);
+
+        if (cost > 0) player.giveExperienceLevels(-cost);
         SHIELDS.remove(player.getUUID());
-        PENDING.add(player.getUUID()); tick(player);
-        player.displayClientMessage(net.minecraft.network.chat.Component.literal("技能已重置，技能点已退还，已消耗5级原版经验。"),false);
+        delayShieldRefill(player);
+        reconcileGameplay(player, profile, config, valheim);
+        updateShield(player);
+        if (!valheim) VanillaSkillNutrition.sendIfChanged(player);
+        sync(player);
+        player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                "技能已重置，技能点已退还，已消耗" + cost + "级原版经验。"), false);
         return 1;
     }
+
+    public static float absorb(ServerPlayer player, float damage) {
+        if (damage <= 0 || ProfileManager.get() == null) return damage;
+        UUID id = player.getUUID();
+        float shield = SHIELDS.getOrDefault(id, 0F);
+        float capacity = SHIELD_CAPACITIES.getOrDefault(id, 0F);
+        if (player.isDeadOrDying() || capacity <= 0) {
+            SHIELDS.remove(id);
+            if (shield > 0) sync(player);
+            return damage;
+        }
+        shield = Math.min(shield, capacity);
+        float remaining = CookingSkills.shieldRemaining(shield, damage);
+        if (Float.compare(remaining, shield) != 0) {
+            SHIELDS.put(id, remaining);
+            sync(player);
+        }
+        return CookingSkills.shieldDamage(shield, damage);
+    }
+
+    private static boolean updateShield(ServerPlayer player) {
+        UUID id = player.getUUID();
+        float before = SHIELDS.getOrDefault(id, 0F);
+        if (player.isDeadOrDying()) {
+            SHIELDS.remove(id);
+            REFILLS.remove(id);
+            return before > 0;
+        }
+
+        float capacity = SHIELD_CAPACITIES.getOrDefault(id, 0F);
+        if (capacity <= 0) {
+            SHIELDS.remove(id);
+            return before > 0;
+        }
+
+        float current = Math.min(before, capacity);
+        long now = player.server.overworld().getGameTime();
+        long next = REFILLS.computeIfAbsent(id,
+                ignored -> Math.max(now + 200, player.getPersistentData().getLong("cuisinejournal:shield_next_refill")));
+        if (now >= next) {
+            current = capacity;
+            long refill = now + 200;
+            REFILLS.put(id, refill);
+            player.getPersistentData().putLong("cuisinejournal:shield_next_refill", refill);
+        }
+        if (current > 0) SHIELDS.put(id, current);
+        else SHIELDS.remove(id);
+        return Float.compare(before, current) != 0;
+    }
+
+    private static void refreshShieldCapacity(ServerPlayer player, CulinaryProfile profile,
+                                              ServerConfig config, boolean valheim, int dishCount) {
+        UUID id = player.getUUID();
+        float capacity = config.skills.enabled && config.skills.experimentalFeatures
+                ? (float) Math.max(0, SkillEngine.bonus(profile, config, valheim, dishCount, "food_shield")) : 0;
+        if (capacity > 0) SHIELD_CAPACITIES.put(id, capacity);
+        else SHIELD_CAPACITIES.remove(id);
+    }
+
+    private static void delayShieldRefill(ServerPlayer player) {
+        long next = player.server.overworld().getGameTime() + 200;
+        REFILLS.put(player.getUUID(), next);
+        player.getPersistentData().putLong("cuisinejournal:shield_next_refill", next);
+    }
+
+    private static boolean updateMode(ServerPlayer player, boolean valheim) {
+        UUID id = player.getUUID();
+        Boolean previous = MODES.put(id, valheim);
+        if (previous == null) return true;
+        if (previous == valheim) return false;
+        SHIELDS.remove(id);
+        CuisineFoodService.clear(player);
+        delayShieldRefill(player);
+        return true;
+    }
+
+    private static void reconcileGameplay(ServerPlayer player, CulinaryProfile profile,
+                                          ServerConfig config, boolean valheim) {
+        VanillaSkillNutrition.reconcile(player);
+        int dishCount = com.chi__you.cuisinejournal.recipe.CulinaryRegistries.current().size();
+        refreshShieldCapacity(player, profile, config, valheim, dishCount);
+        if (valheim) FoodCapacityReconciliation.apply(player);
+        else CuisineFoodSync.send(player);
+        player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
+    }
+
     public static void forget(ServerPlayer player) {
         UUID id = player.getUUID();
-        CONTRIBUTIONS.remove(id);PENDING.remove(id);MODES.remove(id);SHIELDS.remove(id);EXPECTED.remove(id);
-        REFRESH.remove(id);
+        MODES.remove(id);
+        SYNC_PENDING.remove(id);
+        RECONCILE_PENDING.remove(id);
+        SHIELDS.remove(id);
+        SHIELD_CAPACITIES.remove(id);
         VanillaSkillNutrition.forget(player);
-        // Persist the next recharge boundary; reconnecting never grants an immediate shield.
-        if (REFILLS.containsKey(id)) player.getPersistentData().putLong("cuisinejournal:shield_next_refill",REFILLS.remove(id));
+        if (REFILLS.containsKey(id))
+            player.getPersistentData().putLong("cuisinejournal:shield_next_refill", REFILLS.remove(id));
     }
-    public static void clear() { CONTRIBUTIONS.clear();PENDING.clear();MODES.clear();SHIELDS.clear();REFILLS.clear();EXPECTED.clear();REFRESH.clear();VanillaSkillNutrition.clear(); }
+
+    public static void clear() {
+        MODES.clear();
+        SYNC_PENDING.clear();
+        RECONCILE_PENDING.clear();
+        SHIELDS.clear();
+        SHIELD_CAPACITIES.clear();
+        REFILLS.clear();
+        VanillaSkillNutrition.clear();
+    }
 }

@@ -61,6 +61,9 @@ public final class CulinaryRegistry {
     private final Map<ResourceLocation, MealEntry> byTarget;
     private Map<ResourceLocation,ResourceLocation> portionOrigins=Map.of();
     private final Set<IngredientStorageCycles.Route> storageRoutes;
+    private final TrackingRecipeIndex trackingRecipes;
+
+    public TrackingRecipeIndex trackingRecipes() { return trackingRecipes; }
     private Map<ResourceLocation,MealEntry> preparationOnly=Map.of();
     public ResourceLocation preparationTarget(ResourceLocation item) {
         return portionOrigins.getOrDefault(item,item);
@@ -131,14 +134,25 @@ public final class CulinaryRegistry {
                              CulinaryAudit audit, List<FoodCategory> definitions,
                              Map<ResourceLocation, List<ResourceLocation>> processingParents,
                              Map<ResourceLocation, ResourceLocation> aliases,
-                             Map<ResourceLocation,List<IngredientStorageCycles.Production>> productions,
+                             Map<ResourceLocation, List<IngredientStorageCycles.Production>> productions,
                              Set<ResourceLocation> unreadableProductions) {
+        this(byTarget, ordered, audit, definitions, processingParents, aliases,
+                productions, unreadableProductions, List.of());
+    }
+
+    private CulinaryRegistry(Map<ResourceLocation, MealEntry> byTarget, List<MealEntry> ordered,
+                             CulinaryAudit audit, List<FoodCategory> definitions,
+                             Map<ResourceLocation, List<ResourceLocation>> processingParents,
+                             Map<ResourceLocation, ResourceLocation> aliases,
+                             Map<ResourceLocation,List<IngredientStorageCycles.Production>> productions,
+                             Set<ResourceLocation> unreadableProductions, Collection<RecipeEntry> acquisitionRecipes) {
         this.byTarget = Map.copyOf(byTarget);
         this.ordered = List.copyOf(ordered);
         this.audit = audit;
         this.processingParents = Map.copyOf(processingParents);
         this.aliases = Map.copyOf(aliases);
         this.storageRoutes = IngredientStorageCycles.routes(productions);
+        this.trackingRecipes = new TrackingRecipeIndex(acquisitionRecipes, storageRoutes);
         List<IngredientJournalIndex.Input> ingredientInputs = new ArrayList<>();
         for (MealEntry entry : ordered) for (RecipeEntry recipe : entry.recipes())
             for (int slot = 0; slot < recipe.ingredients().size(); slot++)
@@ -424,25 +438,14 @@ public final class CulinaryRegistry {
         Map<ResourceLocation, Set<ResourceLocation>> processingEdges = new LinkedHashMap<>();
         Map<ResourceLocation,Set<ResourceLocation>> portionCandidates = new LinkedHashMap<>();
         Map<ResourceLocation,List<RecipeEntry>> allPreparations = new LinkedHashMap<>();
+        List<RecipeEntry> acquisitionRecipes = new ArrayList<>();
         List<RecipeEntry> interactionDisplays = new ArrayList<>();
         Map<ResourceLocation,List<IngredientStorageCycles.Production>> ingredientProductions = new LinkedHashMap<>();
         Set<ResourceLocation> unreadableProductions = new LinkedHashSet<>();
         int failed = 0;
 
         for (RecipeHolder<?> recipe : recipes) {
-            if (!com.chi__you.foodinteractions.LycheeDisplayAccess.generated(recipe)) {
-                List<ItemStack> outputs;
-                try { outputs = RecipeClassifier.outputs(recipe,registryAccess); }
-                catch (RuntimeException | LinkageError failure) { outputs = List.of(); }
-                for (ItemStack output : outputs) {
-                    ResourceLocation target = BuiltInRegistries.ITEM.getKey(output.getItem());
-                    try {
-                        boolean crafting = recipe.value().getType() == net.minecraft.world.item.crafting.RecipeType.CRAFTING;
-                        ingredientProductions.computeIfAbsent(target, unused -> new ArrayList<>()).add(
-                                new IngredientStorageCycles.Production(crafting, output.getCount(), RecipeClassifier.readIngredients(recipe)));
-                    } catch (RuntimeException | LinkageError failure) { unreadableProductions.add(target); }
-                }
-            }
+            classifier.collectProductions(recipe, ingredientProductions, unreadableProductions, acquisitionRecipes);
             if (!com.chi__you.foodinteractions.LycheeDisplayAccess.generated(recipe)) {
                 RecipeEntry preparation = classifier.classifyPreparation(recipe).entry();
                 if (preparation != null && !IngredientCatalogueConfig.current().processing(preparation.recipeTypeId()))
@@ -499,6 +502,7 @@ public final class CulinaryRegistry {
         specialPreparations.addAll(CheesePreparations.read());
         specialPreparations.addAll(NeapolitanCauldrons.recipes());
         for (RecipeEntry entry : specialPreparations) {
+            if (HostItemAvailability.visible(entry.masteryTarget())) acquisitionRecipes.add(entry);
             ingredientProductions.computeIfAbsent(entry.masteryTarget(), unused -> new ArrayList<>()).add(
                     new IngredientStorageCycles.Production(false, entry.outputCount(), entry.ingredients()));
             flavorInputs.computeIfAbsent(entry.masteryTarget(), unused -> new ArrayList<>()).addAll(entry.ingredients());
@@ -538,8 +542,13 @@ public final class CulinaryRegistry {
         }
         for(var relation:PlacedServingRelations.read()) {
             var source=relation.whole();var portion=relation.serving();
-            if(allPreparations.getOrDefault(source,List.of()).isEmpty()||!BuiltInRegistries.ITEM.containsKey(portion))continue;
-            if (PortionOrigins.packedServing(source, portion, allPreparations.get(source))) continue;
+            var preparations = allPreparations.getOrDefault(source, List.of());
+            if (!BuiltInRegistries.ITEM.containsKey(portion) || PortionOrigins.packedServing(source, portion, preparations)) continue;
+            var servingRecipe = new RecipeEntry(ResourceLocation.fromNamespaceAndPath("cuisinejournal","serving/"+source.getNamespace()+"/"+source.getPath()+"/"+portion.getPath()),
+                    ResourceLocation.parse("cuisinejournal:feast_serving"),CookingMethod.FEAST_SERVING,portion,relation.count(),
+                    List.of(new RecipeEntry.IngredientSlot(List.of(source))),portion.getNamespace());
+            if (HostItemAvailability.visible(portion) && HostItemAvailability.visible(source)) acquisitionRecipes.add(servingRecipe);
+            if (preparations.isEmpty()) continue;
             if(!flavorInputs.containsKey(source))for(var preparation:allPreparations.get(source))
                 flavorInputs.computeIfAbsent(source,unused->new ArrayList<>()).addAll(preparation.ingredients());
             ItemStack serving=new ItemStack(BuiltInRegistries.ITEM.get(portion));
@@ -547,9 +556,7 @@ public final class CulinaryRegistry {
             portionCandidates.computeIfAbsent(portion,unused->new LinkedHashSet<>()).add(source);
             processingEdges.computeIfAbsent(portion,unused->new LinkedHashSet<>()).add(source);
             flavorInputs.computeIfAbsent(portion,unused->new ArrayList<>()).add(new RecipeEntry.IngredientSlot(List.of(source)));
-            interactionDisplays.add(new RecipeEntry(ResourceLocation.fromNamespaceAndPath("cuisinejournal","serving/"+source.getNamespace()+"/"+source.getPath()+"/"+portion.getPath()),
-                    ResourceLocation.parse("cuisinejournal:feast_serving"),CookingMethod.FEAST_SERVING,portion,relation.count(),
-                    List.of(new RecipeEntry.IngredientSlot(List.of(source))),portion.getNamespace()));
+            interactionDisplays.add(servingRecipe);
         }
         Map<ResourceLocation,ResourceLocation> configuredOrigins = new LinkedHashMap<>();
         IngredientCompatRules.current().portionOrigins().forEach((portion, parent) -> {
@@ -649,7 +656,7 @@ public final class CulinaryRegistry {
                 uncategorised);
 
         CulinaryRegistry result = new CulinaryRegistry(byTarget, ordered, audit, dishCategories, processingParents, aliases,
-                ingredientProductions, unreadableProductions);
+                ingredientProductions, unreadableProductions, acquisitionRecipes);
         Map<ResourceLocation,List<RecipeEntry.IngredientSlot>> immutableInputs=new LinkedHashMap<>();
         flavorInputs.forEach((item,slots)->immutableInputs.put(item,List.copyOf(slots)));
         result.flavorInputs=Map.copyOf(immutableInputs);

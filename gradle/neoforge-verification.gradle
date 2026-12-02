@@ -58,7 +58,6 @@ required.each { test ->
         if (test.task == 'auditPlacedFoodPaths') dependsOn baseline
         mainClass = test.mainClass
         systemProperty 'cuisinejournal.projectRoot', project.projectDir.absolutePath
-        if (test.task == 'verifyCookingSkills') systemProperty 'cuisinejournal.skillsVersion', '0.19.2'
         if (test.task == 'verifyProductionCodeHygiene') {
             systemProperty 'cuisinejournal.productionClasses', sourceSets.main.java.classesDirectory.get().asFile.absolutePath
         }

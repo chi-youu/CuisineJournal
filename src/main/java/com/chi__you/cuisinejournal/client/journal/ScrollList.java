@@ -104,13 +104,10 @@ public final class ScrollList<T> {
 
     private void renderScrollbar(GuiGraphics graphics, int barWidth) {
         int trackX = x + width - barWidth;
-        graphics.fill(trackX, y, trackX + barWidth, y + height, 0x33000000);
-
         int thumbHeight = Math.min(height, Math.max(16, height * height / Math.max(1, contentHeight())));
         int travel = height - thumbHeight;
         int thumbY = y + (int) (travel * (scroll / Math.max(1, maxScroll())));
-        graphics.fill(trackX, thumbY, trackX + barWidth, thumbY + thumbHeight,
-                JournalTheme.TEXT_FAINT);
+        JournalTheme.scrollbar(graphics, trackX, y, barWidth, height, thumbY, thumbHeight, dragging);
     }
 
     /** @return the item under the cursor, or {@code null} */

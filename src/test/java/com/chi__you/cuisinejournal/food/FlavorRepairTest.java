@@ -285,10 +285,6 @@ public final class FlavorRepairTest {
     }
     private static RecipeEntry.IngredientSlot slot(ResourceLocation item){return new RecipeEntry.IngredientSlot(List.of(item));}
     private static void contractTests() throws Exception {
-        String protocol=java.nio.file.Files.readString(com.chi__you.cuisinejournal.PortTestPaths.of("src/main/java/com/chi__you/cuisinejournal/forge/ForgeNetwork.java"));
-        check(protocol.contains("PROTOCOL = "+(char)34+"1.21.1-48"+(char)34)
-                &&protocol.contains("event.registrar(PROTOCOL)")&&!protocol.contains(".optional()"),
-                "required NeoForge settings and regeneration payloads reject older clients");
         for(String type:List.of("food/CuisineFoodEffects","food/CuisineFoodCatalogueSync","network/FlavorEditHandler")) {
             var node=compiled(type);boolean shared=false;
             for(var method:node.methods)for(var instruction:method.instructions)

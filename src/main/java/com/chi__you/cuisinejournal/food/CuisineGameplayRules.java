@@ -6,6 +6,7 @@ import com.chi__you.cuisinejournal.config.ConfigManager;
 public final class CuisineGameplayRules {
     private CuisineGameplayRules() {}
     public static boolean flavorsEnabled() {
+        if (!starsEnabled()) return false;
         if (CuisineFoodRuntime.isClientThread()) {
             return ClientFoodRuleView.current().flavors();
         }

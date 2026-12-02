@@ -99,16 +99,15 @@ public final class StatisticsPage extends BasePage {
 
         if (maxScroll() > 0) {
             int trackX = x + width - 3;
-            g.fill(trackX, y, trackX + 3, y + height, JournalTheme.BAR_TRACK);
             int thumb = Math.max(12, height * height / Math.max(1, contentHeight));
             int thumbY = y + (height - thumb) * scroll / maxScroll();
-            g.fill(trackX, thumbY, trackX + 3, thumbY + thumb, JournalTheme.TEXT_FAINT);
+            JournalTheme.scrollbar(g, trackX, y, 3, height, thumbY, thumb, dragging);
         }
         if (mx >= x && mx < x + width && my >= y && my < y + height) {
             for (Hover hover : hovers) {
                 if (!hover.contains(mx, my)) continue;
                 if (hover.item() != null) JournalText.renderItemTooltip(g, font(), hover.item(), hover.text(), mx, my);
-                else g.renderComponentTooltip(font(), hover.text(), mx, my);
+                else g.renderComponentTooltip(font(), JournalTheme.tip(hover.text()), mx, my);
                 break;
             }
         }
@@ -123,7 +122,7 @@ public final class StatisticsPage extends BasePage {
         int cardW = (w - GAP * 3) / 4, cardH = 22;
         for (int i = 0; i < 4; i++) {
             int cx = x + i * (cardW + GAP);
-            g.fill(cx, cursor, cx + cardW, cursor + cardH, JournalTheme.CARD);
+            JournalTheme.rounded(g, cx, cursor, cardW, cardH, JournalTheme.CARD);
             String number = JournalText.number(values[i]);
             float big = font().width(number) * 1.25F > cardW - 8 ? 1.0F : 1.25F;
             scaled(g, Component.literal(number), cx + 5, cursor + 3, big, values[i] > 0 ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT);
@@ -196,7 +195,7 @@ public final class StatisticsPage extends BasePage {
     }
 
     private void record(GuiGraphics g, String slot, Rec rec, int cx, int cy, int cw, int ch) {
-        g.fill(cx, cy, cx + cw, cy + ch, JournalTheme.CARD);
+        JournalTheme.rounded(g, cx, cy, cw, ch, JournalTheme.CARD);
         boolean done = rec.value() != null;
         int iconX = cx + 5, iconY = cy + (ch - ICON) / 2;
         growIcon(g, slot, rec.icon(), iconX, iconY, done ? 1F : 0.35F, rec.item());
@@ -221,7 +220,7 @@ public final class StatisticsPage extends BasePage {
         String[] names = {"cooking_streak", "variety_streak", "discovery_streak"};
         String[] units = {"days", "dishes", "days"};
         int rowH = 12, blockH = values.length * rowH + 6;
-        g.fill(x, cursor, x + w, cursor + blockH, JournalTheme.CARD);
+        JournalTheme.rounded(g, x, cursor, w, blockH, JournalTheme.CARD);
         int nameW = 66, numW = 34;
         int barX = x + 6 + nameW, barW = w - 12 - nameW - numW * 2 - 10;
         for (int i = 0; i < values.length; i++) {
@@ -244,7 +243,7 @@ public final class StatisticsPage extends BasePage {
         int nameW = 50, countW = 26, metaW = 64, favW = ICON + 6;
         int index = 0;
         for (Packets.MethodView method : list) {
-            g.fill(x, cursor, x + w, cursor + rowH, JournalTheme.CARD);
+            JournalTheme.rounded(g, x, cursor, w, rowH, JournalTheme.CARD);
             int iconY = cursor + (rowH - ICON) / 2;
             drawIcon(g, stationIcon(method.method()), x + 4, iconY, ICON, 1F);
             int nx = x + 4 + ICON + 5;
@@ -296,8 +295,8 @@ public final class StatisticsPage extends BasePage {
             boolean worn = badge.id().equals(stats.selectedBadge());
             boolean hover = mouseX >= cx && mouseX < cx + cellW && mouseY >= cy && mouseY < cy + BADGE_CELL_H
                     && mouseY >= y && mouseY < y + height;
-            g.fill(cx, cy, cx + cellW, cy + BADGE_CELL_H, hover && badge.earned() ? JournalTheme.CARD_HOVER : JournalTheme.CARD);
-            if (worn) JournalTheme.border(g, cx, cy, cellW, BADGE_CELL_H, JournalTheme.TEXT_ACCENT);
+            JournalTheme.rounded(g, cx, cy, cellW, BADGE_CELL_H, hover && badge.earned() ? JournalTheme.CARD_HOVER : JournalTheme.CARD);
+            if (worn) JournalTheme.outline(g, cx, cy, cellW, BADGE_CELL_H, JournalTheme.TEXT_ACCENT);
             ResourceLocation icon = badge.icon() == null ? ResourceLocation.parse("minecraft:gold_nugget") : badge.icon();
             growIcon(g, "badge/" + i, JournalText.stackOf(icon), cx + (cellW - ICON) / 2, cy + 4,
                     badge.earned() ? 1F : 0.35F, null, hover);
@@ -310,9 +309,10 @@ public final class StatisticsPage extends BasePage {
             if (worn) {
                 Component tag = tr("worn");
                 int tagW = (int) Math.ceil(font().width(tag) * 0.6F) + 3;
-                g.fill(cx + cellW - tagW, cy, cx + cellW, cy + 7, JournalTheme.TEXT_ACCENT);
+                g.fill(cx + cellW - tagW, cy, cx + cellW - 1, cy + 7, JournalTheme.TEXT_ACCENT);
+                g.fill(cx + cellW - 1, cy + 1, cx + cellW, cy + 7, JournalTheme.TEXT_ACCENT);
                 g.pose().pushPose(); g.pose().translate(cx + cellW - tagW + 2, cy + 1, 0); g.pose().scale(0.6F, 0.6F, 1F);
-                g.drawString(font(), tag, 0, 0, 0xFF1A1208, false);
+                g.drawString(font(), tag, 0, 0, JournalTheme.TEXT_ON_ACCENT, false);
                 g.pose().popPose();
             }
             if (badge.earned()) badgeHits.add(new BadgeHit(cx, cy, cellW, BADGE_CELL_H, badge.id()));
@@ -363,21 +363,9 @@ public final class StatisticsPage extends BasePage {
 
     // ------------------------------------------------------------------ drawing helpers
 
-    /** 3px bar: dark track with a one-pixel border look and a gold fill, matching the journal's thin bars. */
+    /** 3px bar fading from the accent to its deeper shade, matching the journal's thin bars. */
     private static void thinBar(GuiGraphics g, int bx, int by, int bw, float fraction) {
-        g.fill(bx, by, bx + bw, by + 3, JournalTheme.BAR_TRACK);
-        int fill = Math.round(Math.max(0F, Math.min(1F, fraction)) * bw);
-        for (int i = 0; i < fill; i++) {
-            float t = fill <= 1 ? 0 : (float) i / (fill - 1);
-            g.fill(bx + i, by, bx + i + 1, by + 3, blend(JournalTheme.BAR_FILL_START, JournalTheme.BAR_FILL_END, t));
-        }
-    }
-
-    private static int blend(int a, int b, float t) {
-        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
-        int gr = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
-        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
-        return 0xFF000000 | r << 16 | gr << 8 | bl;
+        JournalTheme.gradientBar(g, bx, by, bw, 3, fraction, JournalTheme.BAR_FILL_START, JournalTheme.BAR_FILL_END);
     }
 
     private void drawIcon(GuiGraphics g, ItemStack stack, int ix, int iy, int size, float alpha) {
@@ -389,7 +377,7 @@ public final class StatisticsPage extends BasePage {
         if (alpha < 1F) {
             // Not achieved yet: wash the icon toward the card colour instead of drawing a box.
             g.pose().pushPose(); g.pose().translate(0, 0, 250);
-            g.fill(ix, iy, ix + size, iy + size, ((int) ((1F - alpha) * 200) << 24) | 0x1A140F);
+            g.fill(ix, iy, ix + size, iy + size, JournalTheme.cardWash((int) ((1F - alpha) * 200)));
             g.pose().popPose();
         }
     }
@@ -419,7 +407,7 @@ public final class StatisticsPage extends BasePage {
         g.pose().popPose();
         if (alpha < 1F) {
             g.pose().pushPose(); g.pose().translate(0, 0, 250);
-            g.fill(ix, iy, ix + ICON, iy + ICON, ((int) ((1F - alpha) * 200) << 24) | 0x1A140F);
+            g.fill(ix, iy, ix + ICON, iy + ICON, JournalTheme.cardWash((int) ((1F - alpha) * 200)));
             g.pose().popPose();
         }
         if (item != null) hovers.add(0, new Hover(ix, iy, ICON, ICON, item, List.of()));

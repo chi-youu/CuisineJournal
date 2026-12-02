@@ -31,7 +31,7 @@ public final class InteractionSmoke {
             if(stage==0){
                 boolean dual=System.getProperty("cuisinejournal.interactionSmokeMode").equals("dual");
                 check(ModList.get().isLoaded("cuisinejournal")==dual,"journal presence matches requested install mode");
-                check(ModList.get().isLoaded("puffish_skills")==dual,"standalone launch does not inherit journal-only Skills dependency");
+                check(!ModList.get().isLoaded("puffish_skills"),"both interaction artifacts load without Puffish Skills");
                 check(ModList.get().isLoaded("food_interaction_recipes"),"independent artifact is actually loaded");
                 Class<?> standalone=Class.forName("com.chi__you.foodinteractionsstandalone.FoodInteractionRecipes");
                 check(registered(standalone),"standalone owns generation registration");
@@ -41,7 +41,7 @@ public final class InteractionSmoke {
                     check(embedded!=standalone,"two artifacts retain disjoint runtime class identities");
                 }
                 initial=generated(server);
-                check(!initial.isEmpty(),"actual Lychee display recipes generated");
+                check(!initial.isEmpty(),"native block-interaction display recipes generated without Lychee");
                 check(initial.stream().allMatch(id->server.getRecipeManager().byKey(id).orElseThrow().value().getType()!=net.minecraft.world.item.crafting.RecipeType.CRAFTING),
                         "display recipes never enter the crafting table recipe type");
                 reload=server.reloadResources(server.getPackRepository().getSelectedIds());stage=1;return;

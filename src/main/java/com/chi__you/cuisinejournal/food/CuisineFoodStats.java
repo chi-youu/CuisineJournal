@@ -24,7 +24,7 @@ public final class CuisineFoodStats {
                 state.drink() == null ? 0.0F : drinkBonus(state.drink(), player),
                 state.drink() != null);
         return Math.max(1,maximum+(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
-                ?(float)com.chi__you.cuisinejournal.skills.CookingSkills.value(serverPlayer,"health"):0));
+                ?(float)com.chi__you.cuisinejournal.skills.CookingSkills.bonus(serverPlayer,"health"):0));
     }
 
     /** Amount healed on each regeneration pulse after the configured delay. */

@@ -67,7 +67,8 @@ public final class JournalDropdown<T> {
 
     public void renderButton(GuiGraphics g, Font font, int mx, int my) {
         boolean hovered = inside(mx, my, x, y, width, 12);
-        JournalTheme.card(g, x, y, width, 12, hovered, open);
+        JournalTheme.box(g, x, y, width, 12, hovered || open ? JournalTheme.SURFACE_HIGH : JournalTheme.SURFACE,
+                open ? JournalTheme.TEXT_ACCENT : hovered ? JournalTheme.LINE_HOVER : JournalTheme.LINE_STRONG);
         Component value = label();
         int arrowWidth = font.width("\u25be");
         int valueWidth = Math.max(0, width - 9 - arrowWidth);
@@ -77,7 +78,8 @@ public final class JournalDropdown<T> {
         g.drawString(font, font.plainSubstrByWidth(value.getString(),
                         Math.max(0, x + width - 5 - arrowWidth - valueX)),
                 valueX, y + 2, JournalTheme.TEXT, false);
-        g.drawString(font, "\u25be", x + width - 3 - arrowWidth, y + 2, JournalTheme.TEXT_DIM, false);
+        g.drawString(font, "\u25be", x + width - 3 - arrowWidth, y + 2,
+                open ? JournalTheme.TEXT_ACCENT : JournalTheme.TEXT_DIM, false);
     }
 
     public void renderPopup(GuiGraphics g, Font font, int mx, int my) {
@@ -85,15 +87,17 @@ public final class JournalDropdown<T> {
         int popupWidth = popupWidth(font), count = visibleOptions();
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
-        g.fill(x, y + 13, x + popupWidth, y + 13 + count * 13, JournalTheme.PANEL_BOTTOM);
-        JournalTheme.border(g, x, y + 13, popupWidth, count * 13, JournalTheme.PANEL_BORDER);
+        JournalTheme.shadow(g, x, y + 13, popupWidth, count * 13);
+        JournalTheme.box(g, x, y + 13, popupWidth, count * 13, JournalTheme.SURFACE, JournalTheme.LINE_STRONG);
         for (int row = 0; row < count && row + firstOption < options.size(); row++) {
             Option<T> option = options.get(row + firstOption);
             int rowY = y + 13 + row * 13;
-            JournalTheme.card(g, x + 1, rowY, popupWidth - 2, 13,
-                    inside(mx, my, x, rowY, popupWidth, 13), Objects.equals(option.value(), value));
+            boolean chosen = Objects.equals(option.value(), value);
+            boolean hovered = inside(mx, my, x, rowY, popupWidth, 13);
+            if (chosen) JournalTheme.selectedRow(g, x + 1, rowY + 1, popupWidth - 2, 11);
+            else if (hovered) JournalTheme.hoverRow(g, x + 1, rowY + 1, popupWidth - 2, 11);
             g.drawString(font, font.plainSubstrByWidth(option.label().getString(), popupWidth - 8),
-                    x + 4, rowY + 2, JournalTheme.TEXT, false);
+                    x + 4, rowY + 2, chosen ? JournalTheme.TEXT_ACCENT : hovered ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
         }
         g.pose().popPose();
     }

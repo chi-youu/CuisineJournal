@@ -18,8 +18,8 @@ public final class JournalFoodRuleView implements ClientFoodRuleView {
         var level=net.minecraft.client.Minecraft.getInstance().level;
         return level==null?null:level.getRecipeManager().byKey(id).map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null);
     }
-    public com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills() { return ClientJournalState.skills(); }
-    public boolean flavors() { var value=ClientJournalState.rules();return value==null||value.flavorsEnabled(); }
+    public com.chi__you.cuisinejournal.skills.SkillPackets.SyncState skills() { return ClientJournalState.skills(); }
+    public boolean flavors() { var value=ClientJournalState.rules();return stars()&&(value==null||value.flavorsEnabled()); }
     public boolean nutrition() { var value=ClientJournalState.rules();return value==null||value.nutritionDisplayEnabled(); }
     public boolean stars() { var value=ClientJournalState.rules();return value==null||value.starsEnabled(); }
     public boolean nativeEffects() { var value=ClientJournalState.rules();return value==null||value.foodEffectsEnabled(); }

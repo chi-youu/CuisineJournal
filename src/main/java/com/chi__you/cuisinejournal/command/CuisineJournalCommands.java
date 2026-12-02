@@ -63,10 +63,15 @@ public final class CuisineJournalCommands {
                 .then(Commands.literal("stats")
                         .executes(source -> stats(source.getSource())))
                 .then(Commands.literal("skills")
-                        .executes(ctx -> com.chi__you.cuisinejournal.skills.SkillsIntegration.open(ctx.getSource().getPlayerOrException()))
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(() -> Component.literal("技能加点位于百味纪图鉴内的技能树页面。使用 /cj open 打开图鉴。"), false);
+                            return 1;
+                        })
                         .then(Commands.literal("reset")
                                 .executes(ctx -> {
-                                    ctx.getSource().sendSuccess(() -> Component.literal("洗点消耗5级原版经验，重置当前模式技能树；Valheim模式还会清空当前已吃食物。确认执行 /cj skills reset confirm"),false);
+                                    int cost = Math.max(0, com.chi__you.cuisinejournal.config.ConfigManager.server().skills.resetExperienceLevels);
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            "洗点将消耗" + cost + "级原版经验，只重置当前模式的技能加点；创造模式免费。确认执行 /cj skills reset confirm"), false);
                                     return 1;
                                 })
                                 .then(Commands.literal("confirm").executes(ctx -> com.chi__you.cuisinejournal.skills.SkillsIntegration.reset(ctx.getSource().getPlayerOrException())))))

@@ -36,10 +36,26 @@ public final class ClientPacketHandler {
             if(player!=null){player.getFoodData().setFoodLevel(nutrition.food());player.getFoodData().setSaturation(nutrition.saturation());}
             return;
         }
+        if (packet instanceof com.chi__you.cuisinejournal.network.TrackingTreePackets.Reply reply) {
+            com.chi__you.cuisinejournal.client.journal.TrackingTreeView.accept(reply);
+            return;
+        }
         if(packet instanceof com.chi__you.cuisinejournal.network.JournalFeaturePackets.Sync features){
             ClientJournalState.acceptJournalFeatures(features);
-        } else if(packet instanceof com.chi__you.cuisinejournal.skills.SkillPackets.Sync skills) {
+        } else if(packet instanceof com.chi__you.cuisinejournal.skills.SkillPackets.SyncState skills) {
             ClientJournalState.acceptSkills(skills);
+            var entries = skills.entries().stream().map(entry -> new com.chi__you.cuisinejournal.client.journal.ClientSkillState.SkillEntry(
+                    entry.id(),
+                    com.chi__you.cuisinejournal.client.journal.ClientSkillState.Group.valueOf(entry.group().name()),
+                    entry.iconItemId(), entry.level(), entry.maxLevel(), entry.valuePerLevel(),
+                    com.chi__you.cuisinejournal.client.journal.ClientSkillState.ValueFormat.valueOf(entry.format().name()),
+                    entry.nextCost(), entry.refundPoints(), entry.requiredCookingLevel(), entry.requiresStars())).toList();
+            com.chi__you.cuisinejournal.client.journal.ClientSkillState.accept(
+                    new com.chi__you.cuisinejournal.client.journal.ClientSkillState.Snapshot(
+                            skills.skillsEnabled(), skills.levelPassiveEnabled(), skills.experimentalEnabled(),
+                            skills.valheimMode(), skills.totalPoints(), skills.spentPoints(),
+                            skills.upgradeXpCap(), skills.downgradeXpCost(), skills.resetXpCost(),
+                            skills.levelCap(), skills.speedPerLevel(), skills.perfectPerLevel(), entries, true));
         } else if (packet instanceof CuisineFoodInfoPackets.Batch info) {
             CuisineFoodTooltip.accept(info);
         } else if (packet instanceof CuisineFoodInfoPackets.HostResponse info) {
@@ -75,7 +91,8 @@ public final class ClientPacketHandler {
         } else if (packet instanceof Packets.SyncDishDetail detail) {
             ClientJournalState.acceptDetail(detail);
         } else if (packet instanceof Packets.MenuContext context) {
-            ClientJournalState.acceptMenuContext(context);
+            var player = net.minecraft.client.Minecraft.getInstance().player;
+            ClientJournalState.acceptMenuContext(context, player == null ? -1 : player.containerMenu.containerId);
         } else if (packet instanceof Packets.Notify notify) {
             ClientJournalState.queueNotification(notify);
         } else if (packet instanceof Packets.OpenJournal) {

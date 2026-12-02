@@ -118,7 +118,36 @@ public final class CreativeFoodOrderTest {
         groups=new ArrayList<>(List.of(unusedTag,usedTag));
         groups.sort(IngredientOrder.mealCountComparator(itemOrder,value->value==usedTag?12:0));
         require(groups.equals(List.of(usedTag,unusedTag)),"dish-count ties use aggregated tag usage");
-        System.out.println("CreativeFoodOrderTest: 35 checks passed");
+        var sort = new DishSort();
+        var ticks = java.util.Map.of(a, 16, b, 32, c, 32);
+        for (var key : List.of(DishSort.Key.NUTRITION, DishSort.Key.EATING_TIME)) {
+            for (var expected : List.of(List.of(c,b,a), List.of(a,c,b), List.of(c,b,a), List.of(a,c,b))) {
+                sort.select(key);
+                var result = new ArrayList<>(List.of(b,a,c));
+                result.sort(sort.numericOrder(value -> true, java.util.Comparator.comparingInt(ticks::get), CreativeFoodOrder.comparator(positions)));
+                require(result.equals(expected), "select descending first, toggle only the primary order: " + key);
+                require(sort.label(key).getString().endsWith(expected.get(0).equals(a) ? " ↑" : " ↓"),
+                        "selected menu label shows the direction used by the grid");
+            }
+        }
+        var missingFirst = id("first:placed_cake");
+        var missingSecond = id("second:feast");
+        var allPositions = CreativeFoodOrder.firstPositions(List.of(List.of(c, a, b, missingSecond, missingFirst)));
+        var values = java.util.Map.of(a, 0, b, 32, c, 32);
+        for (var key : List.of(DishSort.Key.NUTRITION, DishSort.Key.EATING_TIME)) {
+            sort.select(DishSort.Key.CREATIVE);
+            for (var expected : List.of(List.of(c,b,a,missingSecond,missingFirst), List.of(a,c,b,missingSecond,missingFirst))) {
+                sort.select(key);
+                var result = new ArrayList<>(List.of(missingFirst,b,a,missingSecond,c));
+                result.sort(sort.numericOrder(values::containsKey,
+                        java.util.Comparator.comparingInt(value -> {
+                            if (!values.containsKey(value)) throw new AssertionError("missing values must never be compared");
+                            return values.get(value);
+                        }), CreativeFoodOrder.comparator(allPositions)));
+                require(result.equals(expected), "zero remains valid and unavailable foods stay last in creative order: " + key);
+            }
+        }
+        System.out.println("CreativeFoodOrderTest: checks passed");
     }
 
     private static void checkModSearch() {

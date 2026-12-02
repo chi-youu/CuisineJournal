@@ -1,0 +1,10 @@
+{
+  "food_interaction_recipes.jei.category.block_interaction": "Block Interaction",
+  "food_interaction_recipes.jei.action.serving": "Right-click to serve",
+  "food_interaction_recipes.jei.action.cutting": "Right-click to slice",
+  "food_interaction_recipes.jei.action.empty_hand": "Right-click empty-handed",
+  "food_interaction_recipes.jei.action.freezing": "Wait",
+  "food_interaction_recipes.jei.status.open_lid": "Open lid",
+  "food_interaction_recipes.jei.status.mature": "Mature",
+  "food_interaction_recipes.jei.status.servings": "%s servings left"
+}

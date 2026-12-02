@@ -18,7 +18,7 @@ public final class Constants {
     public static final String COMMAND_ALIAS_SHORT = "cj";
 
     /** Bumped whenever the persisted profile layout changes. See {@code data/ProfileMigrations}. */
-    public static final int PROFILE_SCHEMA_VERSION = 1;
+    public static final int PROFILE_SCHEMA_VERSION = 2;
 
     private Constants() {
     }

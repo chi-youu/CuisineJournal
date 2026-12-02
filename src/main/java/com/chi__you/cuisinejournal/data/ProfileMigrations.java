@@ -57,6 +57,14 @@ public final class ProfileMigrations {
             // 0 -> 1: profiles that predate the schema marker. Nothing to
             // rewrite; stamping the version is enough.
             case 0 -> tag;
+            // 1 -> 2: these were derived effects, not purchases or prices. Discovery and XP
+            // survive; the player can allocate their earned points in either native ledger.
+            case 1 -> {
+                tag.remove("skillBonuses");
+                tag.remove("skillsActive");
+                tag.remove("skillMode");
+                yield tag;
+            }
             default -> tag;
         };
     }

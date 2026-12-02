@@ -102,7 +102,7 @@ public final class CuisineFoodHud {
             gui.rightHeight = Math.max(gui.rightHeight, height - topScreen + 1);
         }
         var skills=com.chi__you.cuisinejournal.client.ClientJournalState.skills();
-        if(skills!=null&&skills.active()&&skills.shield()>0) {
+        if(skills!=null&&skills.shield()>0) {
             graphics.renderItem(new ItemStack(net.minecraft.world.item.Items.SHIELD),width/2-109,height-51);
             graphics.drawString(client.font,String.format(java.util.Locale.ROOT,"%.1f",skills.shield()/2),width/2-93,height-45,0x99E7FF,true);
         }
@@ -122,6 +122,7 @@ public final class CuisineFoodHud {
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack held = player.getItemInHand(hand);
             if (held.isEmpty()) continue;
+            if (!com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(held)) continue;
             var candidate = CuisineFoodTooltip.info(held);
             if (candidate != null) { stack = held; info = candidate; break; }
         }

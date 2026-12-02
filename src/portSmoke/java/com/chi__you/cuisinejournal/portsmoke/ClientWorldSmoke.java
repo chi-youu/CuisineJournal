@@ -2,6 +2,10 @@ package com.chi__you.cuisinejournal.portsmoke;
 
 import com.chi__you.cuisinejournal.client.ClientJournalState;
 import com.chi__you.cuisinejournal.client.hud.VanillaNutritionHud;
+import com.chi__you.cuisinejournal.client.journal.ClientSkillState;
+import com.chi__you.cuisinejournal.config.ConfigManager;
+import com.chi__you.cuisinejournal.recipe.CulinaryRegistries;
+import com.chi__you.cuisinejournal.skills.SkillEngine;
 import com.chi__you.cuisinejournal.client.journal.JournalScreen;
 import com.chi__you.cuisinejournal.food.CuisineFoodClientState;
 import com.google.gson.GsonBuilder;
@@ -53,10 +57,10 @@ public final class ClientWorldSmoke {
             if(client.level==null||client.player==null||client.getSingleplayerServer()==null)return;
             if(++frames<60)return;
             if(stage==1){
-                if(ClientJournalState.rules()==null||CuisineFoodClientState.snapshot()==null||ClientJournalState.skills()==null)return;
+                if(ClientJournalState.rules()==null||CuisineFoodClientState.snapshot()==null||!ClientSkillState.current().authoritative())return;
                 check(client.getConnection()!=null,"integrated player connected with native NeoForge payload handshake");
                 check(!CuisineFoodClientState.active(),"fresh world receives default Vanilla mode through server snapshot");
-                check(ClientJournalState.skills()!=null,"actual server Skills projection arrives on the client");
+                check(!ClientSkillState.current().valheimMode(),"server skill snapshot agrees with the initial Vanilla food mode");
                 if(net.neoforged.fml.ModList.get().isLoaded("twilight_spark_delight"))
                     probeTwilightFallback(client);
                 client.setScreen(new JournalScreen());stage=2;frames=0;return;
@@ -73,8 +77,10 @@ public final class ClientWorldSmoke {
                 mutation=client.getSingleplayerServer().submit(()->{
                     var player=client.getSingleplayerServer().getPlayerList().getPlayer(client.player.getUUID());
                     var profile=com.chi__you.cuisinejournal.culinary.ProfileManager.get().of(player);
-                    var bonus=profile.skillBonuses();bonus.putDouble("hunger_cap",4);bonus.putDouble("saturation_cap",4);
-                    profile.setSkillsActive(true);profile.setSkillBonuses(bonus);
+                    var registry=CulinaryRegistries.current();
+                    for(var dish:registry.targets()) profile.meal(dish).discover(1);
+                    if(SkillEngine.upgrade(profile,ConfigManager.server(),false,registry.size(),"appetite",0,true)<0)
+                        throw new AssertionError("could not buy appetite in the test world's Vanilla skill ledger");
                     com.chi__you.cuisinejournal.skills.SkillsIntegration.sync(player);
                     player.getFoodData().setFoodLevel(24);player.getFoodData().setSaturation(24);
                 });
@@ -98,7 +104,7 @@ public final class ClientWorldSmoke {
             }
             if(stage==5){
                 if(!mutation.isDone())return;mutation.join();
-                if(!CuisineFoodClientState.active())return;
+                if(!CuisineFoodClientState.active()||!ClientSkillState.current().valheimMode())return;
                 mutation=client.getSingleplayerServer().submit(()->{
                     var player=client.getSingleplayerServer().getPlayerList().getPlayer(client.player.getUUID());
                     com.chi__you.cuisinejournal.food.CuisineFoodService.state(player).clear();

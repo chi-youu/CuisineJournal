@@ -168,8 +168,7 @@ public final class SchemeModal extends JournalModal {
         int top = cy, height = Math.max(60, by + bh - 2 - top);
         renderList(g, bx, top, height, mx, my);
         int rx = bx + LIST_W + 6, rw = bw - LIST_W - 6;
-        g.fill(rx, top, rx + rw, top + height, 0xFF140F0A);
-        JournalTheme.border(g, rx, top, rw, height, 0xFF3A2C1F);
+        JournalTheme.well(g, rx, top, rw, height);
         int ix = rx + 6, iw = rw - 12;
         switch (mode) {
             case LIST -> renderInfo(g, ix, top + 6, iw, top + height - 6, mx, my);
@@ -181,8 +180,7 @@ public final class SchemeModal extends JournalModal {
 
     /** "当前基于 X · 有未保存的修改 / 与方案一致". */
     private int renderNow(GuiGraphics g, int x, int y, int w) {
-        g.fill(x, y, x + w, y + 14, 0xFF140F0A);
-        JournalTheme.border(g, x, y, w, 14, 0xFF3A2C1F);
+        JournalTheme.well(g, x, y, w, 14);
         Packets.SchemeView current = find(SchemeClientState.current(category));
         MutableComponent line = Component.translatable("cuisinejournal.scheme.based_on").withStyle(s -> s.withColor(JournalTheme.TEXT_DIM));
         line.append(" ").append(current == null ? Component.translatable("cuisinejournal.scheme.none")
@@ -200,8 +198,7 @@ public final class SchemeModal extends JournalModal {
     }
 
     private void renderList(GuiGraphics g, int x, int y, int h, int mx, int my) {
-        g.fill(x, y, x + LIST_W, y + h, 0xFF140F0A);
-        JournalTheme.border(g, x, y, LIST_W, h, 0xFF3A2C1F);
+        JournalTheme.well(g, x, y, LIST_W, h);
         var schemes=SchemeClientState.list(category);
         int headers=(schemes.stream().anyMatch(s->s.source()!=2)?10:0)+(schemes.stream().anyMatch(s->s.source()==2)?10:0);
         listMaximum=Math.max(0,schemes.size()*ROW+headers+6-h);
@@ -216,8 +213,8 @@ public final class SchemeModal extends JournalModal {
             if (own && !ownHeader) { cy = groupHeader(g, x, cy, "cuisinejournal.scheme.group.own"); ownHeader = true; }
             if(cy<y+1||cy+ROW>y+h-1){cy+=ROW;continue;}
             boolean on = view.id().equals(selected), hover = mode == Mode.LIST && mx >= x && mx < x + LIST_W && my >= cy && my < cy + ROW;
-            if (on) { g.fill(x + 1, cy, x + LIST_W - 1, cy + ROW, 0x29E8A93C); g.fill(x + 1, cy, x + 3, cy + ROW, JournalTheme.TEXT_ACCENT); }
-            else if (hover) g.fill(x + 1, cy, x + LIST_W - 1, cy + ROW, 0x14FFE9C7);
+            if (on) JournalTheme.selectedRow(g, x + 1, cy, LIST_W - 2, ROW);
+            else if (hover) JournalTheme.hoverRow(g, x + 1, cy, LIST_W - 2, ROW);
             boolean isCurrent = view.id().equals(current);
             Component mark = Component.translatable("cuisinejournal.scheme.current");
             int markW = isCurrent ? Math.round(font.width(mark) * 0.75F) + 3 : 0;
@@ -232,7 +229,7 @@ public final class SchemeModal extends JournalModal {
         if(listMaximum>0){
             int thumb=Math.max(8,(h-4)*(h-4)/(h+listMaximum));
             int ty=y+2+(h-4-thumb)*listScroll/listMaximum;
-            g.fill(x+LIST_W-4,ty,x+LIST_W-2,ty+thumb,JournalTheme.TEXT_DIM);
+            JournalTheme.rounded(g,x+LIST_W-4,ty,2,thumb,JournalTheme.TEXT_FAINT);
         }
     }
     @Override public boolean mouseScrolled(double mx,double my,double delta) {
@@ -246,7 +243,7 @@ public final class SchemeModal extends JournalModal {
         Component text = Component.translatable(key);
         small(g, text, x + 5, y + 2, JournalTheme.TEXT_FAINT);
         int tw = Math.round(font.width(text) * 0.75F);
-        g.fill(x + 8 + tw, y + 5, x + LIST_W - 5, y + 6, 0x33FFE9C7);
+        g.fill(x + 8 + tw, y + 5, x + LIST_W - 5, y + 6, JournalTheme.DIVIDER);
         return y + 10;
     }
 
@@ -264,7 +261,7 @@ public final class SchemeModal extends JournalModal {
         String shown = font.plainSubstrByWidth(title.getString(), w - bw - 6);
         g.drawString(font, Component.literal(shown).withStyle(s -> s.withBold(true)), x, y, JournalTheme.TEXT_ACCENT, false);
         int badgeX = x + font.width(Component.literal(shown).withStyle(s -> s.withBold(true))) + 5;
-        JournalTheme.border(g, badgeX, y - 1, bw, 10, (badgeColor & 0x00FFFFFF) | 0x80000000);
+        JournalTheme.tag(g, badgeX, y - 1, bw, 10, badgeColor);
         small(g, badge, badgeX + 3, y + 1, badgeColor);
         int cy = y + 12;
         Component desc = view.source() == 0 ? Component.translatable(category ? "cuisinejournal.scheme.default_desc.category"
@@ -276,7 +273,7 @@ public final class SchemeModal extends JournalModal {
         Component content = Component.translatable("cuisinejournal.scheme.content");
         small(g, content, x, cy, JournalTheme.TEXT_FAINT);
         int tw = Math.round(font.width(content) * 0.75F);
-        g.fill(x + tw + 4, cy + 3, x + w, cy + 4, 0x33FFE9C7);
+        g.fill(x + tw + 4, cy + 3, x + w, cy + 4, JournalTheme.DIVIDER);
         cy += 9;
         cy = countRows(g, view.counts(), x, cy, w);
         String meta = view.source() == 2 && !view.saved().isEmpty()
@@ -361,7 +358,7 @@ public final class SchemeModal extends JournalModal {
             for (Packets.SchemeView view : SchemeClientState.list(category)) {
                 if (view.source() == 2 && view.name().equals(typed) && mode == Mode.SAVE) {
                     for (var line : font.split(Component.translatable("cuisinejournal.scheme.duplicate", typed), w)) {
-                        g.drawString(font, line, x, cy + 2, 0xFFD9A05B, false); cy += 10;
+                        g.drawString(font, line, x, cy + 2, JournalTheme.TEXT_ACCENT, false); cy += 10;
                     }
                     break;
                 }
@@ -413,9 +410,9 @@ public final class SchemeModal extends JournalModal {
 
     private void button(GuiGraphics g, int x, int y, int w, Component label, boolean primary, boolean danger, int mx, int my, Runnable run) {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + 12;
-        g.fill(x, y, x + w, y + 12, primary ? (hover ? 0xFF6B4A1C : 0xFF4A3418) : (hover ? 0xFF2A2018 : 0xFF1B140E));
-        JournalTheme.border(g, x, y, w, 12, primary ? JournalTheme.TEXT_ACCENT : hover ? JournalTheme.TEXT_DIM : JournalTheme.PANEL_BORDER);
-        g.drawString(font, label, x + 5, y + 2, danger ? JournalTheme.DANGER : primary || hover ? JournalTheme.TEXT : JournalTheme.TEXT_DIM, false);
+        JournalTheme.Button kind = primary ? JournalTheme.Button.PRIMARY : danger ? JournalTheme.Button.DANGER : JournalTheme.Button.NORMAL;
+        JournalTheme.button(g, x, y, w, 12, kind, hover, false, true);
+        g.drawString(font, label, x + 5, y + 2, JournalTheme.buttonText(kind, hover, true), false);
         hits.add(new Hit(x, y, w, 12, run));
     }
 

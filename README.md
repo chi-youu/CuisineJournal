@@ -2,7 +2,7 @@
 
 面向多食物模组组合的料理图鉴、烹饪成长与食物玩法模组。
 
-当前为发布前测试版本，支持 **Minecraft 1.20.1 / Forge 47.x / Java 17**。
+当前为发布前测试版本，支持 **Minecraft 1.21.1 / NeoForge 21.1.x / Java 21**。
 已有适配不表示所有组合、自动化或多人路径均已实测。开发测试版存档不承诺兼容。
 
 ## 功能
@@ -20,9 +20,9 @@
 
 ## 安装
 
-百味纪需要 Forge 和 [Pufferfish's Skills](https://modrinth.com/mod/skills)（1.20 Forge，`0.18.3 ≤ 版本 < 0.20`）。
-客户端与服务端均需安装匹配版本的百味纪及必需依赖。
-建议同时安装 Lychee（Forge 1.20.1，5.2.1至6.0之前的版本）；百味纪代码层不强制依赖它。
+百味纪需要 NeoForge。技能系统由百味纪内置。
+客户端与服务端均需安装匹配版本的百味纪及 NeoForge。
+建议安装 Lychee（NeoForge 1.21.1，6.7.x），以在 JEI 中查看百味纪补充的放置料理切片、分装关系。Lychee 仅用于配方展示，不参与这些料理的实际互动；不安装时不影响百味纪玩法。
 Farmer's Delight、JEI、JEED 和其他食物模组按需安装，不是强制前置。
 同时安装 sol_valheim 时，百味纪食物模式回退原版，避免冲突。
 第三方模组仍须满足各自前置要求。升级测试版前备份存档和配置。
@@ -36,7 +36,7 @@ Farmer's Delight、JEI、JEED 和其他食物模组按需安装，不是强制�
 
 ## 构建
 
-安装 JDK 17，设置 JAVA_HOME，在仓库根目录执行：
+安装 JDK 21，设置 JAVA_HOME，在仓库根目录执行：
 
 ```powershell
 .\gradlew.bat build

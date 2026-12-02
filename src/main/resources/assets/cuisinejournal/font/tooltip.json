@@ -8,6 +8,24 @@
       "chars": [
         "\uE000\uE001"
       ]
+    },
+    {
+      "type": "bitmap",
+      "file": "cuisinejournal:font/vanilla_xp_orb.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": [
+        "\uE002"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "cuisinejournal:font/vanilla_heart.png",
+      "height": 9,
+      "ascent": 8,
+      "chars": [
+        "\uE003"
+      ]
     }
   ]
 }

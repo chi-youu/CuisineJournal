@@ -214,7 +214,6 @@
     "client.TwilightAppleSkinOverflowMixin",
     "client.JournalAdvancementToastMixin",
     "client.FancyJournalToastMixin",
-    "client.JournalSkillsReturnMixin",
     "client.UnificationCreativeTabsAccessor",
     "client.AppleSkinNutritionTooltipMixin",
     "client.QuarkNutritionTooltipMixin",

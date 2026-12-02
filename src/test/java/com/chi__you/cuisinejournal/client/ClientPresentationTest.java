@@ -26,6 +26,16 @@ public final class ClientPresentationTest {
         SharedConstants.tryDetectVersion();
         // Plain Java regressions need item registries, not Forge's transformed network bootstrap.
         net.minecraft.server.Bootstrap.bootStrap();
+        for (var item : List.of(Items.BREAD, Items.HONEY_BOTTLE, Items.MILK_BUCKET, Items.POTION)) {
+            check(com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(item.getDefaultInstance()),
+                    item + " retains its hand-held eating or drinking preview");
+        }
+        for (var item : List.of(Items.CAKE, Items.STONE, Items.BOW)) {
+            check(!com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(item.getDefaultInstance()),
+                    item + " has no hand-held food preview");
+        }
+        check(!com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(net.minecraft.world.item.ItemStack.EMPTY),
+                "empty items have no hand-held food preview");
         var food = ResourceLocation.parse("minecraft:cooked_mutton");
         for (var kind : Packets.Notify.Kind.values()) {
             var notice = JournalNotification.advancement(new Packets.Notify(kind, food, 3));

@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.client.journal.edit;
 
+
 import com.chi__you.cuisinejournal.client.journal.JournalTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -54,10 +55,10 @@ public final class JournalButton implements JournalModal.Focusable {
 
     public void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         boolean hovered = contains(mouseX, mouseY);
-        int textColor = enabled ? textColor() : 0xFF4E443A;
+        int textColor = JournalTheme.buttonText(kind(), hovered, enabled);
         if (linkStyle) {
             graphics.drawString(font, label, bounds.x, bounds.y + 3,
-                    hovered && enabled ? JournalTheme.TEXT : textColor, false);
+                    hovered && enabled ? JournalTheme.TEXT : enabled ? textColor() : JournalTheme.TEXT_DISABLED, false);
             if (hovered && enabled) {
                 graphics.fill(bounds.x, bounds.y + bounds.height - 1,
                         bounds.x + Math.min(bounds.width, font.width(label)), bounds.y + bounds.height,
@@ -66,18 +67,11 @@ public final class JournalButton implements JournalModal.Focusable {
             return;
         }
 
-        int border = enabled ? borderColor() : 0xFF2A2018;
-        if (hovered && enabled) {
-            graphics.fill(bounds.x + 1, bounds.y + 1, bounds.x + bounds.width - 1,
-                    bounds.y + bounds.height - 1, hoverFill());
-        }
-        if (pressed && enabled) {
-            graphics.fill(bounds.x + 1, bounds.y + 1, bounds.x + bounds.width - 1,
-                    bounds.y + bounds.height - 1, pressedFill());
-        }
-        JournalTheme.border(graphics, bounds.x, bounds.y, bounds.width, bounds.height, border);
+        JournalTheme.button(graphics, bounds.x, bounds.y, bounds.width, bounds.height, kind(),
+                hovered && enabled, pressed && enabled, enabled);
 
-        int textX = bounds.x + 6;
+        int content = font.width(label) + (icon == PixelIcons.Icon.NONE ? 0 : 10);
+        int textX = bounds.x + Math.max(6, (bounds.width - content + 1) / 2);
         if (icon != PixelIcons.Icon.NONE) {
             PixelIcons.draw(graphics, icon, textX, bounds.y + 3, textColor);
             textX += 10;
@@ -133,32 +127,16 @@ public final class JournalButton implements JournalModal.Focusable {
         return switch (variant) {
             case PRIMARY -> JournalTheme.TEXT_ACCENT;
             case DANGER -> JournalTheme.DANGER;
-            case LINK -> JournalTheme.TEXT_DIM;
-            case NORMAL -> JournalTheme.TEXT_DIM;
+            case LINK, NORMAL -> JournalTheme.TEXT_DIM;
         };
     }
 
-    private int borderColor() {
+    /** A LINK-variant button drawn as a box (setLinkStyle(false)) looks like a normal one. */
+    private JournalTheme.Button kind() {
         return switch (variant) {
-            case PRIMARY -> JournalTheme.TEXT_ACCENT;
-            case DANGER -> JournalTheme.DANGER;
-            case LINK, NORMAL -> 0xFF3A2C1F;
-        };
-    }
-
-    private int hoverFill() {
-        return switch (variant) {
-            case PRIMARY -> 0x26E8A93C;
-            case DANGER -> JournalTheme.DANGER_FILL;
-            case LINK, NORMAL -> 0x1AFFE9C7;
-        };
-    }
-
-    private int pressedFill() {
-        return switch (variant) {
-            case PRIMARY -> 0x40E8A93C;
-            case DANGER -> 0x55D9634C;
-            case LINK, NORMAL -> 0x30FFE9C7;
+            case PRIMARY -> JournalTheme.Button.PRIMARY;
+            case DANGER -> JournalTheme.Button.DANGER;
+            case LINK, NORMAL -> JournalTheme.Button.NORMAL;
         };
     }
 

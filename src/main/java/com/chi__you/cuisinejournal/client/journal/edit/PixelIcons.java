@@ -1,5 +1,6 @@
 package com.chi__you.cuisinejournal.client.journal.edit;
 
+import com.chi__you.cuisinejournal.client.journal.JournalTheme;
 import net.minecraft.client.gui.GuiGraphics;
 
 /** Small code-drawn icons used by the journal editor. */
@@ -45,10 +46,11 @@ public final class PixelIcons {
 
     public static void drawSourceBadge(GuiGraphics graphics, Icon icon, int x, int y,
                                        int color, boolean adjusted) {
-        graphics.fill(x, y, x + 9, y + 9, 0xFF0E0A07);
+        JournalTheme.rounded(graphics, x, y, 9, 9,
+                JournalTheme.INSET);
         draw(graphics, icon, x + 1, y + 1, color);
         if (adjusted) {
-            graphics.fill(x + 7, y, x + 9, y + 2, 0xFF7FA7C9);
+            graphics.fill(x + 7, y, x + 9, y + 2, JournalTheme.ADJUSTED);
         }
     }
 

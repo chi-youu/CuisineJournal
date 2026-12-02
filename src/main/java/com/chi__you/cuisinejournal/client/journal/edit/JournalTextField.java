@@ -33,8 +33,9 @@ public final class JournalTextField implements JournalModal.Focusable {
         this.editBox = new EditBox(font, x + INSET_X, y + LABEL_HEIGHT + LABEL_GAP + INSET_Y,
                 Math.max(0, width - INSET_X * 2), TEXT_HEIGHT, this.label);
         this.editBox.setBordered(false);
+        this.editBox.setTextShadow(false);
         this.editBox.setTextColor(JournalTheme.TEXT);
-        this.editBox.setTextColorUneditable(0xFF4E443A);
+        this.editBox.setTextColorUneditable(JournalTheme.TEXT_DISABLED);
         this.totalBounds = new Rectangle(x, y, Math.max(0, width), LABEL_HEIGHT + LABEL_GAP + INPUT_HEIGHT + ERROR_HEIGHT);
     }
 
@@ -56,10 +57,13 @@ public final class JournalTextField implements JournalModal.Focusable {
     public void render(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, label, totalBounds.x, totalBounds.y, JournalTheme.TEXT_DIM, false);
         Rectangle input = bounds();
-        int border = error != null ? JournalTheme.DANGER
-                : isFocused() ? JournalTheme.TEXT_DIM : 0xFF3A2C1F;
-        graphics.fill(input.x, input.y, input.x + input.width, input.y + input.height, 0xFF140F0A);
-        JournalTheme.border(graphics, input.x, input.y, input.width, input.height, border);
+        boolean hovered = mouseX >= input.x && mouseX < input.x + input.width
+                && mouseY >= input.y && mouseY < input.y + input.height;
+        JournalTheme.field(graphics, input.x, input.y, input.width, input.height, isFocused(), hovered && enabled);
+        if (error != null) JournalTheme.outline(graphics, input.x, input.y, input.width, input.height, JournalTheme.DANGER);
+        // The theme can change while this field lives (settings opened over a modal's page).
+        editBox.setTextColor(JournalTheme.TEXT);
+        editBox.setTextColorUneditable(JournalTheme.TEXT_DISABLED);
         editBox.render(graphics, mouseX, mouseY, 0.0F);
         if (error != null) {
             graphics.drawString(font, error, input.x, input.y + INPUT_HEIGHT + 1,

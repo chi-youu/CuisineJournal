@@ -52,6 +52,7 @@ public final class ConfigManager {
             "",
             "Presentation only. These settings do not change server progression.",
             "foodHud: food slot icons; cookingHud: optional cooking level/XP bar.",
+            "recipeHud and sidePanelHud: independent tracker and workstation layouts.",
             "journal: browser preferences; notifications: progression messages.",
             "The old [hud] section is migrated automatically; explicit new keys take precedence.",
             "Edit this file while the game is closed; see CONFIGURATION_AND_COMMANDS.md.");

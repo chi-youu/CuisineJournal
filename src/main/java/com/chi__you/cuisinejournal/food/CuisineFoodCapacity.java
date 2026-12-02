@@ -9,13 +9,13 @@ public final class CuisineFoodCapacity {
     private CuisineFoodCapacity() {}
     public static int ordinary(ServerPlayer player) {
         return total(CuisineFoodConfig.maxFoodSlots(),player.getPersistentData().getInt("cuisinejournal:ordinary_capacity_bonus")
-                +(int)com.chi__you.cuisinejournal.skills.CookingSkills.value(player,"ordinary"),0);
+                +(int)com.chi__you.cuisinejournal.skills.CookingSkills.bonus(player,"main_slots"),0);
     }
     public static int temporary(ServerPlayer player) {
         var policy=CuisineEffectAdapters.temporaryFood(player);
         return total(CuisineFoodConfig.BASE_TEMPORARY_SLOTS.get(),
                 player.getPersistentData().getInt("cuisinejournal:temporary_capacity_bonus")
-                        +(int)com.chi__you.cuisinejournal.skills.CookingSkills.value(player,"temporary"),policy==null?0:policy.capacity());
+                        +(int)com.chi__you.cuisinejournal.skills.CookingSkills.bonus(player,"temp_slots"),policy==null?0:policy.capacity());
     }
     public static int total(int base,int growth,int effect) {
         return (int)Math.max(0L,Math.min(MAXIMUM,(long)base+Math.max(0,growth)+Math.max(0,effect)));

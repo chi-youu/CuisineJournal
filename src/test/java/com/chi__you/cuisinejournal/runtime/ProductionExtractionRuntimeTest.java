@@ -126,7 +126,7 @@ public final class ProductionExtractionRuntimeTest {
             assertEquals(accepted,profile.streaks().mealsOn(0),"today counts portions, not extraction operations");
             assertEquals(accepted,profile.records().mostMealsInOneDay());
             assertEquals(produced-accepted,station.getItem(2).getCount());
-            assertEquals(uuid,MealStamp.read(result).cookId());
+            assertNull(MealStamp.read(result),"disabled stars preserve an unstamped result");
             ProductionTracker.endClick();assertEquals(accepted,profile.meal(food).prepared());
         });
     }
@@ -170,7 +170,7 @@ public final class ProductionExtractionRuntimeTest {
                 }
                 assertEquals(recipe.count(),result.getCount());
                 if(recipe!=cook){assertTrue(ItemStack.isSameItemSameComponents(expected,result));assertEquals(before,profile.meal(output).prepared());assertEquals(xp,profile.cookingXp());}
-                else {assertEquals(player.getUUID(),MealStamp.read(result).cookId());assertEquals(before+8,profile.meal(output).prepared());assertTrue(profile.cookingXp()>xp);}
+                else {assertNull(MealStamp.read(result),"disabled stars preserve an unstamped result");assertEquals(before+8,profile.meal(output).prepared());assertTrue(profile.cookingXp()>xp);}
                 System.out.printf("STORAGE_CRAFT %s %d->%d prepared=%d xp=%d%n",kitchen?"Blockheads adapter":"Workbench",recipe.inputs().size(),recipe.count(),profile.meal(output).prepared()-before,profile.cookingXp()-xp);
             }
             // A public credit with only a set has no recipe counts; its amount is the awarded quantity.

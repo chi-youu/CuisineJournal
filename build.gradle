@@ -82,7 +82,6 @@ neoForge {
     }
 }
 dependencies {
-    implementation 'maven.modrinth:hqQqvaa4:8tfcI2wU'
     compileOnly 'maven.modrinth:u6dRKJwZ:rsnYBmN3'
     compileOnly 'maven.modrinth:EO27GKs1:3dTukOBl'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
@@ -107,9 +106,6 @@ tasks.named('test', Test).configure {
         inputs.property name + 'Configured', host.isPresent()
         if (host.isPresent()) inputs.file(host.get()).withPropertyName(name).withPathSensitivity(PathSensitivity.NONE)
     }
-    def legacyMods = providers.environmentVariable('CUISINEJOURNAL_LEGACY_MODS')
-    inputs.property 'legacyHostsConfigured', legacyMods.isPresent()
-    if (legacyMods.isPresent()) inputs.files(fileTree(legacyMods.get()) { include '*.jar' }).withPropertyName('legacyHostJars').withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty 'cuisinejournal.projectRoot', project.projectDir.absolutePath
     classpath += sourceSets.compatibilityMigration.output
     dependsOn 'compatibilityMigrationClasses'
@@ -150,8 +146,6 @@ tasks.named('jar', Jar).configure {
     manifest { attributes 'Implementation-Title': project.name, 'Implementation-Version': project.version,
             'Implementation-Vendor': mod_authors }
 }
-// Standalone display build identity retained in gradle/interaction-artifacts.gradle.
-// Legacy verification inventory remains in gradle/verification.gradle for migration.
-// Core acceptance requires reconnecting all applicable assertions, not this build alone.
+// Required regression entry points are maintained in docs/NEOFORGE_TEST_INVENTORY.json.
 apply from: 'gradle/neoforge-verification.gradle'
 apply from: 'gradle/interaction-artifacts.gradle'

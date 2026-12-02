@@ -9,11 +9,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -191,15 +193,71 @@ public final class RecipeClassifier {
             return Classification.rejected(EligibilityRules.Verdict.EXCLUDED);
         }
 
-        return new Classification(EligibilityRules.Verdict.ELIGIBLE, new RecipeEntry(
+        return new Classification(EligibilityRules.Verdict.ELIGIBLE,
+                entry(recipe, recipeId, recipeTypeId, target, output.getCount(), slots), false);
+    }
+
+    /** Read the same physical inputs for storage accounting and the material tree, without admitting new dishes. */
+    void collectProductions(RecipeHolder<?> recipe,
+                            Map<ResourceLocation, List<IngredientStorageCycles.Production>> productions,
+                            Set<ResourceLocation> unreadable, List<RecipeEntry> acquisition) {
+        boolean generated = com.chi__you.foodinteractions.LycheeDisplayAccess.generated(recipe);
+        boolean blockInteraction = generated && !com.chi__you.foodinteractions.LycheeDisplayAccess.freezing(recipe);
+        List<ItemStack> results;
+        try {
+            results = outputs(recipe, registryAccess);
+            if (blockInteraction) {
+                var displays = com.chi__you.foodinteractions.LycheeDisplayAccess.outputs(recipe);
+                if (!displays.isEmpty()) results = displays;
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            logFailure(null, failure);
+            return;
+        }
+        if (results.isEmpty()) return;
+        List<RecipeEntry.IngredientSlot> inputs;
+        RecipeType<?> type;
+        try {
+            inputs = readIngredients(recipe);
+            type = recipe.value().getType();
+        } catch (RuntimeException | LinkageError failure) {
+            if (!generated) for (var output : results) unreadable.add(BuiltInRegistries.ITEM.getKey(output.getItem()));
+            return;
+        }
+        if (!generated) for (var output : results) {
+            var target = BuiltInRegistries.ITEM.getKey(output.getItem());
+            productions.computeIfAbsent(target, unused -> new ArrayList<>()).add(new IngredientStorageCycles.Production(
+                    type == RecipeType.CRAFTING, output.getCount(), inputs));
+        }
+        try {
+            var typeId = RecipeTypeIds.resolve(type);
+            if (typeId == null) return;
+            if (blockInteraction && inputs.size() > 1) {
+                // The block predicate consumes any one matching source.
+                inputs = List.of(new RecipeEntry.IngredientSlot(inputs.stream().flatMap(slot -> slot.items().stream())
+                        .distinct().sorted().toList()));
+            }
+            for (var output : results) {
+                if (output.isEmpty() || !HostItemAvailability.enabled(output.getItem())) continue;
+                var target = BuiltInRegistries.ITEM.getKey(output.getItem());
+                acquisition.add(entry(recipe, recipe.id(), typeId, target, output.getCount(), inputs));
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            logFailure(null, failure);
+        }
+    }
+
+    private static RecipeEntry entry(RecipeHolder<?> recipe, ResourceLocation recipeId, ResourceLocation recipeTypeId,
+                                     ResourceLocation target, int count, List<RecipeEntry.IngredientSlot> slots) {
+        return new RecipeEntry(
                 recipeId,
                 recipeTypeId,
                 com.chi__you.foodinteractions.LycheeDisplayAccess.freezing(recipe)
                         ? CookingMethod.of("trailandtales_delight", "ice_cream") : CookingMethod.fromRecipeType(recipeTypeId),
                 target,
-                Math.max(1, output.getCount()),
+                Math.max(1, count),
                 slots,
-                target.getNamespace()), false);
+                target.getNamespace());
     }
 
     static List<RecipeEntry.IngredientSlot> readIngredients(RecipeHolder<?> recipe) {

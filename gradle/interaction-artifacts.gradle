@@ -23,11 +23,7 @@ sourceSets {
         java.setSrcDirs([interactionSources])
         resources.setSrcDirs(['src/standalone/resources'])
         compileClasspath = sourceSets.main.compileClasspath
-        def journalOnlySkills = configurations.runtimeClasspath.incoming.artifactView {
-            componentFilter { id -> id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier
-                    && id.group == 'maven.modrinth' && id.module == 'hqQqvaa4' }
-        }.files
-        runtimeClasspath = output + (sourceSets.main.runtimeClasspath - sourceSets.main.output - journalOnlySkills)
+        runtimeClasspath = output + (sourceSets.main.runtimeClasspath - sourceSets.main.output)
     }
     interactionSmoke {
         java.setSrcDirs(['src/interactionSmoke/java'])
@@ -75,10 +71,14 @@ neoForge {
     }
 }
 tasks.named('compileStandaloneJava').configure { dependsOn 'generateStandaloneInteractionSources' }
+tasks.named('processStandaloneResources', ProcessResources).configure {
+    inputs.property 'food_interaction_recipes_version', food_interaction_recipes_version
+    filesMatching('META-INF/neoforge.mods.toml') { expand food_interaction_recipes_version: food_interaction_recipes_version }
+}
 tasks.register('standaloneJar', Jar) {
     dependsOn 'standaloneClasses'
     archiveBaseName = 'food-interaction-recipes'
-    archiveVersion = project.version
+    archiveVersion = food_interaction_recipes_version
     from sourceSets.standalone.output
     from('src/main/resources') { include 'assets/food_interaction_recipes/**' }
     from(files('LICENSE.md', 'THIRD_PARTY_NOTICES.md')) { into 'META-INF' }
@@ -94,9 +94,25 @@ tasks.register('verifyInteractionArtifacts') {
             if (!shared.intersect(independent).isEmpty()) throw new GradleException('Duplicate interaction artifact classes')
             if (independent.any { it.contains('/cuisinejournal/') || it.startsWith('com/chi__you/foodinteractions/') })
                 throw new GradleException('Standalone includes journal or unrelocated classes')
-            ['META-INF/neoforge.mods.toml', 'mixins.food_interaction_recipes_standalone.json',
+            for (def archive : [main, standalone]) {
+                def metadataEntry = archive.getEntry('META-INF/neoforge.mods.toml')
+                if (metadataEntry == null) throw new GradleException('Artifact is missing NeoForge metadata')
+                def metadata = archive.getInputStream(metadataEntry).withCloseable { it.getText('UTF-8') }
+                if (metadata.contains('puffish_skills'))
+                    throw new GradleException('Puffish Skills remains in an interaction artifact manifest')
+                if (metadata.contains('modId="lychee"'))
+                    throw new GradleException('Lychee dependency remains in an interaction artifact manifest')
+            }
+            ['META-INF/neoforge.mods.toml',
+             'assets/food_interaction_recipes/lang/zh_cn.json',
+             'assets/food_interaction_recipes/textures/jei/category_icon.png',
+             'com/chi__you/foodinteractionsstandalone/jei/FoodInteractionJeiPlugin.class',
              'com/chi__you/foodinteractionsstandalone/bootstrap/FoodInteractionMod.class'].each {
                 if (standalone.getEntry(it) == null) throw new GradleException('Standalone missing ' + it)
+            }
+            if (standalone.getEntry('mixins.food_interaction_recipes_standalone.json') != null
+                    || main.getEntry('mixins.food_interaction_recipes.json') != null) {
+                throw new GradleException('Obsolete Lychee mixin config remains packaged')
             }
         } finally { main.close(); standalone.close() }
     }

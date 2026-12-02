@@ -16,10 +16,9 @@ public final class CuisineJournal {
     public CuisineJournal(IEventBus modBus, ModContainer container) {
         modBus.addListener(com.chi__you.cuisinejournal.compat.UnificationRulePack::register);
         com.chi__you.cuisinejournal.food.CuisineEffects.register(modBus);
-        com.chi__you.foodinteractions.FoodInteractionRecipes.register(false);
+        com.chi__you.foodinteractions.FoodInteractionRecipes.register(false, modBus);
         container.registerConfig(ModConfig.Type.COMMON, CuisineFoodConfig.SPEC);
         CuisineJournalBootstrap.initialize();
-        com.chi__you.cuisinejournal.skills.SkillsIntegration.install();
         ForgeNetwork.register(modBus);
         if (net.neoforged.fml.ModList.get().isLoaded("jeed")) {
             com.chi__you.cuisinejournal.compat.jeed.CuisineJeedCompat.register();

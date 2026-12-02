@@ -75,7 +75,7 @@ public final class CatalogueReloadPlatformFixture {
              var calendar = scoped(DailyCalendar.class); var today = scoped(TodayDishService.class);
              var histories = scoped(DailyChallengeHistory.class); var profiles = scoped(ProfileManager.class);
              var challenges = scoped(ChallengeManager.class); var packets = scoped(ServerPacketHandler.class);
-             var audit = scoped(RecipeWorkstationAudit.class); var capacity = scoped(FoodCapacityReconciliation.class);
+             var audit = scoped(RecipeWorkstationAudit.class); var skills = scoped(com.chi__you.cuisinejournal.skills.SkillsIntegration.class);
              var food = scoped(CuisineFoodSync.class); var foodDirectory = scoped(CuisineFoodCatalogueSync.class);
              var milestones = scoped(MilestoneTracker.class); var bonuses = scoped(CookingBonuses.class);
              var mode = scoped(CuisineFoodRuntime.class)) {

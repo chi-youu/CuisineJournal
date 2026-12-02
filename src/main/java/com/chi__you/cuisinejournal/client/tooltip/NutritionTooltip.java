@@ -16,7 +16,8 @@ public final class NutritionTooltip {
     private NutritionTooltip() {}
 
     public static FoodTooltipComponent.NutritionRow row(ItemStack stack) {
-        if (stack.isEmpty() || !useOwnTooltip(CuisineGameplayRules.nutritionDisplayEnabled(),
+        if (!com.chi__you.cuisinejournal.client.journal.JournalText.canConsumeInHand(stack)
+                || !useOwnTooltip(CuisineGameplayRules.nutritionDisplayEnabled(),
                 Services.PLATFORM.isModLoaded("obscure_api"))) return null;
         var properties = stack.getFoodProperties(Minecraft.getInstance().player);
         if (properties == null || !hasValues(properties.nutrition(), com.chi__you.cuisinejournal.food.FoodPropertiesAccess.modifier(properties))) return null;

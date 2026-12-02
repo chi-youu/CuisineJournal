@@ -33,6 +33,8 @@ public final class JournalSearchField {
         field.setHeight(Math.max(1, height - 4));
         field.setBordered(false);
         field.setHint(Component.empty());
+        // Every journal text field is laid out here each frame, so it follows the active preset too.
+        field.setTextColor(JournalTheme.TEXT);
         if (previousWidth != field.getWidth()) field.setHighlightPos(field.getCursorPosition());
     }
 
@@ -41,14 +43,12 @@ public final class JournalSearchField {
         boolean hover = contains(mx, my, x, y, width, height);
         boolean focused = field.isFocused();
         bounds(field, x, y, width, height);
-        g.fill(x, y, x + width, y + height, focused ? 0xFF050302 : 0xFF0A0705);
-        JournalTheme.border(g, x, y, width, height, focused ? JournalTheme.TEXT_ACCENT
-                : hover ? 0xFF6A563C : 0xFF4A3A2A);
+        JournalTheme.field(g, x, y, width, height, focused, hover);
         g.enableScissor(x + 2, y + 1, x + width - 2, y + height - 1);
         field.render(g, mx, my, tick);
         if (field.getValue().isEmpty()) g.drawString(font,
                 font.plainSubstrByWidth(hint.getString(), Math.max(1, width - 6)), x + 3, textY(y, height),
-                focused ? 0xFF4E443A : JournalTheme.TEXT_FAINT, false);
+                focused ? JournalTheme.TEXT_DISABLED : JournalTheme.TEXT_FAINT, false);
         g.disableScissor();
         if (hasText(field)) {
             // A small × inside the box, right edge; it only exists while there is something to clear.

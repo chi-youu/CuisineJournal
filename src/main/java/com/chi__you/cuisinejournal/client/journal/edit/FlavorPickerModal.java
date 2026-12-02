@@ -79,12 +79,12 @@ public final class FlavorPickerModal extends JournalModal {
             boolean enabled = entry.preset().enabled();
             boolean on = chosen.contains(entry.preset().id());
             boolean hover = enabled && mx >= bx && mx < bx + bw && my >= ry && my < ry + ROW;
-            if (hover) g.fill(bx, ry, bx + bw, ry + ROW, 0x14FFE9C7);
+            if (hover) JournalTheme.hoverRow(g, bx, ry, bw, ROW);
             // Check box
             int cy = ry + 6;
-            g.fill(bx + 3, cy, bx + 12, cy + 9, on ? JournalTheme.TEXT_ACCENT : 0xFF120D09);
-            JournalTheme.border(g, bx + 3, cy, 9, 9, on ? JournalTheme.TEXT_ACCENT : enabled ? JournalTheme.TEXT_DIM : 0xFF3A2C1F);
-            if (on) { g.fill(bx + 5, cy + 4, bx + 7, cy + 6, 0xFF1B140E); g.fill(bx + 7, cy + 2, bx + 9, cy + 6, 0xFF1B140E); }
+            JournalTheme.box(g, bx + 3, cy, 9, 9, on ? JournalTheme.TEXT_ACCENT : JournalTheme.INSET,
+                    on ? JournalTheme.TEXT_ACCENT : enabled ? hover ? JournalTheme.LINE_HOVER : JournalTheme.LINE_STRONG : JournalTheme.LINE);
+            if (on) PixelIcons.draw(g, PixelIcons.Icon.CHECK, bx + 4, cy + 2, JournalTheme.TEXT_ON_ACCENT);
             FlavorUi.icon(g, entry.preset(), bx + 16, ry + 4, 12);
             int textColor = enabled ? JournalTheme.TEXT : JournalTheme.TEXT_FAINT;
             String used = Component.translatable("cuisinejournal.flavor.used_by", entry.usedBy()).getString();
